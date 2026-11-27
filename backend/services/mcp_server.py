@@ -9,7 +9,7 @@ the tools it advertises, and launching an unsaved script to list or run its
 tools before it is saved.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from mcp import types
@@ -87,6 +87,8 @@ class MCPServerService:
         repo: MCPServerRepository,
         resolver: SecretResolver,
         tenant_id: str | None = None,
+        *,
+        secrets_for_tenant: Callable[[str], SecretResolver],
     ) -> None:
         """Initialize the service.
 
@@ -97,10 +99,16 @@ class MCPServerService:
             tenant_id: The request's tenant. An unsaved script under test is
                 launched in this tenant's sandbox, since it has no row to carry
                 one.
+            secrets_for_tenant: Builds the resolver of one tenant's secrets. A
+                registered server's placeholders are resolved in the server's
+                own tenant, never the request's: in the all-tenants view the
+                request has no tenant, and a name would otherwise match a
+                secret of whichever tenant holds one.
         """
         self._repo = repo
         self._resolver = resolver
         self._tenant_id = tenant_id
+        self._secrets_for_tenant = secrets_for_tenant
 
     async def _assert_refs_visible(self, values: Iterable[str]) -> None:
         """Raise unless every secret the values reference is visible to the caller.
@@ -339,7 +347,9 @@ class MCPServerService:
                 server's headers or environment cannot be resolved.
         """
         server = await self.get(server_id)
-        connection = await resolve_connection(server, self._resolver)
+        connection = await resolve_connection(
+            server, self._secrets_for_tenant(server.tenant_id)
+        )
         return _tool_infos(await get_mcp_executor().list_tools(connection))
 
     async def test_script_tools(self, request: ScriptTestRequest) -> ScriptToolsResult:

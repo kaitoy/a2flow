@@ -112,7 +112,14 @@ class SqlSecretRepository(TenantScopedRepository[Secret]):
         or a skill, so it is scoped to the tenant only (``_in_tenant``): the
         caller need not be able to open the secret in the admin UI for a
         record that names it to keep working.
+
+        A name is unique only within a tenant, so without one (the
+        all-tenants read mode) this finds nothing rather than whichever
+        tenant's secret of that name comes first -- a dangling reference in
+        one tenant must never resolve to another tenant's credential.
         """
+        if self._tenant_id is None:
+            return None
         stmt = select(Secret).where(Secret.name == name)
         stmt = self._in_tenant(stmt)
         result = await self._db.exec(stmt)

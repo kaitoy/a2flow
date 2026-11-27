@@ -198,6 +198,7 @@ TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
 
 
 def get_mcp_server_service(
+    db: DBSessionDep,
     repo: MCPServerRepositoryDep,
     resolver: SecretResolverDep,
     tenant_id: CurrentTenantScopeDep,
@@ -205,9 +206,18 @@ def get_mcp_server_service(
     """Create an MCPServerService backed by the request's repository and resolver.
 
     The tenant is the one the repository is scoped to (cached per request); the
-    service launches an unsaved script under test in that tenant's sandbox.
+    service launches an unsaved script under test in that tenant's sandbox. A
+    registered server's secrets resolve in that server's own tenant instead,
+    through ``secrets_for_tenant``.
     """
-    return MCPServerService(repo, resolver, tenant_id)
+    return MCPServerService(
+        repo,
+        resolver,
+        tenant_id,
+        secrets_for_tenant=lambda server_tenant: tenant_secret_resolver(
+            db, server_tenant
+        ),
+    )
 
 
 MCPServerServiceDep = Annotated[MCPServerService, Depends(get_mcp_server_service)]

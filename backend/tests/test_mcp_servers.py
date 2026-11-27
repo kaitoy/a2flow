@@ -1164,3 +1164,135 @@ async def test_script_test_run_caps_env_values_like_a_saved_server(
         },
     )
     assert_err(response, "VALIDATION_ERROR", 422)
+
+
+# ---------- all-tenants view: secrets resolve in the server's own tenant ----------
+
+#: A second tenant, holding a secret whose name the default tenant's server uses.
+_OTHER_TENANT_ID = "tenant-other"
+
+
+def _as_super_admin(tenant: str) -> dict[str, str]:
+    """Headers for a platform-scoped super admin acting in ``tenant``."""
+    from dependencies.auth import TENANT_HEADER_NAME
+
+    return {"X-User-Tenant-Id": "", TENANT_HEADER_NAME: tenant}
+
+
+async def _create_secret(
+    client: AsyncClient, name: str, token: str, tenant: str
+) -> dict[str, Any]:
+    """Create a local secret with one ``token`` entry in ``tenant``."""
+    response = await client.post(
+        "/api/v1/secrets",
+        json={"name": name, "type": "local", "entries": {"token": token}},
+        headers=_as_super_admin(tenant),
+    )
+    return dict(assert_ok(response, 201))
+
+
+async def test_all_tenants_tool_listing_never_resolves_another_tenants_secret(
+    mcp_client: AsyncClient, mem_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Security findings F32/F35: a dangling name must not match another tenant.
+
+    A developer registers a server naming ``github``, then deletes their own
+    ``github``; a super admin listing its tools from the All Tenants view must
+    not send the other tenant's ``github`` token to the server.
+    """
+    from dependencies.auth import ALL_TENANTS_SENTINEL
+
+    await seed_tenant(mem_engine, _OTHER_TENANT_ID)
+    await _create_secret(mcp_client, "github", "other-tenants-token", _OTHER_TENANT_ID)
+    own = await _create_secret(
+        mcp_client, "github", "own-token", DEFAULT_TEST_TENANT_ID
+    )
+    server = assert_ok(
+        await mcp_client.post(
+            "/api/v1/mcp-servers",
+            json={
+                **_CREATE_BODY,
+                "headers": {"Authorization": "${secret:github/token}"},
+            },
+        ),
+        201,
+    )
+    assert_ok(await mcp_client.delete(f"/api/v1/secrets/{own['id']}"))
+    sent: list[McpConnection] = []
+
+    async def fake_list_server_tools(connection: McpConnection) -> list[Any]:
+        sent.append(connection)
+        return []
+
+    monkeypatch.setattr(
+        "infrastructure.mcp_client.list_server_tools", fake_list_server_tools
+    )
+
+    response = await mcp_client.get(
+        f"/api/v1/mcp-servers/{server['id']}/tools",
+        headers=_as_super_admin(ALL_TENANTS_SENTINEL),
+    )
+
+    assert_err(response, "SECRET_RESOLUTION_FAILED", 502)
+    assert sent == []
+
+
+async def test_all_tenants_tool_listing_resolves_the_servers_own_secret(
+    mcp_client: AsyncClient, mem_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The All Tenants view still lists a server's tools with its own secrets."""
+    from dependencies.auth import ALL_TENANTS_SENTINEL
+
+    await seed_tenant(mem_engine, _OTHER_TENANT_ID)
+    await _create_secret(mcp_client, "github", "other-tenants-token", _OTHER_TENANT_ID)
+    await _create_secret(mcp_client, "github", "own-token", DEFAULT_TEST_TENANT_ID)
+    server = assert_ok(
+        await mcp_client.post(
+            "/api/v1/mcp-servers",
+            json={
+                **_CREATE_BODY,
+                "headers": {"Authorization": "${secret:github/token}"},
+            },
+        ),
+        201,
+    )
+    sent: list[McpConnection] = []
+
+    async def fake_list_server_tools(connection: McpConnection) -> list[Any]:
+        sent.append(connection)
+        return []
+
+    monkeypatch.setattr(
+        "infrastructure.mcp_client.list_server_tools", fake_list_server_tools
+    )
+
+    assert_ok(
+        await mcp_client.get(
+            f"/api/v1/mcp-servers/{server['id']}/tools",
+            headers=_as_super_admin(ALL_TENANTS_SENTINEL),
+        )
+    )
+
+    assert sent == [
+        HttpConnection(
+            url="https://mcp.example.com/mcp",
+            headers={"Authorization": "own-token"},
+        )
+    ]
+
+
+async def test_get_by_name_without_a_tenant_finds_nothing(
+    mcp_client: AsyncClient, mem_engine: AsyncEngine
+) -> None:
+    """A name is only meaningful within a tenant, so an unscoped lookup fails closed."""
+    from repositories.secret import SqlSecretRepository
+
+    await _create_secret(mcp_client, "github", "own-token", DEFAULT_TEST_TENANT_ID)
+
+    async with AsyncSession(mem_engine) as session:
+        assert (
+            await SqlSecretRepository(session, tenant_id=None).get_by_name("github")
+            is None
+        )
+        scoped = SqlSecretRepository(session, tenant_id=DEFAULT_TEST_TENANT_ID)
+        assert (await scoped.get_by_name("github")) is not None
