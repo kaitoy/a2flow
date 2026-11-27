@@ -22,11 +22,15 @@ tenant's launch loads.
   from ``<sandbox_dir>/<tenant_id>``: ``npx``, ``uv`` and the script runners
   keep their package caches under ``HOME``, so a cache is shared within a
   tenant and never across tenants.
-* ``bwrap`` is launched by absolute path with only the proxy's own safe
-  default environment; the server's ``env`` is handed to the inner command
-  through ``--clearenv`` / ``--setenv``. A developer-supplied ``PATH`` or
-  ``LD_PRELOAD`` therefore reaches only the sandboxed command -- never the
-  launcher, which runs outside every namespace.
+* ``bwrap`` is launched by absolute path, and every variable of the server's
+  ``env`` travels to it renamed under :data:`ENV_PREFIX`, a name neither the
+  dynamic loader nor bwrap acts on. A small Python step *inside* the sandbox
+  (:data:`_RESTORE_ENV`) strips the prefix and execs the command with exactly
+  that environment. A developer-supplied ``PATH`` or ``LD_PRELOAD`` therefore
+  takes effect only for the sandboxed command -- never for the launcher, which
+  runs outside every namespace. The values stay in the environment, readable
+  only by the proxy's own user, rather than in ``argv``, which every process
+  and any exec-auditing tool can read.
 
 The network namespace is shared on purpose: a server's job is to reach the
 outside world, and what the proxy container can reach is already bounded by
@@ -34,6 +38,7 @@ its Docker network.
 """
 
 import subprocess
+import sys
 import uuid
 from dataclasses import replace
 from pathlib import Path
@@ -55,6 +60,19 @@ _HIDDEN_DIR = "/var/lib/a2flow"
 #: Where the proxy image's ``bubblewrap`` package installs the launcher.
 _BWRAP = "/usr/bin/bwrap"
 
+#: Prefix every variable of a server's ``env`` carries on its way through
+#: ``bwrap``, so none of them is read by the loader or by bwrap itself.
+ENV_PREFIX = "A2FLOW_SANDBOX_ENV_"
+
+#: Run inside the sandbox as ``python -I -S -c``: keeps only the prefixed
+#: variables, under their original names, and execs ``argv[1:]`` with them.
+_RESTORE_ENV = (
+    "import os, sys\n"
+    f"p = {ENV_PREFIX!r}\n"
+    "env = {k[len(p):]: v for k, v in os.environ.items() if k.startswith(p)}\n"
+    "os.execvpe(sys.argv[1], sys.argv[1:], env)\n"
+)
+
 
 def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
     """Return ``connection`` with its command run inside a bubblewrap sandbox.
@@ -65,12 +83,12 @@ def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
         sandbox_dir: Directory holding one home directory per tenant.
 
     Returns:
-        A connection that runs ``/usr/bin/bwrap`` with the original command
-        after ``--``. Its own ``env`` is empty, so the launcher gets only the
-        proxy's safe defaults; the original ``env`` (with ``HOME`` set to
-        :data:`SANDBOX_HOME`) is passed to the inner command as ``--setenv``
-        arguments after ``--clearenv``. ``raw_args`` stays the original,
-        unexpanded ``argv`` so the label never shows a secret.
+        A connection that runs ``/usr/bin/bwrap`` and, after ``--``, the
+        :data:`_RESTORE_ENV` step followed by the original command. Its ``env``
+        is the original one (over the SDK's safe defaults, with ``HOME`` set
+        to :data:`SANDBOX_HOME`), every name prefixed with :data:`ENV_PREFIX`.
+        ``raw_args`` stays the original, unexpanded ``argv`` so the label
+        never shows a secret.
 
     Raises:
         McpConnectionError: If the connection carries no tenant, or one that is
@@ -86,7 +104,6 @@ def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
     home = sandbox_dir / tenant
     home.mkdir(parents=True, exist_ok=True)
     inner_env = {**get_default_environment(), **connection.env, "HOME": SANDBOX_HOME}
-    setenv = [part for kv in inner_env.items() for part in ("--setenv", *kv)]
     # fmt: off
     args = [
         "--die-with-parent", "--new-session",
@@ -99,15 +116,15 @@ def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
         "--tmpfs", "/home",
         "--bind", str(home), SANDBOX_HOME,
         "--chdir", SANDBOX_HOME,
-        "--clearenv", *setenv,
-        "--", connection.command, *connection.args,
+        "--", sys.executable, "-I", "-S", "-c", _RESTORE_ENV,
+        connection.command, *connection.args,
     ]
     # fmt: on
     return replace(
         connection,
         command=_BWRAP,
         args=args,
-        env={},
+        env={ENV_PREFIX + name: value for name, value in inner_env.items()},
         raw_args=connection.args
         if connection.raw_args is None
         else connection.raw_args,
