@@ -602,7 +602,8 @@ async def request_approval(
     * ``{"in": [<v>, ...]}`` -- must be one of these values.
     * ``{"lte": <number>}`` / ``{"gte": <number>}`` -- numeric bound, inclusive.
     * ``{"matches": "<regex>"}`` -- string matching this regular expression,
-      unanchored, so write ``^`` and ``$`` yourself when you mean them.
+      unanchored, so write ``^`` and ``$`` yourself when you mean them. A
+      value over 4096 characters never matches; approve one with ``eq``.
 
     Add ``"optional": true`` beside the operator for an argument you may omit.
     The operator is always written out, never a bare value, so a literal that is

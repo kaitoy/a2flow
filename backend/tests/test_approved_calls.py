@@ -257,6 +257,18 @@ def test_a_catastrophically_backtracking_pattern_times_out_as_a_refusal() -> Non
     assert time.monotonic() - started < 5
 
 
+def test_matches_refuses_a_value_too_long_to_examine_whole() -> None:
+    """Security finding F28: an end anchor must not match at a cut-off point.
+
+    Matching only a prefix would let ``^SELECT [^;]*$`` pass a value whose
+    first 4096 characters are harmless and whose tail is another statement.
+    """
+    declaration = [_call(query={"matches": "^SELECT [^;]*$"})]
+    smuggled = "SELECT " + " " * 4089 + "; DROP TABLE users; --"
+    assert _match(declaration, query=smuggled) is not None
+    assert _match(declaration, query="SELECT " + " " * 4089) is None
+
+
 def test_matches_refuses_a_non_string() -> None:
     assert _match([_call(name={"matches": "^dev-"})], name=5) is not None
 

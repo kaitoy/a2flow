@@ -23,7 +23,8 @@ own.
 ``lte`` / ``gte``
     The argument must be a number within this bound.
 ``matches``
-    The argument must be a string matching this regular expression.
+    The argument must be a string of at most 4096 characters matching this
+    regular expression (searched anywhere in it unless anchored).
 
 plus the optional ``optional`` modifier, which permits the argument to be absent
 altogether. An operator is always written out rather than a bare literal standing
@@ -84,8 +85,11 @@ _MAX_PATTERN_LENGTH = 512
 #: A match that runs out of time counts as not satisfied.
 _MATCH_TIMEOUT_SECONDS = 0.1
 
-#: How much of an argument a ``matches`` constraint examines. Bounds the other
-#: half of the same worry: a long subject string against a backtracking pattern.
+#: Longest argument a ``matches`` constraint will examine. Bounds the other half
+#: of the same worry: a long subject string against a backtracking pattern. A
+#: longer value is refused, never truncated: matching only a prefix would let an
+#: end anchor (``$``) succeed at the cut-off while the whole value went to the
+#: server. An exact long value can still be approved with ``eq``.
 _MAX_MATCHED_LENGTH = 4096
 
 
@@ -322,13 +326,11 @@ def _satisfies(constraint: dict[str, Any], value: Any) -> bool:
     if "gte" in constraint:
         return _is_number(value) and value >= constraint["gte"]
     if "matches" in constraint:
-        if not isinstance(value, str):
+        if not isinstance(value, str) or len(value) > _MAX_MATCHED_LENGTH:
             return False
         try:
             found = regex.search(
-                constraint["matches"],
-                value[:_MAX_MATCHED_LENGTH],
-                timeout=_MATCH_TIMEOUT_SECONDS,
+                constraint["matches"], value, timeout=_MATCH_TIMEOUT_SECONDS
             )
         except TimeoutError:
             return False
