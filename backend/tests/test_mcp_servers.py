@@ -1147,3 +1147,20 @@ async def test_script_test_run_requires_the_developer_role(
         headers={"X-User-Id": "carol", "X-User-Roles": ""},
     )
     assert_err(response, "FORBIDDEN", 403)
+
+
+@pytest.mark.parametrize("path", ["script-tools", "script-call"])
+async def test_script_test_run_caps_env_values_like_a_saved_server(
+    mcp_client: AsyncClient, path: str
+) -> None:
+    """Security finding F1: an unsaved script's env had no length cap."""
+    response = await mcp_client.post(
+        f"/api/v1/mcp-servers/{path}",
+        json={
+            "language": "python",
+            "source": _SCRIPT,
+            "toolName": "add",
+            "env": {"X": "x" * 4097},
+        },
+    )
+    assert_err(response, "VALIDATION_ERROR", 422)

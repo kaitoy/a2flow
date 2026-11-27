@@ -24,7 +24,6 @@ import json
 import re
 import sys
 
-from infrastructure.google_token import resolve_gcp_tokens
 from infrastructure.mcp_client import HttpConnection, McpConnection, StdioConnection
 from infrastructure.script_runners import (
     NODE_RUNNER,
@@ -109,7 +108,7 @@ async def resolve_connection(
     if server.transport is McpTransport.stdio:
         if not server.command:
             raise McpConnectionError(server.name, "stdio server has no command")
-        resolved_env = await _resolve_values(server.env, resolver)
+        resolved_env = await resolver.resolve_mapping(server.env)
         return StdioConnection(
             command=server.command,
             args=_expand_env_args(list(server.args), resolved_env, server.name),
@@ -124,7 +123,7 @@ async def resolve_connection(
             command, args = sys.executable, ["-I", "-S", str(PYTHON_RUNNER)]
         else:
             command, args = "node", [str(NODE_RUNNER)]
-        env = await _resolve_values(server.env, resolver)
+        env = await resolver.resolve_mapping(server.env)
         env[SOURCE_ENV_VAR] = server.source
         if server.packages:
             env[PACKAGES_ENV_VAR] = json.dumps(server.packages)
@@ -139,28 +138,5 @@ async def resolve_connection(
         raise McpConnectionError(server.name, "streamable_http server has no url")
     return HttpConnection(
         url=server.url,
-        headers=await _resolve_values(server.headers, resolver),
+        headers=await resolver.resolve_mapping(server.headers),
     )
-
-
-async def _resolve_values(
-    values: dict[str, str], resolver: SecretResolver
-) -> dict[str, str]:
-    """Expand both placeholder kinds in a header or env mapping.
-
-    ``${gcp-token:NAME/KEY}`` goes first: it names its secret entry directly,
-    so it does not depend on the ``${secret:NAME/KEY}`` pass, and a minted
-    token never contains a placeholder for that pass to misread.
-
-    Args:
-        values: The raw header or env mapping off the row.
-        resolver: Resolver backing both expansions.
-
-    Returns:
-        The mapping with every placeholder replaced.
-
-    Raises:
-        repositories.exceptions.SecretResolutionError: If any placeholder
-            fails to resolve.
-    """
-    return await resolver.resolve_mapping(await resolve_gcp_tokens(values, resolver))

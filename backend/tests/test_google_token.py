@@ -14,9 +14,8 @@ from infrastructure import google_token
 from infrastructure.google_token import (
     _access_token,
     _load_credentials,
-    resolve_gcp_tokens,
+    mint_token,
 )
-from infrastructure.secret_resolver import SecretResolver
 from repositories.exceptions import SecretResolutionError
 
 _AUTHORIZED_USER_JSON = json.dumps(
@@ -49,18 +48,6 @@ def _service_account_json() -> str:
     )
 
 
-class _StubResolver:
-    """Stand-in for ``SecretResolver`` serving one entry and recording lookups."""
-
-    def __init__(self, value: str) -> None:
-        self.value = value
-        self.lookups: list[tuple[str, str]] = []
-
-    async def resolve_value(self, name: str, key: str) -> str:
-        self.lookups.append((name, key))
-        return self.value
-
-
 class _FakeCredentials:
     """Minimal ``google.auth.credentials.Credentials`` double for the refresh branch."""
 
@@ -75,10 +62,10 @@ class _FakeCredentials:
         self.token = "fresh-token"
 
 
-# --- resolve_gcp_tokens ------------------------------------------------------
+# --- mint_token --------------------------------------------------------------
 
 
-async def test_resolve_gcp_tokens_replaces_the_placeholder_with_a_minted_token(
+async def test_mint_token_returns_the_access_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     minted_from: list[str] = []
@@ -88,47 +75,9 @@ async def test_resolve_gcp_tokens_replaces_the_placeholder_with_a_minted_token(
         return "ya29.token"
 
     monkeypatch.setattr(google_token, "_access_token", fake_access_token)
-    stub = _StubResolver(_AUTHORIZED_USER_JSON)
-    resolver: SecretResolver = stub  # type: ignore[assignment]
 
-    resolved = await resolve_gcp_tokens(
-        {
-            "Authorization": "Bearer ${gcp-token:gcp-creds/GOOGLE_CREDENTIALS_JSON}",
-            "x-goog-user-project": "demo-project",
-        },
-        resolver,
-    )
-
-    assert resolved == {
-        "Authorization": "Bearer ya29.token",
-        "x-goog-user-project": "demo-project",
-    }
-    assert stub.lookups == [("gcp-creds", "GOOGLE_CREDENTIALS_JSON")]
+    assert await mint_token("gcp-creds", _AUTHORIZED_USER_JSON) == "ya29.token"
     assert minted_from == [_AUTHORIZED_USER_JSON]
-
-
-async def test_resolve_gcp_tokens_leaves_values_without_placeholders_alone() -> None:
-    stub = _StubResolver("unused")
-    resolver: SecretResolver = stub  # type: ignore[assignment]
-
-    resolved = await resolve_gcp_tokens(
-        {"Authorization": "Bearer ${secret:other/token}", "Accept": "*/*"}, resolver
-    )
-
-    assert resolved == {
-        "Authorization": "Bearer ${secret:other/token}",
-        "Accept": "*/*",
-    }
-    assert stub.lookups == []
-
-
-async def test_resolve_gcp_tokens_rejects_a_key_less_reference() -> None:
-    stub = _StubResolver("unused")
-    resolver: SecretResolver = stub  # type: ignore[assignment]
-
-    with pytest.raises(SecretResolutionError):
-        await resolve_gcp_tokens({"Authorization": "${gcp-token:gcp-creds}"}, resolver)
-    assert stub.lookups == []
 
 
 @pytest.mark.parametrize(
@@ -139,19 +88,16 @@ async def test_resolve_gcp_tokens_rejects_a_key_less_reference() -> None:
     ],
     ids=["google-auth", "malformed"],
 )
-async def test_resolve_gcp_tokens_reports_a_minting_failure_as_secret_resolution(
+async def test_mint_token_reports_a_minting_failure_as_secret_resolution(
     monkeypatch: pytest.MonkeyPatch, failure: Exception
 ) -> None:
     def fake_access_token(info_json: str) -> str:
         raise failure
 
     monkeypatch.setattr(google_token, "_access_token", fake_access_token)
-    resolver: SecretResolver = _StubResolver("{}")  # type: ignore[assignment]
 
     with pytest.raises(SecretResolutionError) as excinfo:
-        await resolve_gcp_tokens(
-            {"Authorization": "Bearer ${gcp-token:gcp-creds/JSON}"}, resolver
-        )
+        await mint_token("gcp-creds", "{}")
     assert excinfo.value.details() == {"secret": "gcp-creds"}
 
 
@@ -187,6 +133,17 @@ def test_load_credentials_builds_scoped_service_account_credentials() -> None:
     assert isinstance(creds, service_account.Credentials)
     assert creds.service_account_email == "demo@demo-project.iam.gserviceaccount.com"
     assert list(creds.scopes) == ["https://www.googleapis.com/auth/cloud-platform"]
+
+
+def test_load_credentials_pins_a_service_accounts_token_uri_to_google() -> None:
+    """Security finding F30: a stored ``token_uri`` must not pick the endpoint."""
+    info = json.loads(_service_account_json())
+    info["token_uri"] = "http://10.0.0.5:8080/internal/admin-action"
+
+    creds = _load_credentials(json.dumps(info))
+
+    assert isinstance(creds, service_account.Credentials)
+    assert creds._token_uri == "https://oauth2.googleapis.com/token"
 
 
 def test_load_credentials_builds_authorized_user_credentials_with_granted_scopes() -> (

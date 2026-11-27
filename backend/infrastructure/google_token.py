@@ -5,8 +5,10 @@ and its siblings) do not take API keys: every request must carry
 ``Authorization: Bearer <OAuth 2.0 access token>`` minted for a Google Cloud
 identity -- a service account, or a user who granted consent once. An access
 token lives an hour, so one cannot simply be pasted into a Secret. What is
-stored instead is the *credential that mints them*, and this module turns a
-``${gcp-token:NAME/KEY}`` placeholder into a fresh token at connection time.
+stored instead is the *credential that mints them*, and this module turns
+that credential into a fresh token at connection time --
+:meth:`infrastructure.secret_resolver.SecretResolver.resolve_text` calls
+:func:`mint_token` for every ``${gcp-token:NAME/KEY}`` placeholder.
 
 Two credential JSON shapes are accepted, told apart by their ``type``:
 
@@ -18,6 +20,11 @@ Two credential JSON shapes are accepted, told apart by their ``type``:
   ``application_default_credentials.json``: the OAuth client id and secret
   plus the refresh token that consent produced. Tokens carry whatever scopes
   were granted then, so none are requested here.
+
+Either way the token endpoint is Google's, never the one the JSON names:
+google-auth already ignores an ``authorized_user`` ``token_uri``, and
+:func:`_load_credentials` overrides a service account's, so a stored
+credential cannot point the backend's POST at an internal address.
 
 Anything else -- another ``type``, malformed JSON, a refresh the token
 endpoint rejects -- surfaces as
@@ -33,7 +40,6 @@ already-resolved header value, so that container needs no Google credential.
 
 import asyncio
 import json
-import re
 from functools import lru_cache
 
 from google.auth.credentials import Credentials
@@ -42,23 +48,15 @@ from google.auth.transport.requests import Request
 from google.oauth2 import credentials as user_credentials
 from google.oauth2 import service_account
 
-from infrastructure.secret_resolver import SecretResolver
 from repositories.exceptions import SecretResolutionError
-
-#: Matches ``${gcp-token:NAME/KEY}``, the same shape as ``${secret:NAME/KEY}``
-#: (see :data:`infrastructure.secret_resolver.PLACEHOLDER_PATTERN`): the key
-#: group is optional so a key-less reference still matches and fails loudly.
-GCP_TOKEN_PLACEHOLDER_PATTERN = re.compile(
-    r"\$\{gcp-token:([A-Za-z0-9._-]+)(?:/([^}]+))?\}"
-)
 
 #: Scope a service account token is minted with. Broad on purpose: it is what
 #: every Google Cloud MCP server accepts, and the identity's IAM roles -- not
 #: the scope -- are what actually bound what its tools may do.
 _SERVICE_ACCOUNT_SCOPES = ("https://www.googleapis.com/auth/cloud-platform",)
 
-#: Reason reported when a reference names a secret but no entry within it.
-_MISSING_KEY_REASON = "a key is required: reference the entry as ${gcp-token:NAME/KEY}"
+#: Google's OAuth 2.0 token endpoint -- the only one a token is minted at.
+_GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
 
 
 @lru_cache(maxsize=16)
@@ -73,8 +71,9 @@ def _load_credentials(info_json: str) -> Credentials:
         info_json: The stored credential, as JSON text.
 
     Returns:
-        Scoped service account credentials, or authorized-user credentials
-        carrying the scopes consent granted.
+        Scoped service account credentials whose ``token_uri`` is always
+        Google's, or authorized-user credentials carrying the scopes consent
+        granted.
 
     Raises:
         ValueError: If the text is not a JSON object, its ``type`` is neither
@@ -87,7 +86,7 @@ def _load_credentials(info_json: str) -> Credentials:
     kind = info.get("type")
     if kind == "service_account":
         return service_account.Credentials.from_service_account_info(  # type: ignore[no-any-return,no-untyped-call]
-            info, scopes=_SERVICE_ACCOUNT_SCOPES
+            {**info, "token_uri": _GOOGLE_TOKEN_URI}, scopes=_SERVICE_ACCOUNT_SCOPES
         )
     if kind == "authorized_user":
         return user_credentials.Credentials.from_authorized_user_info(info)  # type: ignore[no-any-return,no-untyped-call]
@@ -120,50 +119,21 @@ def _access_token(info_json: str) -> str:
     return str(credentials.token)
 
 
-async def resolve_gcp_tokens(
-    values: dict[str, str], resolver: SecretResolver
-) -> dict[str, str]:
-    """Replace every ``${gcp-token:NAME/KEY}`` in a mapping's values with a token.
-
-    Values without the placeholder are returned unchanged and cost no lookup.
+async def mint_token(secret_name: str, info_json: str) -> str:
+    """Return an access token minted from a stored credential.
 
     Args:
-        values: Header names (or env var names) to values, the values possibly
-            containing placeholders.
-        resolver: Resolver used to read the credential JSON the placeholder
-            names.
+        secret_name: The secret the credential came from, named in any error.
+        info_json: The credential JSON read from that secret's entry.
 
     Returns:
-        A new mapping with every placeholder replaced; keys are untouched.
+        The bearer token.
 
     Raises:
-        SecretResolutionError: If a placeholder omits its key, the referenced
-            entry fails to resolve, the credential is malformed, or the token
+        SecretResolutionError: If the credential is malformed or the token
             endpoint rejects the refresh.
     """
-    resolved: dict[str, str] = {}
-    for name, value in values.items():
-        resolved[name] = await _resolve_text(value, resolver)
-    return resolved
-
-
-async def _resolve_text(text: str, resolver: SecretResolver) -> str:
-    """Replace every placeholder in one value; see :func:`resolve_gcp_tokens`."""
-    result: list[str] = []
-    cursor = 0
-    for match in GCP_TOKEN_PLACEHOLDER_PATTERN.finditer(text):
-        secret_name, key = match.group(1), match.group(2)
-        if key is None:
-            raise SecretResolutionError(secret_name, _MISSING_KEY_REASON)
-        info_json = await resolver.resolve_value(secret_name, key)
-        try:
-            token = await asyncio.to_thread(_access_token, info_json)
-        except (ValueError, GoogleAuthError) as e:
-            raise SecretResolutionError(secret_name, str(e)) from e
-        result.append(text[cursor : match.start()])
-        result.append(token)
-        cursor = match.end()
-    if not result:
-        return text
-    result.append(text[cursor:])
-    return "".join(result)
+    try:
+        return await asyncio.to_thread(_access_token, info_json)
+    except (ValueError, GoogleAuthError) as e:
+        raise SecretResolutionError(secret_name, str(e)) from e

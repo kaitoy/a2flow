@@ -579,6 +579,22 @@ class ScriptTestRequest(SQLModel):
     )
     env: dict[str, str] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def _validate_env_size(self) -> "ScriptTestRequest":
+        """Bound ``env`` exactly as a saved server's is bounded.
+
+        Returns:
+            The validated model instance.
+
+        Raises:
+            ValueError: If ``env`` has too many entries, or any key or value is
+                too long.
+        """
+        _assert_mapping_within(
+            self.env, _MAX_ENV_VARS, _MAX_ENV_VALUE_LENGTH, "Environment variable"
+        )
+        return self
+
 
 class ScriptCallRequest(ScriptTestRequest):
     """Body of ``POST /mcp-servers/script-call``: one tool of an unsaved script to run."""

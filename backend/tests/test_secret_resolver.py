@@ -5,8 +5,13 @@ from typing import cast
 import pytest
 from cryptography.fernet import Fernet
 
+from infrastructure import google_token
 from infrastructure.secret_cipher import SecretCipher
-from infrastructure.secret_resolver import SecretResolver, split_secret_ref
+from infrastructure.secret_resolver import (
+    PLACEHOLDER_PATTERN,
+    SecretResolver,
+    split_secret_ref,
+)
 from infrastructure.tenant_cipher import TenantCiphers
 from infrastructure.vault_client import VaultClient, VaultError
 from models.secret import Secret, SecretType
@@ -270,6 +275,59 @@ async def test_resolve_text_without_placeholder_is_untouched_and_free() -> None:
     resolver, repo = _resolver([_local_secret("a", token="AAA")])
     assert await resolver.resolve_text("Bearer literal-token") == "Bearer literal-token"
     assert repo.lookups == 0
+
+
+async def test_resolve_text_mints_gcp_tokens_beside_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    minted_from: list[str] = []
+
+    def fake_access_token(info_json: str) -> str:
+        minted_from.append(info_json)
+        return "ya29.tok"
+
+    monkeypatch.setattr(google_token, "_access_token", fake_access_token)
+    resolver, _ = _resolver([_local_secret("a", k="AAA", cred="{json}")])
+
+    result = await resolver.resolve_text("${secret:a/k} Bearer ${gcp-token:a/cred}")
+
+    assert result == "AAA Bearer ya29.tok"
+    assert minted_from == ["{json}"]
+
+
+@pytest.mark.parametrize(
+    ("text", "minted"),
+    [
+        ("${secret:${gcp-token:mine/cred}}", "hidden/k"),
+        ("${secret:hid${gcp-token:mine/cred}", "den/k}"),
+    ],
+    ids=["nested", "spliced"],
+)
+async def test_resolve_text_never_rescans_a_minted_token(
+    monkeypatch: pytest.MonkeyPatch, text: str, minted: str
+) -> None:
+    """Security findings F1/F3/F4: substituted text is not a placeholder."""
+    monkeypatch.setattr(google_token, "_access_token", lambda info_json: minted)
+    resolver, repo = _resolver(
+        [_local_secret("mine", cred="{}"), _local_secret("hidden", k="SECRET")]
+    )
+
+    result = await resolver.resolve_text(text)
+
+    assert result == "${secret:hidden/k}"
+    assert repo.lookups == 1  # only ``mine``
+
+
+async def test_resolve_text_rejects_a_key_less_gcp_token() -> None:
+    resolver, repo = _resolver([_local_secret("g", cred="{}")])
+    with pytest.raises(SecretResolutionError, match="g"):
+        await resolver.resolve_text("${gcp-token:g}")
+    assert repo.lookups == 0
+
+
+def test_placeholder_pattern_rejects_unclosed_repeats_in_linear_time() -> None:
+    """Security finding F1: ``[^}]+`` used to backtrack quadratically here."""
+    assert list(PLACEHOLDER_PATTERN.finditer("${secret:a/" * 50_000)) == []
 
 
 async def test_resolve_headers_resolves_values_only() -> None:

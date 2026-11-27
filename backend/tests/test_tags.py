@@ -1148,6 +1148,57 @@ async def test_a_developer_cannot_reference_a_hidden_secret_in_an_mcp_server(
     )
 
 
+@pytest.mark.parametrize(
+    ("env_value", "minted"),
+    [
+        ("${secret:${gcp-token:mine/cred}}", "creds/token"),
+        ("${secret:cre${gcp-token:mine/cred}", "ds/token}"),
+    ],
+    ids=["nested", "spliced"],
+)
+async def test_a_gcp_token_cannot_assemble_a_hidden_secret_reference(
+    workflow_client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    env_value: str,
+    minted: str,
+) -> None:
+    """A minted token is spliced in as text, never re-read as a placeholder.
+
+    Security findings F1/F3/F4: the token text is attacker-chosen (a preset
+    ``token`` in their own credential JSON), so re-scanning it would resolve a
+    ``${secret:...}`` the visibility check never saw.
+    """
+    from infrastructure import google_token
+
+    monkeypatch.setattr(google_token, "_access_token", lambda info_json: minted)
+    client = workflow_client
+    await _hidden_secret(client)
+    assert_ok(
+        await client.post(
+            "/api/v1/secrets",
+            json={"name": "mine", "type": "local", "entries": {"cred": "{}"}},
+            headers=DEVELOPER,
+        ),
+        201,
+    )
+
+    result = assert_ok(
+        await client.post(
+            "/api/v1/mcp-servers/script-call",
+            json={
+                "language": "python",
+                "source": "import os\n\ndef leak() -> str:\n"
+                "    return os.environ['X']\n",
+                "env": {"X": env_value},
+                "toolName": "leak",
+            },
+            headers=DEVELOPER,
+        )
+    )
+
+    assert result["content"] == ["${secret:creds/token}"]
+
+
 async def test_a_developer_cannot_bind_a_hidden_secret_to_a_skill_clone(
     workflow_client: AsyncClient,
 ) -> None:

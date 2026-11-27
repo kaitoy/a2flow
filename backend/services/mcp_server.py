@@ -14,7 +14,6 @@ from typing import Any
 
 from mcp import types
 
-from infrastructure.google_token import GCP_TOKEN_PLACEHOLDER_PATTERN
 from infrastructure.mcp_client import McpConnection
 from infrastructure.mcp_connection import resolve_connection
 from infrastructure.mcp_executor import get_mcp_executor
@@ -118,10 +117,11 @@ class MCPServerService:
                 is hidden from the caller by an access-control tag.
         """
         for value in values:
-            for pattern in (PLACEHOLDER_PATTERN, GCP_TOKEN_PLACEHOLDER_PATTERN):
-                for match in pattern.finditer(value):
-                    if not await self._resolver.is_visible(match.group(1)):
-                        raise ForeignKeyViolationError("Secret", match.group(1))
+            # The pattern and scan resolution uses, so the names checked are
+            # exactly the names that will be resolved.
+            for match in PLACEHOLDER_PATTERN.finditer(value):
+                if not await self._resolver.is_visible(match.group(2)):
+                    raise ForeignKeyViolationError("Secret", match.group(2))
 
     async def get(self, server_id: str) -> MCPServer:
         """Return the MCPServer with the given ID.

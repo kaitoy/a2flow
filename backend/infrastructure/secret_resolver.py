@@ -1,4 +1,4 @@
-"""Resolution of ``${secret:NAME/KEY}`` placeholders to secret values.
+"""Resolution of ``${secret:NAME/KEY}`` and ``${gcp-token:NAME/KEY}`` placeholders.
 
 The resolver is the single component that turns a secret *reference* into its
 plaintext value, used by every consumer:
@@ -39,21 +39,33 @@ from typing import Protocol
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from infrastructure.google_token import mint_token
 from infrastructure.tenant_cipher import TenantCiphers
 from infrastructure.vault_client import TenantVaults, VaultClient, VaultError
 from models.secret import Secret, SecretType
 from repositories.exceptions import SecretResolutionError
 from repositories.secret import SecretRepository, SqlSecretRepository
 
-#: Matches ``${secret:NAME/KEY}`` where NAME uses the slug charset enforced by
-#: :data:`models.constraints.SecretName`. The key group is optional so that a
+#: Matches ``${secret:NAME/KEY}`` and ``${gcp-token:NAME/KEY}`` -- groups are
+#: kind, NAME and KEY -- where NAME uses the slug charset enforced by
+#: :data:`models.constraints.SecretName`. Both kinds share one pattern so one
+#: left-to-right scan finds every reference: the visibility check and the
+#: resolution see exactly the same names, and a substituted value is never
+#: scanned again (a minted token is attacker-chosen text, so re-reading it
+#: could assemble a reference nobody checked).
+#:
+#: The key group is optional so that a
 #: key-less ``${secret:NAME}`` — invalid since a secret became a map of entries
 #: — still matches and fails loudly, instead of slipping through unsubstituted
-#: and reaching the MCP server as a literal string.
-PLACEHOLDER_PATTERN = re.compile(r"\$\{secret:([A-Za-z0-9._-]+)(?:/([^}]+))?\}")
+#: and reaching the MCP server as a literal string. It stops at ``$``, ``{``
+#: and ``}``, which keeps a run of unclosed ``${secret:a/`` linear, not
+#: quadratic, to scan.
+PLACEHOLDER_PATTERN = re.compile(
+    r"\$\{(secret|gcp-token):([A-Za-z0-9._-]+)(?:/([^}${]+))?\}"
+)
 
 #: Reason reported when a reference names a secret but no entry within it.
-_MISSING_KEY_REASON = "a key is required: reference the entry as ${secret:NAME/KEY}"
+_MISSING_KEY_REASON = "a key is required: reference the entry as ${KIND:NAME/KEY}"
 
 
 def split_secret_ref(ref: str) -> tuple[str, str | None]:
@@ -161,28 +173,36 @@ class SecretResolver:
         return await self.resolve_value(name, key)
 
     async def resolve_text(self, text: str) -> str:
-        """Replace every ``${secret:NAME/KEY}`` placeholder in the text.
+        """Replace every placeholder in the text, in one pass over the original.
 
-        Text without placeholders is returned unchanged (and costs no lookups).
+        ``${secret:NAME/KEY}`` becomes the entry value; ``${gcp-token:NAME/KEY}``
+        becomes an access token minted from the credential JSON in that entry
+        (:func:`infrastructure.google_token.mint_token`). Substituted values are
+        spliced in as text and never scanned again. Text without placeholders
+        is returned unchanged (and costs no lookups).
 
         Args:
             text: The text possibly containing placeholders.
 
         Returns:
-            The text with every placeholder replaced by its entry value.
+            The text with every placeholder replaced.
 
         Raises:
-            SecretResolutionError: If any placeholder omits its key, or any
-                referenced entry fails to resolve.
+            SecretResolutionError: If any placeholder omits its key, any
+                referenced entry fails to resolve, or a credential cannot mint
+                a token.
         """
         result: list[str] = []
         cursor = 0
         for match in PLACEHOLDER_PATTERN.finditer(text):
-            name, key = match.group(1), match.group(2)
+            kind, name, key = match.group(1), match.group(2), match.group(3)
             if key is None:
                 raise SecretResolutionError(name, _MISSING_KEY_REASON)
+            value = await self.resolve_value(name, key)
+            if kind == "gcp-token":
+                value = await mint_token(name, value)
             result.append(text[cursor : match.start()])
-            result.append(await self.resolve_value(name, key))
+            result.append(value)
             cursor = match.end()
         if not result:
             return text
