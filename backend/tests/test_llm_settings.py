@@ -246,3 +246,40 @@ async def test_a_key_that_no_longer_decrypts_is_an_error_not_a_fallback(
 
     with pytest.raises(ValueError):
         await _resolve(engine)
+
+
+@pytest.mark.parametrize("mode", [LlmMode.tenant_admin, LlmMode.super_admin])
+@pytest.mark.parametrize("empty", ["", "   "], ids=["empty", "blank"])
+async def test_an_empty_referenced_key_is_an_error_not_the_environments(
+    engine: AsyncEngine, mode: LlmMode, empty: str
+) -> None:
+    """Security finding A2: an empty key must not fall back to the env key.
+
+    With no key passed, litellm and google-genai read the deployment's own
+    provider variable -- so a tenant admin pointing at an empty entry would
+    run any model on the platform's credentials.
+    """
+    await _configure(engine, system=("gemini-3.8-flash", None))
+    await seed_local_secret(engine, "llm", {"key": empty})
+    await _reference_key(engine, mode, "llm/key")
+
+    with pytest.raises(SecretResolutionError, match="llm"):
+        await _resolve(engine)
+
+
+async def test_an_empty_stored_key_is_an_error_not_the_environments(
+    engine: AsyncEngine,
+) -> None:
+    await _configure(engine, system=("gemini-3.8-flash", None))
+    data_key = await tenant_cipher(engine)
+    async with AsyncSession(engine) as session:
+        tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)
+        assert tenant is not None
+        tenant.llm_mode = LlmMode.tenant_admin
+        tenant.llm_model = "litellm:openai/gpt-5"
+        tenant.llm_api_key = data_key.encrypt("")
+        session.add(tenant)
+        await session.commit()
+
+    with pytest.raises(ValueError):
+        await _resolve(engine)
