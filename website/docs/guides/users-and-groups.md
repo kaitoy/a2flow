@@ -86,7 +86,7 @@ To connect the tenant's own Vault, open **Admin Settings** in the admin sidebar 
 | **Vault Address** | The Vault's address, starting with `http://` or `https://`. It must be reachable on a public address: an address on a private network or the local machine is rejected. Leave it empty and save to disconnect the tenant's Vault, which also deletes the stored credential; the tenant then goes back to the global Vault. |
 | **Vault Auth Method** | **Token** for a static token, or **AppRole** for a role id and secret id that A2Flow exchanges for a short-lived token. |
 | **Vault Role ID** / **AppRole Mount** | AppRole only. The mount defaults to `approle`. |
-| **Vault Token** / **Vault Secret ID** | The credential for the chosen method. It is never shown again: once saved, the field reads "Saved — leave empty to keep it". Switching the auth method requires entering a new one. |
+| **Vault Token** / **Vault Secret ID** | The credential for the chosen method. It is never shown again: once saved, the field reads "Saved — leave empty to keep it". Switching the auth method or changing the **Vault Address** requires entering a new one. |
 
 Saving an address without a credential, or AppRole without a role id, is rejected with an error. A tenant with neither its own Vault nor a credential for the global one cannot resolve its Vault-type secrets.
 

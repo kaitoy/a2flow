@@ -47,9 +47,9 @@ def prepare_vault_fields(
     Raises:
         ReasonError: (as ``error``) If the merged result is in use (it names an
             address, or for ``global_vault_`` an auth method or credential)
-            but has no auth method or credential, switches the auth method
-            while keeping the old method's credential, or names the AppRole
-            method without a role id.
+            but has no auth method or credential, switches the auth method or
+            (for ``vault_``) changes the address while keeping the stored
+            credential, or names the AppRole method without a role id.
     """
     if not any(field.startswith(prefix) for field in payload):
         return
@@ -85,15 +85,22 @@ def prepare_vault_fields(
         raise error(f"{camel('auth_method')} is required when {trigger}")
     if not merged("credential"):
         raise error(f"{camel('credential')} is required when {trigger}")
-    if (
-        getattr(current, credential_field, None)
-        and method != getattr(current, f"{prefix}auth_method", None)
-        and not new_credential
-    ):
-        # A stored token must never be replayed as an AppRole secret id (or the
-        # reverse): a method switch needs its own credential.
-        raise error(
-            f"{camel('credential')} is required when {camel('auth_method')} changes"
-        )
+    if getattr(current, credential_field, None) and not new_credential:
+        # A stored credential is bound to how and where it was entered: a token
+        # must never be replayed as an AppRole secret id (or the reverse), nor
+        # sent to an address other than the one it was entered for -- the admin
+        # could otherwise point the Vault at a host they run and read it there.
+        # Only ``vault_`` has an address of its own; the global Vault's is a
+        # Super Admin's setting.
+        bound = ("auth_method", "addr") if prefix == "vault_" else ("auth_method",)
+        changed = [
+            camel(name)
+            for name in bound
+            if merged(name) != getattr(current, f"{prefix}{name}", None)
+        ]
+        if changed:
+            raise error(
+                f"{camel('credential')} is required when {' or '.join(changed)} changes"
+            )
     if method == VaultAuthMethod.approle and not merged("role_id"):
         raise error(f"{camel('role_id')} is required for the approle auth method")

@@ -86,7 +86,7 @@ Para conectar el Vault propio del tenant, abre **Configuración de administrador
 | **Dirección de Vault** | La dirección del Vault, que empieza por `http://` o `https://`. Debe ser accesible en una dirección pública: se rechazan las direcciones de una red privada o de la máquina local. Déjala vacía y guarda para desconectar el Vault del tenant, lo que también elimina la credencial guardada; el tenant vuelve entonces al Vault global. |
 | **Método de autenticación de Vault** | **Token** para un token estático, o **AppRole** para un ID de rol y un ID de secreto que A2Flow intercambia por un token de corta duración. |
 | **ID de rol de Vault** / **Montaje de AppRole** | Solo para AppRole. El montaje predeterminado es `approle`. |
-| **Token de Vault** / **ID de secreto de Vault** | La credencial del método elegido. Nunca se vuelve a mostrar: una vez guardada, el campo indica «Guardado: déjalo vacío para conservarlo». Cambiar el método de autenticación obliga a introducir una nueva. |
+| **Token de Vault** / **ID de secreto de Vault** | La credencial del método elegido. Nunca se vuelve a mostrar: una vez guardada, el campo indica «Guardado: déjalo vacío para conservarlo». Cambiar el método de autenticación o la **Dirección de Vault** obliga a introducir una nueva. |
 
 Guardar una dirección sin credencial, o AppRole sin ID de rol, se rechaza con un error. Un tenant que no tenga Vault propio ni credencial para el global no puede resolver sus secretos de tipo Vault.
 

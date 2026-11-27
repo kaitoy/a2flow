@@ -179,7 +179,7 @@ async def test_blank_vault_credential_keeps_and_null_clears(
     body = assert_ok(
         await settings_client.patch(
             _PATH,
-            json={"vaultAddr": "https://93.184.215.15", "vaultCredential": ""},
+            json={"vaultAddr": _VAULT["vaultAddr"], "vaultCredential": ""},
         )
     )
     assert body["vaultCredentialSet"] is True
@@ -222,6 +222,33 @@ async def test_private_vault_address_is_rejected(
         code="VALIDATION_ERROR",
         status=422,
     )
+
+
+@pytest.mark.parametrize("credential", [None, ""], ids=["omitted", "blank"])
+async def test_changing_vault_address_needs_a_new_credential(
+    settings_client: AsyncClient, credential: str | None
+) -> None:
+    """Security findings F39/A3: the stored credential must not follow a new address.
+
+    Otherwise an admin re-points the Vault at a host they run and receives the
+    write-only token (or AppRole secret id) the next time a secret is read.
+    """
+    assert_ok(await settings_client.patch(_PATH, json=_VAULT))
+    repoint: dict[str, str | None] = {"vaultAddr": "https://93.184.215.15"}
+    if credential is not None:
+        repoint["vaultCredential"] = credential
+    assert_err(
+        await settings_client.patch(_PATH, json=repoint),
+        code="INVALID_TENANT",
+        status=422,
+    )
+    body = assert_ok(
+        await settings_client.patch(
+            _PATH, json={**repoint, "vaultCredential": "hvs.new-token"}
+        )
+    )
+    assert body["vaultAddr"] == "https://93.184.215.15"
+    assert body["vaultCredentialSet"] is True
 
 
 async def test_switching_vault_auth_method_needs_a_new_credential(

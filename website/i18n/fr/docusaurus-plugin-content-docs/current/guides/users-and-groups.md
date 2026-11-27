@@ -86,7 +86,7 @@ Pour connecter le Vault propre au tenant, ouvrez **Paramètres administrateur** 
 | **Adresse Vault** | L'adresse du Vault, commençant par `http://` ou `https://`. Elle doit être joignable sur une adresse publique : une adresse de réseau privé ou de la machine locale est rejetée. Laissez-la vide et enregistrez pour déconnecter le Vault du tenant, ce qui supprime aussi l'identifiant stocké ; le tenant revient alors au Vault global. |
 | **Méthode d'authentification Vault** | **Jeton** pour un jeton statique, ou **AppRole** pour un ID de rôle et un ID de secret qu'A2Flow échange contre un jeton de courte durée. |
 | **ID de rôle Vault** / **Point de montage AppRole** | AppRole uniquement. Le point de montage est `approle` par défaut. |
-| **Jeton Vault** / **ID de secret Vault** | L'identifiant correspondant à la méthode choisie. Il n'est jamais réaffiché : une fois enregistré, le champ indique « Enregistré — laissez vide pour le conserver ». Changer de méthode d'authentification oblige à en saisir un nouveau. |
+| **Jeton Vault** / **ID de secret Vault** | L'identifiant correspondant à la méthode choisie. Il n'est jamais réaffiché : une fois enregistré, le champ indique « Enregistré — laissez vide pour le conserver ». Changer de méthode d'authentification ou d'**Adresse Vault** oblige à en saisir un nouveau. |
 
 Enregistrer une adresse sans identifiant, ou AppRole sans ID de rôle, est rejeté avec une erreur. Un tenant qui n'a ni Vault propre ni identifiant pour le Vault global ne peut pas résoudre ses secrets de type Vault.
 
