@@ -1295,6 +1295,40 @@ async def test_executing_a_visible_workflow_resolves_its_hidden_skill(
     )
 
 
+async def test_a_hidden_workflows_templates_cannot_be_read_or_written(
+    workflow_client: AsyncClient,
+) -> None:
+    """Security findings F27/F31: a template is gated by its workflow's tags.
+
+    Template ids survive publish and restore, so a developer who learned one
+    before the workflow was tagged must not be able to rewrite or delete the
+    step -- nor read it back through an empty PATCH.
+    """
+    client = workflow_client
+    gated = await _create_tag(client, "gated", accessControl=True)
+    skill = await create_skill(client)
+    workflow_id = (await create_published_workflow(client, skill["id"]))["id"]
+    templates = assert_ok(
+        await client.get(f"/api/v1/workflows/{workflow_id}/task-templates")
+    )
+    template_url = f"/api/v1/workflow-task-templates/{templates[0]['id']}"
+    await _gate(client, "workflows", workflow_id, [gated["id"]])
+
+    for response in (
+        await client.patch(template_url, json={}, headers=DEVELOPER),
+        await client.patch(template_url, json={"title": "Tampered"}, headers=DEVELOPER),
+        await client.delete(template_url, headers=DEVELOPER),
+    ):
+        assert_err(response, "NOT_FOUND", 404)
+    workflow = assert_ok(await client.get(f"/api/v1/workflows/{workflow_id}"))
+    assert workflow["status"] == "published"
+
+    await _create_member_group(client, "holders", ["bob"], [gated["id"]])
+    assert_ok(
+        await client.patch(template_url, json={"title": "Edited"}, headers=DEVELOPER)
+    )
+
+
 async def test_a_developer_cannot_bind_a_hidden_mcp_server_to_a_template(
     workflow_client: AsyncClient,
 ) -> None:

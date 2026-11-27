@@ -19,9 +19,11 @@ written.
 from collections.abc import Collection, Sequence
 from typing import Protocol
 
+from sqlalchemy import ColumnElement
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from models.tag import WorkflowTag
 from models.workflow_published_version import WorkflowPublishedVersionTemplate
 from models.workflow_task import ToolBinding
 from models.workflow_task_template import (
@@ -41,6 +43,7 @@ from repositories.exceptions import (
 )
 from repositories.mcp_server import MCPServerRepository
 from repositories.query import FilterSpec, SortSpec, apply_filters, apply_sort
+from repositories.tags import TagLinks
 from repositories.workflow import WorkflowRepository
 from repositories.workflow_task import _dedupe, _dedupe_bindings, _sorted_bindings
 
@@ -114,11 +117,39 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         mcp_repo: MCPServerRepository,
         *,
         tenant_id: str | None,
+        access_tag_ids: frozenset[str] | None = None,
     ) -> None:
-        """Store the session and the Workflow/MCPServer repos for FK checks."""
+        """Store the session and the Workflow/MCPServer repos for FK checks.
+
+        Args:
+            session: The async session to query with.
+            workflows: Validates the parent workflow on create.
+            mcp_repo: Validates newly bound MCP servers.
+            tenant_id: The tenant every query is scoped to.
+            access_tag_ids: Ids of the tags the caller holds through their
+                groups, for access control -- see
+                :class:`repositories.tags.TagLinks`. A template has no tags of
+                its own; it is gated by its workflow's
+                :class:`models.tag.WorkflowTag` rows -- see
+                :meth:`_visibility_clause`. ``None`` (background jobs, agent
+                tools) is unrestricted.
+        """
         super().__init__(session, tenant_id=tenant_id)
         self._workflows = workflows
         self._mcp = mcp_repo
+        self._tags = TagLinks(
+            session, WorkflowTag, tenant_id=tenant_id, access_tag_ids=access_tag_ids
+        )
+
+    def _visibility_clause(self) -> ColumnElement[bool] | None:
+        """Hide templates whose workflow is gated by a tag the caller does not hold.
+
+        Correlates through ``workflow_id``, as the approval repository does
+        through its execution: the tags live on the workflow. Without it a
+        template id learned before the workflow was tagged would still read,
+        update and delete the step.
+        """
+        return self._tags.visibility_clause(col(WorkflowTaskTemplate.workflow_id))
 
     async def get(self, template_id: str) -> WorkflowTaskTemplateRead | None:
         """Return the template with the given ID resolved into a read model, or ``None``."""

@@ -556,15 +556,18 @@ def get_workflow_task_template_repository(
     workflows: WorkflowRepositoryDep,
     mcp_repo: MCPServerRepositoryDep,
     tenant_id: CurrentTenantScopeDep,
+    access_tag_ids: AccessTagIdsDep,
 ) -> WorkflowTaskTemplateRepository:
     """Create a WorkflowTaskTemplateRepository backed by the current database session.
 
     The injected WorkflowRepository is used to validate that the parent
     workflow exists when creating templates; the MCPServerRepository validates
-    the servers referenced by tool bindings.
+    the servers referenced by tool bindings. Restricted, like the workflow
+    repository, to templates of workflows the caller may act on -- see
+    :func:`dependencies.auth.get_access_tag_ids`.
     """
     return SqlWorkflowTaskTemplateRepository(
-        db, workflows, mcp_repo, tenant_id=tenant_id
+        db, workflows, mcp_repo, tenant_id=tenant_id, access_tag_ids=access_tag_ids
     )
 
 
