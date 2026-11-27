@@ -22,6 +22,11 @@ tenant's launch loads.
   from ``<sandbox_dir>/<tenant_id>``: ``npx``, ``uv`` and the script runners
   keep their package caches under ``HOME``, so a cache is shared within a
   tenant and never across tenants.
+* ``bwrap`` is launched by absolute path with only the proxy's own safe
+  default environment; the server's ``env`` is handed to the inner command
+  through ``--clearenv`` / ``--setenv``. A developer-supplied ``PATH`` or
+  ``LD_PRELOAD`` therefore reaches only the sandboxed command -- never the
+  launcher, which runs outside every namespace.
 
 The network namespace is shared on purpose: a server's job is to reach the
 outside world, and what the proxy container can reach is already bounded by
@@ -34,6 +39,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mcp.client.stdio import get_default_environment
+
 from repositories.exceptions import McpConnectionError
 
 if TYPE_CHECKING:  # mcp_client imports this module when it launches a server
@@ -45,6 +52,9 @@ SANDBOX_HOME = "/home/a2flow"
 #: The proxy's own state, hidden from every launch.
 _HIDDEN_DIR = "/var/lib/a2flow"
 
+#: Where the proxy image's ``bubblewrap`` package installs the launcher.
+_BWRAP = "/usr/bin/bwrap"
+
 
 def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
     """Return ``connection`` with its command run inside a bubblewrap sandbox.
@@ -55,9 +65,12 @@ def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
         sandbox_dir: Directory holding one home directory per tenant.
 
     Returns:
-        A connection that runs ``bwrap`` with the original command after
-        ``--``. ``env`` is unchanged apart from ``HOME``, and ``raw_args`` stays
-        the original, unexpanded ``argv`` so the label never shows a secret.
+        A connection that runs ``/usr/bin/bwrap`` with the original command
+        after ``--``. Its own ``env`` is empty, so the launcher gets only the
+        proxy's safe defaults; the original ``env`` (with ``HOME`` set to
+        :data:`SANDBOX_HOME`) is passed to the inner command as ``--setenv``
+        arguments after ``--clearenv``. ``raw_args`` stays the original,
+        unexpanded ``argv`` so the label never shows a secret.
 
     Raises:
         McpConnectionError: If the connection carries no tenant, or one that is
@@ -72,6 +85,8 @@ def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
         ) from None
     home = sandbox_dir / tenant
     home.mkdir(parents=True, exist_ok=True)
+    inner_env = {**get_default_environment(), **connection.env, "HOME": SANDBOX_HOME}
+    setenv = [part for kv in inner_env.items() for part in ("--setenv", *kv)]
     # fmt: off
     args = [
         "--die-with-parent", "--new-session",
@@ -84,14 +99,15 @@ def wrap(connection: "StdioConnection", sandbox_dir: Path) -> "StdioConnection":
         "--tmpfs", "/home",
         "--bind", str(home), SANDBOX_HOME,
         "--chdir", SANDBOX_HOME,
+        "--clearenv", *setenv,
         "--", connection.command, *connection.args,
     ]
     # fmt: on
     return replace(
         connection,
-        command="bwrap",
+        command=_BWRAP,
         args=args,
-        env={**connection.env, "HOME": SANDBOX_HOME},
+        env={},
         raw_args=connection.args
         if connection.raw_args is None
         else connection.raw_args,
