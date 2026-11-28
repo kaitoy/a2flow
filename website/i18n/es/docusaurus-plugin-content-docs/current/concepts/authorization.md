@@ -93,6 +93,7 @@ Además de los roles, cada operación sobre una ejecución requiere que quien ll
 | Leer el historial de la sesión del flujo de trabajo | `GET .../messages` | ✅ | ✅ | ✅ | ✅ |
 | Dirigir su agente | `POST .../agent` | ✅ | ✅ | ❌ | ✅ |
 | Cambiar el **estado** de una tarea (a mano o a través del agente) | `PATCH /workflow-tasks/{id}` | ✅ | Solo en una tarea cubierta por una aprobación dirigida a esa persona | ❌ | Solo en una tarea que ninguna aprobación cubra |
+| Hacer que el agente **solicite una aprobación** | — | ✅ | ❌ | ❌ | ✅ |
 | Resolver una aprobación | `PATCH /approvals/{id}` | ❌ | Solo el aprobador de esa aprobación | ❌ | ❌ |
 | Eliminar la ejecución | `DELETE /workflow-executions/{id}` | Solo si es Administrador | Solo si es Administrador | ✅ | ✅ |
 
@@ -100,9 +101,11 @@ Quien quede fuera de esas columnas recibe HTTP 403. La misma lista `GET /approva
 
 La **lista de tareas de una ejecución queda fijada al ejecutar el flujo de trabajo**: las tareas se copian de las plantillas publicadas del flujo de trabajo y, después, solo cambia su `status` (y la causa de un fallo). Nadie añade, quita, renombra, redescribe ni vuelve a enlazar las tareas de una ejecución a través de la API; para cambiar los pasos, edita las [plantillas de tareas](../guides/workflows.md#adjusting-the-task-templates) y vuelve a ejecutar.
 
-**Las tres últimas filas merecen una segunda lectura.**
+**Las cuatro últimas filas merecen una segunda lectura.**
 
 La fila de estado y la de resolución son las **excepciones de la capa de propiedad a la omisión del Superadministrador** anunciadas al principio de esta página: solo el aprobador designado puede resolver una aprobación, y el estado de una tarea solo pueden cambiarlo el iniciador o un aprobador al que se dirija una aprobación **que cubra esa tarea**; no basta con ser aprobador de la ejecución y, una vez que una aprobación cubre la tarea, tampoco puede hacerlo un Superadministrador ni un Administrador. Un aprobador solo puede hacer avanzar una tarea dentro del alcance de lo que se le pidió aprobar, es decir, la tarea que nombra la aprobación y los pasos siguientes hasta la próxima aprobación; eso permite que una decisión reanude la ejecución sin que un aprobador impulse pasos ajenos. De lo contrario, pasar una tarea directamente a `completado` permitiría a cualquiera sustituir al destinatario (consulta [Aprobación humana](../guides/approvals.md#human-approval)). La regla es la misma tanto si el cambio se hace a mano como si se le pide al agente de ejecución en el chat de la sesión del flujo de trabajo: el agente rechaza un cambio de estado que quien lo dirige no podría hacer directamente.
+
+La fila de la solicitud cierra el hueco equivalente al otro lado de la decisión. El agente solo pide una aprobación mientras quien dirige el chat es el iniciador de la ejecución o un Superadministrador; cuando lo dirige un aprobador, se niega a abrir una solicitud. Así, un aprobador nunca puede dirigirse una solicitud a sí mismo, sustituir la que otra persona debía decidir y luego aprobarla. La propia decisión reanuda la ejecución en nombre del iniciador, de modo que la aprobación que necesiten los pasos siguientes se sigue solicitando como siempre.
 
 **Eliminar** una ejecución tiene la forma contraria: es un simple control por rol, sin ningún componente de propiedad, de modo que un Administrador puede eliminar cualquier ejecución del tenant, mientras que un iniciador que no sea Administrador no puede eliminar la suya. Al eliminarla se eliminan también las tareas de la ejecución y su sesión del flujo de trabajo.
 

@@ -93,6 +93,7 @@ Au-delà des rôles, chaque opération sur une exécution exige que l'appelant s
 | Lire l'historique de la session du workflow | `GET .../messages` | ✅ | ✅ | ✅ | ✅ |
 | Piloter son agent | `POST .../agent` | ✅ | ✅ | ❌ | ✅ |
 | Changer l'**état** d'une tâche (à la main ou par l'agent) | `PATCH /workflow-tasks/{id}` | ✅ | Uniquement pour une tâche couverte par une approbation qui lui est adressée | ❌ | Uniquement pour une tâche qu'aucune approbation ne couvre |
+| Faire **demander une approbation** par l'agent | — | ✅ | ❌ | ❌ | ✅ |
 | Statuer sur une approbation | `PATCH /approvals/{id}` | ❌ | Uniquement l'approbateur de cette approbation | ❌ | ❌ |
 | Supprimer l'exécution | `DELETE /workflow-executions/{id}` | Uniquement s'il est Administrateur | Uniquement s'il est Administrateur | ✅ | ✅ |
 
@@ -100,9 +101,11 @@ Toute personne extérieure à ces colonnes reçoit une erreur HTTP 403. La même
 
 La **liste des tâches d'une exécution est fixée au lancement du workflow** : les tâches sont copiées depuis les modèles publiés du workflow, et seul leur `status` (ainsi que la cause d'un échec) change ensuite. Personne ne peut, par l'API, ajouter, retirer, renommer, redécrire ou relier autrement les tâches d'une exécution ; pour changer les étapes, modifiez les [modèles de tâches](../guides/workflows.md#adjusting-the-task-templates) et relancez l'exécution.
 
-**Les trois dernières lignes méritent une seconde lecture.**
+**Les quatre dernières lignes méritent une seconde lecture.**
 
 Les lignes sur l'état et sur la décision sont les **exceptions liées à la propriété au contournement du Super administrateur**, annoncées en haut de cette page : seul l'approbateur désigné peut statuer sur une approbation, et l'état d'une tâche ne peut être changé que par l'initiateur ou par un approbateur destinataire d'une approbation **couvrant cette tâche**. N'importe quel approbateur de l'exécution ne suffit donc pas et, dès qu'une approbation couvre la tâche, ni un Super administrateur ni un Administrateur ne le peuvent. Un approbateur ne peut faire avancer une tâche que dans les limites de ce qu'on lui a demandé d'approuver, à savoir la tâche nommée par l'approbation et les étapes suivantes jusqu'à la prochaine approbation : une décision peut ainsi relancer l'exécution sans qu'un approbateur puisse faire avancer des étapes sans rapport. Sinon, faire passer directement une tâche à `terminé` permettrait à n'importe qui de se substituer au destinataire (voir [Approbation humaine](../guides/approvals.md#human-approval)). La règle est la même, que le changement soit effectué à la main ou demandé à l'agent d'exécution dans la discussion de la session du workflow : l'agent refuse un changement d'état que la personne qui le pilote ne pourrait pas effectuer directement.
+
+La ligne sur la demande ferme la brèche équivalente de l'autre côté de la décision. L'agent ne demande une approbation que lorsque c'est l'initiateur de l'exécution ou un Super administrateur qui pilote la discussion ; quand un approbateur la pilote, il refuse d'ouvrir une demande. Un approbateur ne peut donc jamais s'adresser une demande à lui-même, remplacer celle qu'une autre personne devait trancher, puis l'approuver. La décision elle-même relance l'exécution au nom de l'initiateur, si bien que l'approbation requise par les étapes suivantes est toujours demandée normalement.
 
 La **suppression** d'une exécution suit la logique inverse : il s'agit d'un simple contrôle de rôle, sans aucune composante de propriété. Un Administrateur peut donc supprimer n'importe quelle exécution du tenant, alors qu'un initiateur qui n'est pas Administrateur ne peut pas supprimer la sienne. La suppression retire aussi les tâches de l'exécution et sa session du workflow.
 

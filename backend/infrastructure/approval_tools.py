@@ -642,6 +642,10 @@ async def request_approval(
     Prefer a group whenever any member of a team may decide; name a single user
     when the Skill calls for a specific person.
 
+    Only a turn driven by the person who started the run (or a super admin) may
+    request an approval. When an approver is the one chatting, the request is
+    refused: tell them the run's initiator has to continue it, and end the turn.
+
     Args:
         title: Short headline describing what needs approval (required).
         tool_context: Injected by ADK; identifies the current session. Not shown
@@ -670,7 +674,8 @@ async def request_approval(
     Returns:
         On success ``{"approval_id": <id>, "status": "pending"}``. On failure
         ``{"error": <message>}`` (no destination or both, unresolved session,
-        unknown task, an approver or group that is ineligible or does not carry
+        a turn driven by someone other than the run's initiator or a super
+        admin, unknown task, an approver or group that is ineligible or does not carry
         the session's access-control tag(s), a declaration
         that is malformed, sets ``unconstrained_arguments``, or does not name
         exactly the tools the covered tasks bind that require input approval, or
@@ -699,6 +704,21 @@ async def request_approval(
                 }
             calling = _calling_session_id(tool_context)
             execution = await s.execution_repo.get(s.execution_id)
+            # A participant who is only an approver may drive the chat, but
+            # must not open a request -- one addressed to themselves would
+            # supersede another approver's gate and be theirs to decide. A
+            # decision's own resumption runs as the initiator, so the run's
+            # next approval is still requested normally.
+            acting_user_id = _user_id(tool_context)
+            initiator_id = execution.initiator_id if execution is not None else ""
+            if acting_user_id != initiator_id:
+                actor = await s.user_repo.get(acting_user_id)
+                if actor is None or not has_any_role(actor.roles, Role.super_admin):
+                    return {
+                        "error": "only the person who started this run can "
+                        "request an approval: tell the user the run's initiator "
+                        "has to continue it from the chat, and end your turn"
+                    }
             run_tasks = await s.task_repo.list(
                 limit=_MAX_TASKS, offset=0, workflow_execution_id=s.execution_id
             )
@@ -846,7 +866,6 @@ async def request_approval(
                 approver_group_id=approver_group_id or None,
                 approved_calls=declaration,
             )
-            acting_user_id = _user_id(tool_context)
             try:
                 approval = await s.approval_repo.create(data, user_id=acting_user_id)
             except ForeignKeyViolationError as exc:

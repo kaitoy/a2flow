@@ -93,6 +93,7 @@ Beyond roles, each operation on a workflow execution requires the caller to be t
 | Read the workflow session's history | `GET .../messages` | ✅ | ✅ | ✅ | ✅ |
 | Drive its agent | `POST .../agent` | ✅ | ✅ | ❌ | ✅ |
 | Change a task's **status** (by hand or through the agent) | `PATCH /workflow-tasks/{id}` | ✅ | Only for a task an approval addressed to them covers | ❌ | Only for a task no approval covers |
+| Have the agent **request an approval** | — | ✅ | ❌ | ❌ | ✅ |
 | Resolve an approval | `PATCH /approvals/{id}` | ❌ | Only that approval's approver | ❌ | ❌ |
 | Delete the execution | `DELETE /workflow-executions/{id}` | Only if Admin | Only if Admin | ✅ | ✅ |
 
@@ -100,9 +101,11 @@ Anyone outside those columns gets HTTP 403. The same `GET /approvals` list shows
 
 A run's **task list is fixed when the workflow is executed** — the tasks are copied from the workflow's published templates and only their `status` (plus a failure's cause) ever changes afterwards. Nobody adds, removes, retitles, re-describes or re-links a run's tasks through the API; to change the steps, edit the [task templates](../guides/workflows.md#adjusting-the-task-templates) and run again.
 
-**The last three rows are the ones worth reading twice.**
+**The last four rows are the ones worth reading twice.**
 
 The status row and the resolve row are the **ownership-layer exceptions to the Super Admin bypass** promised at the top of this page: only the designated approver may resolve an approval, and a task's status may be changed only by the initiator or by an approver an approval **covering that task** is addressed to — not merely any approver of the execution, and (once an approval covers the task) not a Super Admin or Admin either. An approver may advance a task only within the scope of what they were asked to approve — the task an approval names and the steps after it up to the next approval — which is what lets a decision resume the run without letting an approver push unrelated steps forward. Otherwise, flipping a task straight to `completed` would let anyone stand in for the addressee (see [Human approval](../guides/approvals.md#human-approval)). The rule is the same whether the change is made by hand or asked of the execution agent in the workflow session's chat: the agent refuses a status change its driver could not make directly.
+
+The request row closes the matching gap on the other side of a decision. The agent asks for an approval only while the run's initiator or a Super Admin is the one chatting; when an approver drives the chat, it refuses to open a request. So an approver can never address a request to themselves, replace the request someone else was asked to decide, and then approve it. The decision itself resumes the run on the initiator's behalf, so an approval the next steps call for is still requested as usual.
 
 **Deleting** an execution is the opposite shape: it is a plain role gate with no ownership component at all, so an Admin may delete any execution in the tenant while a non-Admin initiator may not delete their own. Deleting removes the run's tasks and its workflow session with it.
 

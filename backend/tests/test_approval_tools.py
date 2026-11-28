@@ -144,15 +144,17 @@ async def test_request_approval_attributes_to_acting_user(engine: AsyncEngine) -
     """The router-stamped acting user, not the session's fixed owner, is recorded.
 
     ``owner`` is the ADK session's ``tool_context.user_id`` (the execution's
-    initiator), but ``alice`` is the per-turn acting user impersonation would
+    initiator), but ``root`` is the per-turn acting user the router would
     stamp into state -- ``created_by``/``updated_by`` on the Approval must
-    follow ``alice``.
+    follow ``root``. A super admin is the one non-initiator allowed to
+    request an approval.
     """
+    await seed_users(engine, ["root"], roles=[Role.super_admin])
     await _seed_session(engine, user_id="owner")
     task_id = await _seed_task()
     result = await request_approval(
         "Deploy to prod",
-        _ctx(user_id="owner", state={ACTING_USER_STATE_KEY: "alice"}),
+        _ctx(user_id="owner", state={ACTING_USER_STATE_KEY: "root"}),
         task_id,
         approver="bob",
     )
@@ -160,8 +162,38 @@ async def test_request_approval_attributes_to_acting_user(engine: AsyncEngine) -
     async with AsyncSession(engine) as db:
         approval = await db.get(Approval, result["approval_id"])
     assert approval is not None
-    assert approval.created_by == "alice"
-    assert approval.updated_by == "alice"
+    assert approval.created_by == "root"
+    assert approval.updated_by == "root"
+
+
+async def test_request_approval_refuses_an_approver_driving_the_turn(
+    engine: AsyncEngine,
+) -> None:
+    """An approver chatting in the run cannot have an approval addressed to them.
+
+    The F37 scenario: ``carol`` is a participant only as an approver, so a
+    turn she drives must not create an approval -- least of all one addressed
+    to herself that would supersede ``bob``'s gate and let her decide it.
+    """
+    await _seed_session(engine, user_id="owner")
+    task_id = await _seed_task()
+    gate = await request_approval("Managers' gate", _ctx(), task_id, approver="bob")
+    assert "error" not in gate
+
+    result = await request_approval(
+        "Delete prod resources",
+        _ctx(user_id="owner", state={ACTING_USER_STATE_KEY: "carol"}),
+        task_id,
+        approver="carol",
+    )
+
+    assert "started this run" in result["error"]
+    async with AsyncSession(engine) as db:
+        approvals = (await db.exec(select(Approval))).all()
+    assert [(a.id, a.status) for a in approvals] == [
+        (gate["approval_id"], ApprovalStatus.pending)
+    ]
+    assert await _notifications_for(engine, "carol") == []
 
 
 async def test_request_approval_creates_pending_record(engine: AsyncEngine) -> None:
