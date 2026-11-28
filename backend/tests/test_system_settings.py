@@ -184,6 +184,33 @@ async def test_an_unknown_default_tenant_llm_mode_is_rejected(
     )
 
 
+async def test_knowledge_conversions_per_tenant_starts_at_two_and_a_null_keeps_it(
+    settings_client: AsyncClient,
+) -> None:
+    body = assert_ok(await settings_client.get(_PATH))
+    assert body["knowledgeConversionsPerTenant"] == 2
+
+    body = assert_ok(
+        await settings_client.patch(_PATH, json={"knowledgeConversionsPerTenant": 5})
+    )
+    assert body["knowledgeConversionsPerTenant"] == 5
+
+    body = assert_ok(
+        await settings_client.patch(_PATH, json={"knowledgeConversionsPerTenant": None})
+    )
+    assert body["knowledgeConversionsPerTenant"] == 5
+
+
+async def test_knowledge_conversions_per_tenant_must_be_at_least_one(
+    settings_client: AsyncClient,
+) -> None:
+    assert_err(
+        await settings_client.patch(_PATH, json={"knowledgeConversionsPerTenant": 0}),
+        code="VALIDATION_ERROR",
+        status=422,
+    )
+
+
 async def test_get_never_returns_the_password(settings_client: AsyncClient) -> None:
     assert_ok(
         await settings_client.patch(

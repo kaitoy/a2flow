@@ -136,7 +136,7 @@ Il s'agit d'un **état durable, et non d'un cache** : une exécution reste lié
 
 | Variable | Valeur par défaut | Rôle |
 |---|---|---|
-| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520` (20 Mio) | Taille maximale d'un document importé dans une [base de connaissances](../guides/knowledge-bases.md) et d'une page web récupérée pour celle-ci. Un import plus volumineux est refusé dès qu'il dépasse cette limite |
+| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520` (20 Mio) | Taille maximale d'un document importé dans une [base de connaissances](../guides/knowledge-bases.md) et d'une page web récupérée pour celle-ci. Un import plus volumineux est refusé dès qu'il dépasse cette limite. Le même nombre plafonne, en caractères, le texte issu de la conversion d'une source ; une source dont le texte dépasse cette longueur échoue |
 | `KNOWLEDGE_INGEST_CHUNK_CHARS` | `40000` | Nombre de caractères d'une source que le LLM lit à la fois. Une source plus longue est lue par parties successives. Réduisez cette valeur pour un modèle à petite fenêtre de contexte |
 | `KNOWLEDGE_FETCH_TIMEOUT_SECONDS` | `30` | Durée que peut prendre, par requête, la récupération d'une source de type page web |
 

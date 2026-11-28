@@ -1010,6 +1010,11 @@ export const en = {
     "Leave empty for a relay that does not require authentication.",
   "systemSettings.leaveEmptyForNoLimitEveryTenantCounts":
     "Leave empty for no limit. Every tenant counts, disabled ones too. Once the limit is reached, no tenant can be created, by you or through sign-up, and the sign-up link is hidden.",
+  "systemSettings.documentConversionsPerTenant": "Document Conversions per Tenant",
+  "systemSettings.documentConversionsPerTenantHint":
+    "How many documents one tenant's knowledge bases may convert at the same time, on each server. A source waiting for its turn stays in Reading; it waits only for its own tenant's conversions, never another tenant's.",
+  "systemSettings.documentConversionsPerTenantMustBeAWhole":
+    "Document conversions per tenant must be a whole number of at least 1",
   "systemSettings.maximumNumberOfTenants": "Maximum Number of Tenants",
   "systemSettings.privacyPolicyUrl": "Privacy Policy URL",
   "systemSettings.privacyPolicyUrlHint":

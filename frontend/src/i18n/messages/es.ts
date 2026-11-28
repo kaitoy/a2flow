@@ -1044,6 +1044,12 @@ export const es = {
     "Déjalo vacío si el relé no requiere autenticación.",
   "systemSettings.leaveEmptyForNoLimitEveryTenantCounts":
     "Déjelo vacío para no imponer ningún límite. Cuentan todos los Tenants, también los desactivados. Al alcanzar el límite no se puede crear ningún Tenant, ni usted ni mediante el registro, y el enlace de registro se oculta.",
+  "systemSettings.documentConversionsPerTenant":
+    "Conversiones de documentos simultáneas por tenant",
+  "systemSettings.documentConversionsPerTenantHint":
+    "Cuántos documentos pueden convertir a la vez las bases de conocimiento de un tenant, en cada servidor. Una fuente que espera su turno se queda en Leyendo; solo espera a las conversiones de su propio tenant, nunca a las de otro.",
+  "systemSettings.documentConversionsPerTenantMustBeAWhole":
+    "Las conversiones de documentos por tenant deben ser un entero de al menos 1",
   "systemSettings.maximumNumberOfTenants": "Número máximo de Tenants",
   "systemSettings.privacyPolicyUrl": "URL de la política de privacidad",
   "systemSettings.privacyPolicyUrlHint":

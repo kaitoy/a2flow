@@ -961,6 +961,11 @@ export const zhCN = {
   "systemSettings.leaveEmptyForARelayThatDoes": "如果中继不需要认证，请留空。",
   "systemSettings.leaveEmptyForNoLimitEveryTenantCounts":
     "留空表示不限制。已停用的租户也计入。达到上限后，无论是管理员创建还是自助注册都无法再创建租户，注册链接也会隐藏。",
+  "systemSettings.documentConversionsPerTenant": "每个租户的同时文档转换数",
+  "systemSettings.documentConversionsPerTenantHint":
+    "一个租户的知识库在每台服务器上可同时转换的文档数。等待轮到的来源会保持“读取中”状态；它只等待本租户的转换，不会等待其他租户的转换。",
+  "systemSettings.documentConversionsPerTenantMustBeAWhole":
+    "每个租户的同时文档转换数必须是不小于 1 的整数",
   "systemSettings.maximumNumberOfTenants": "租户数量上限",
   "systemSettings.privacyPolicyUrl": "隐私政策 URL",
   "systemSettings.privacyPolicyUrlHint":

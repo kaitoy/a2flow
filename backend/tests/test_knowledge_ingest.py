@@ -10,6 +10,7 @@ after.
 from collections.abc import AsyncGenerator
 from typing import Any
 
+import pytest
 import pytest_asyncio
 from google.adk.models import BaseLlm
 from google.adk.models.llm_response import LlmResponse
@@ -18,7 +19,7 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from infrastructure.knowledge_extract import FetchedDocument
+from infrastructure.knowledge_extract import ExtractedDocument, FetchedDocument
 from models.knowledge import (
     KnowledgeBase,
     KnowledgePage,
@@ -26,10 +27,12 @@ from models.knowledge import (
     KnowledgeSourceKind,
     KnowledgeSourceStatus,
 )
+from models.system_settings import SystemSettingsUpdate
 from repositories.knowledge import (
     SqlKnowledgePageRepository,
     SqlKnowledgeSourceRepository,
 )
+from repositories.system_settings import SqlSystemSettingsRepository
 from services.knowledge_ingest import (
     KnowledgeIngestService,
     KnowledgeJobAction,
@@ -290,6 +293,33 @@ async def test_url_source_is_fetched(engine: AsyncEngine) -> None:
     assert stored.status is KnowledgeSourceStatus.ready
     assert stored.title == "VPN guide"
     assert "Source title: VPN guide" in llm.prompts[0]
+
+
+async def test_conversion_takes_its_tenants_slots_from_the_system_settings(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    async def extract(data: bytes, **kwargs: Any) -> ExtractedDocument:
+        seen.append(kwargs)
+        return ExtractedDocument(markdown=data.decode(), title=None)
+
+    monkeypatch.setattr("services.knowledge_ingest.extract_markdown", extract)
+    kb_id = await _seed_kb(engine)
+    first = await _seed_source(engine, kb_id, file_name="a.txt")
+    await _run(engine, first.id, KnowledgeJobAction.ingest, _ScriptedLlm())
+    async with AsyncSession(engine) as db:
+        await SqlSystemSettingsRepository(db).update(
+            SystemSettingsUpdate(knowledge_conversions_per_tenant=5), user_id=_USER
+        )
+    second = await _seed_source(engine, kb_id, file_name="b.txt")
+    await _run(engine, second.id, KnowledgeJobAction.ingest, _ScriptedLlm())
+
+    # The seeded default first, then the number a Super Admin stored.
+    assert [(kw["tenant_id"], kw["slots"]) for kw in seen] == [
+        (DEFAULT_TEST_TENANT_ID, 2),
+        (DEFAULT_TEST_TENANT_ID, 5),
+    ]
 
 
 async def test_ingest_of_a_source_marked_for_removal_does_nothing(

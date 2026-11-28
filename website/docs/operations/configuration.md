@@ -136,7 +136,7 @@ This is **durable state, not a cache**: a workflow execution pins the revision i
 
 | Variable | Default | What it does |
 |---|---|---|
-| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520` (20 MiB) | Largest document that may be uploaded to a [knowledge base](../guides/knowledge-bases.md), and largest web page fetched for one. A larger upload is refused as soon as it passes this |
+| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520` (20 MiB) | Largest document that may be uploaded to a [knowledge base](../guides/knowledge-bases.md), and largest web page fetched for one. A larger upload is refused as soon as it passes this. The same number caps, in characters, the text a source is converted to; a source whose text comes out longer fails |
 | `KNOWLEDGE_INGEST_CHUNK_CHARS` | `40000` | Characters of a source the LLM reads at a time. A longer source is read in parts, one after another. Lower it for a model with a small context window |
 | `KNOWLEDGE_FETCH_TIMEOUT_SECONDS` | `30` | How long fetching a web page source may take per request |
 

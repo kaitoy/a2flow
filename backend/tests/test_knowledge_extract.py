@@ -1,15 +1,22 @@
 """Tests for source fetching/extraction and OKF rendering of knowledge pages."""
 
+import asyncio
 import io
+import subprocess
+import sys
+import threading
 import zipfile
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
 import yaml
 
 from infrastructure.knowledge_extract import (
+    ExtractedDocument,
+    KnowledgeExtractError,
     KnowledgeFetchError,
     extract_markdown,
     fetch_url,
@@ -41,17 +48,103 @@ class _Page:
 # ---------- extraction ----------
 
 
+async def _extract(data: bytes, **kwargs: Any) -> ExtractedDocument:
+    """Convert ``data`` as a tenant with slots to spare, as most tests need."""
+    return await extract_markdown(data, tenant_id="tenant", slots=8, **kwargs)
+
+
 async def test_extract_html_keeps_structure_and_title() -> None:
     html = b"<html><head><title>VPN</title></head><body><h1>Setup</h1><p>Use <b>443</b>.</p></body></html>"
-    doc = await extract_markdown(html, content_type="text/html; charset=utf-8")
+    doc = await _extract(html, max_chars=1000, content_type="text/html; charset=utf-8")
     assert doc.title == "VPN"
     assert "# Setup" in doc.markdown
     assert "**443**" in doc.markdown
 
 
 async def test_extract_text_file_by_extension() -> None:
-    doc = await extract_markdown("日本語のメモ".encode(), file_name="memo.txt")
+    doc = await _extract("日本語のメモ".encode(), max_chars=1000, file_name="memo.txt")
     assert doc.markdown == "日本語のメモ"
+
+
+async def test_extract_refuses_text_longer_than_the_limit() -> None:
+    with pytest.raises(KnowledgeExtractError, match="longer than 3 characters"):
+        await _extract("日本語のメモ".encode(), max_chars=3, file_name="memo.txt")
+
+
+async def test_extract_gives_up_after_the_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "infrastructure.knowledge_extract._CONVERT_TIMEOUT_SECONDS", 0.01
+    )
+    with pytest.raises(KnowledgeExtractError, match="took longer than"):
+        await _extract(b"memo", max_chars=1000, file_name="memo.txt")
+
+
+async def test_each_tenant_converts_at_most_its_slots_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started: list[str] = []
+    entered = threading.Condition()
+    release = threading.Event()
+
+    def child(request: str, data: bytes) -> subprocess.CompletedProcess[bytes]:
+        """Stand in for the converter: note the start, then hold until released."""
+        with entered:
+            started.append(data.decode())
+            entered.notify_all()
+        release.wait(timeout=10)
+        return subprocess.CompletedProcess([], 0, b'{"markdown": "ok", "title": null}')
+
+    def wait_for_starts(count: int) -> bool:
+        with entered:
+            return entered.wait_for(lambda: len(started) >= count, timeout=10)
+
+    monkeypatch.setattr("infrastructure.knowledge_extract._run_child", child)
+    # Tenant ids of their own, so no other test's slots are involved.
+    busy, other = f"busy-{uuid4()}", f"other-{uuid4()}"
+    jobs = [
+        asyncio.create_task(
+            extract_markdown(name.encode(), max_chars=10, tenant_id=tenant, slots=2)
+        )
+        for name, tenant in [("a1", busy), ("a2", busy), ("a3", busy), ("b1", other)]
+    ]
+    try:
+        assert await asyncio.to_thread(wait_for_starts, 3)
+        # The busy tenant's third conversion waits for one of its own two to
+        # end, while the other tenant's did not wait behind it.
+        assert sorted(started) == ["a1", "a2", "b1"]
+    finally:
+        release.set()
+    await asyncio.gather(*jobs)
+    assert sorted(started) == ["a1", "a2", "a3", "b1"]
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="the memory cap is enforced on Linux only"
+)
+async def test_extract_stops_a_zip_bomb_at_the_memory_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "infrastructure.knowledge_extract._CONVERT_MAX_MEMORY_BYTES", 512 << 20
+    )
+    # Under the same cap an ordinary document still converts, so the bomb below
+    # fails for inflating, not because the cap starves every conversion.
+    doc = await _extract(b"memo", max_chars=1000, file_name="memo.txt")
+    assert doc.markdown == "memo"
+
+    bomb = io.BytesIO()
+    with (
+        zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive,
+        archive.open("word/document.xml", "w", force_zip64=True) as entry,
+    ):
+        zeros = bytes(1 << 20)
+        for _ in range(1024):  # 1 GiB once inflated, about 1 MiB as uploaded
+            entry.write(zeros)
+
+    with pytest.raises(KnowledgeExtractError, match="MemoryError"):
+        await _extract(bomb.getvalue(), max_chars=1000, file_name="bomb.docx")
 
 
 def test_supported_file_types() -> None:

@@ -57,6 +57,10 @@ SYSTEM_SETTINGS_ID = "00000000-0000-0000-0000-000000000001"
 #: RFC 6409 message-submission port, which pairs with ``starttls``.
 DEFAULT_SMTP_PORT = 587
 
+#: How many knowledge documents one tenant may have converting at once on each
+#: server process, until a ``super_admin`` sets another number.
+DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT = 2
+
 
 class SmtpSecurity(StrEnum):
     """How the connection to the SMTP relay is secured."""
@@ -116,6 +120,12 @@ class SystemSettingsUpdate(SQLModel):
     #: created, by a ``super_admin`` or through self-service sign-up; lowering it
     #: below the current count stops new tenants but removes none.
     max_tenants: int | None = Field(default=None, ge=1)
+    #: How many knowledge documents one tenant may have converting at once on
+    #: each server process (:func:`infrastructure.knowledge_extract.extract_markdown`);
+    #: a source past it waits for one of its own tenant's conversions to end,
+    #: never for another tenant's. ``null`` is ignored: the column cannot be
+    #: empty.
+    knowledge_conversions_per_tenant: int | None = Field(default=None, ge=1)
     #: Who sets the LLM of a tenant created without an explicit
     #: :attr:`models.tenant.TenantUpdate.llm_mode` -- by a ``super_admin`` or
     #: through self-service sign-up. Existing tenants are unaffected. ``null`` is
@@ -154,6 +164,8 @@ class SystemSettings(SystemSettingsUpdate, BaseEntity, table=True):
     llm_api_key: str | None = None
     #: Redeclared non-nullable: a fresh deployment keeps the LLM on the system's.
     default_tenant_llm_mode: LlmMode = LlmMode.system_default
+    #: Redeclared non-nullable, with the default a fresh deployment starts at.
+    knowledge_conversions_per_tenant: int = DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT
 
 
 class SystemSettingsRead(BaseEntity):
@@ -180,6 +192,7 @@ class SystemSettingsRead(BaseEntity):
     #: Whether an LLM API key is stored. The key itself is never serialized.
     llm_api_key_set: bool = False
     max_tenants: int | None = None
+    knowledge_conversions_per_tenant: int = DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT
     default_tenant_llm_mode: LlmMode = LlmMode.system_default
     privacy_policy_url: str | None = None
 

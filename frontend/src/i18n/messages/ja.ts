@@ -1009,6 +1009,11 @@ export const ja = {
   "systemSettings.leaveEmptyForARelayThatDoes": "認証が不要なリレーの場合は空欄にしてください。",
   "systemSettings.leaveEmptyForNoLimitEveryTenantCounts":
     "空欄にすると無制限です。無効化したテナントも数えます。上限に達すると、管理者による作成もサインアップも受け付けず、サインアップのリンクも表示されなくなります。",
+  "systemSettings.documentConversionsPerTenant": "テナントごとの同時文書変換数",
+  "systemSettings.documentConversionsPerTenantHint":
+    "1 つのテナントのナレッジベースが、サーバー 1 台ごとに同時に変換できる文書の数です。順番を待つソースは「読み込み中」のまま待ちます。待つのは同じテナントの変換だけで、ほかのテナントの変換を待つことはありません。",
+  "systemSettings.documentConversionsPerTenantMustBeAWhole":
+    "テナントごとの同時文書変換数は 1 以上の整数にしてください",
   "systemSettings.maximumNumberOfTenants": "テナント数の上限",
   "systemSettings.privacyPolicyUrl": "プライバシーポリシーのURL",
   "systemSettings.privacyPolicyUrlHint":

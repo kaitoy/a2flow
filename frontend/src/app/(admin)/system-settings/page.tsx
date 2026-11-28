@@ -96,6 +96,7 @@ function buildSchema(passwordSet: boolean) {
       smtpFromName: z.string(),
       vaultAddr: z.string(),
       maxTenants: z.string(),
+      knowledgeConversionsPerTenant: z.string(),
       privacyPolicyUrl: z.string(),
       defaultTenantLlmMode: z.enum(["system_default", "super_admin", "tenant_admin"]),
       ...llmShape,
@@ -174,6 +175,20 @@ function buildSchema(passwordSet: boolean) {
           });
         }
       }
+
+      // Required: a whole number of at least 1.
+      const conversions = Number(values.knowledgeConversionsPerTenant);
+      if (
+        values.knowledgeConversionsPerTenant.trim() === "" ||
+        !Number.isInteger(conversions) ||
+        conversions < 1
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["knowledgeConversionsPerTenant"],
+          message: "systemSettings.documentConversionsPerTenantMustBeAWhole",
+        });
+      }
     });
 }
 
@@ -208,6 +223,7 @@ function toFormValues(settings: Partial<SystemSettings>): FormValues {
     smtpFromName: settings.smtpFromName ?? "",
     vaultAddr: settings.vaultAddr ?? "",
     maxTenants: settings.maxTenants == null ? "" : String(settings.maxTenants),
+    knowledgeConversionsPerTenant: String(settings.knowledgeConversionsPerTenant ?? 2),
     privacyPolicyUrl: settings.privacyPolicyUrl ?? "",
     defaultTenantLlmMode: settings.defaultTenantLlmMode ?? "system_default",
     ...toLlmFormValues(settings),
@@ -232,6 +248,7 @@ function toBody(values: FormValues): SystemSettingsUpdate {
     smtpFromName: values.smtpFromName || null,
     vaultAddr: values.vaultAddr || null,
     maxTenants: values.maxTenants === "" ? null : Number(values.maxTenants),
+    knowledgeConversionsPerTenant: Number(values.knowledgeConversionsPerTenant),
     privacyPolicyUrl: values.privacyPolicyUrl || null,
     defaultTenantLlmMode: values.defaultTenantLlmMode,
     ...toLlmBody(values),
@@ -422,6 +439,23 @@ export default function SystemSettingsPage() {
             <Input id="maxTenants" inputMode="numeric" {...register("maxTenants")} />
             <p className="text-xs text-on-surface-variant">
               {t("systemSettings.leaveEmptyForNoLimitEveryTenantCounts")}
+            </p>
+          </FormField>
+
+          <hr className="border-outline-variant" />
+
+          <FormField
+            htmlFor="knowledgeConversionsPerTenant"
+            label={t("systemSettings.documentConversionsPerTenant")}
+            error={errors.knowledgeConversionsPerTenant?.message}
+          >
+            <Input
+              id="knowledgeConversionsPerTenant"
+              inputMode="numeric"
+              {...register("knowledgeConversionsPerTenant")}
+            />
+            <p className="text-xs text-on-surface-variant">
+              {t("systemSettings.documentConversionsPerTenantHint")}
             </p>
           </FormField>
 

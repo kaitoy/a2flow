@@ -136,7 +136,7 @@ $SKILLS_DIR/<agent_skill_id>/<commit_sha>/
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520`(20 MiB) | [지식 베이스](../guides/knowledge-bases.md)에 업로드할 수 있는 문서와, 지식 베이스용으로 가져오는 웹 페이지의 최대 크기입니다. 이를 넘는 업로드는 넘는 즉시 거부됩니다 |
+| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520`(20 MiB) | [지식 베이스](../guides/knowledge-bases.md)에 업로드할 수 있는 문서와, 지식 베이스용으로 가져오는 웹 페이지의 최대 크기입니다. 이를 넘는 업로드는 넘는 즉시 거부됩니다. 같은 값이 소스를 변환한 텍스트의 글자 수 상한도 겸합니다. 이보다 길어진 소스는 실패합니다 |
 | `KNOWLEDGE_INGEST_CHUNK_CHARS` | `40000` | LLM이 한 번에 읽는 소스의 문자 수입니다. 더 긴 소스는 여러 부분으로 나누어 차례로 읽습니다. 컨텍스트 창이 작은 모델에서는 값을 낮추세요 |
 | `KNOWLEDGE_FETCH_TIMEOUT_SECONDS` | `30` | 웹 페이지 소스를 가져올 때 요청당 허용되는 시간 |
 

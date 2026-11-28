@@ -1044,6 +1044,11 @@ export const fr = {
     "Laissez vide pour un relais sans authentification.",
   "systemSettings.leaveEmptyForNoLimitEveryTenantCounts":
     "Laissez vide pour ne fixer aucune limite. Tous les Tenants comptent, y compris les Tenants désactivés. Une fois la limite atteinte, aucun Tenant ne peut être créé, ni par vous ni par l'inscription, et le lien d'inscription est masqué.",
+  "systemSettings.documentConversionsPerTenant": "Conversions de documents simultanées par tenant",
+  "systemSettings.documentConversionsPerTenantHint":
+    "Nombre de documents que les bases de connaissances d'un tenant peuvent convertir en même temps, sur chaque serveur. Une source qui attend son tour reste en Lecture ; elle n'attend que les conversions de son propre tenant, jamais celles d'un autre.",
+  "systemSettings.documentConversionsPerTenantMustBeAWhole":
+    "Le nombre de conversions de documents par tenant doit être un entier d'au moins 1",
   "systemSettings.maximumNumberOfTenants": "Nombre maximal de Tenants",
   "systemSettings.privacyPolicyUrl": "URL de la politique de confidentialité",
   "systemSettings.privacyPolicyUrlHint":

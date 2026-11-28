@@ -51,6 +51,12 @@ El **Número máximo de Tenants** limita cuántos tenants puede tener el desplie
 
 Al alcanzar el límite no se puede crear ningún tenant más: si un Superadministrador intenta crear uno en [Tenants](./users-and-groups.md#tenants), se le rechaza con «Se ha alcanzado el número máximo de Tenants.», y lo mismo le ocurre a un visitante que intenta [registrarse](../getting-started/sign-up.md). La pantalla de inicio de sesión también deja de ofrecer **Crear una cuenta**. Bajar el límite por debajo del número actual no elimina ningún tenant; solo impide crear otros. Súbelo o vacía el campo para volver a hacer sitio.
 
+## Conversiones de documentos simultáneas por tenant {#document-conversions}
+
+Antes de leer una fuente de una [base de conocimiento](./knowledge-bases.md), su documento se convierte en texto. **Conversiones de documentos simultáneas por tenant** fija cuántos documentos puede convertir a la vez un tenant en cada servidor; empieza en 2. Una fuente que supera ese número espera su turno en **Leyendo**. Solo espera a las conversiones de su propio tenant: por muchas fuentes que un tenant tenga en cola, las de los demás tenants se siguen convirtiendo en paralelo.
+
+No hay un límite entre tenants, así que el número de conversiones que se ejecutan a la vez en un servidor crece con el número de tenants que añaden documentos. Cada conversión puede usar hasta 1 GiB de memoria aproximadamente. Mantén el número lo bastante bajo para que el servidor tenga memoria para las conversiones de todos los tenants que puedan añadir documentos al mismo tiempo.
+
 ## La política de privacidad {#privacy-policy}
 
 La **URL de la política de privacidad** es la dirección de la página en la que el operador del despliegue explica cómo se usan los datos personales de los usuarios, como su nombre y su dirección de correo electrónico. Una vez configurada, la pantalla de inicio de sesión y la de [registro](../getting-started/sign-up.md) muestran un enlace **Política de privacidad** al pie del formulario, que abre la página en una pestaña nueva. El enlace aparece en la dirección principal y en la dirección propia de cada tenant.

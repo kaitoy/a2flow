@@ -49,7 +49,7 @@ A source is read in the background, so you can keep working or leave the page. I
 | **Failed** | Reading failed, and nothing it would have written was kept. The reason is shown under the status |
 | **Removing** | The source is being taken out of the wiki (see below) |
 
-A long document is read in parts, one after another, so a large manual takes a while. A scanned PDF with no text layer has nothing to read and fails with a message saying so.
+A long document is read in parts, one after another, so a large manual takes a while. A scanned PDF with no text layer has nothing to read and fails with a message saying so. A document that takes more than 10 minutes or more than 1 GiB of memory to convert fails the same way, as does one whose text, once converted, is larger than the largest document the server accepts.
 
 Web pages are fetched from the A2Flow server, so a page behind a login, or on a private network address, cannot be added.
 

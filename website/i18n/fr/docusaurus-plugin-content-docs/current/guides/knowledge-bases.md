@@ -49,7 +49,7 @@ Une source est lue en arrière-plan : vous pouvez donc continuer à travailler 
 | **Échec** | La lecture a échoué, et rien de ce qu'elle aurait rédigé n'a été conservé. Le motif est affiché sous l'état |
 | **Suppression** | La source est en cours de retrait du wiki (voir ci-dessous) |
 
-Un long document est lu par parties, l'une après l'autre : un gros manuel prend donc un certain temps. Un PDF numérisé sans couche de texte n'a rien à lire et échoue avec un message qui le précise.
+Un long document est lu par parties, l'une après l'autre : un gros manuel prend donc un certain temps. Un PDF numérisé sans couche de texte n'a rien à lire et échoue avec un message qui le précise. Un document dont la conversion prend plus de 10 minutes ou demande plus de 1 Gio de mémoire échoue de la même façon, tout comme un document dont le texte converti dépasse la taille du plus gros document accepté par le serveur.
 
 Les pages web sont récupérées depuis le serveur A2Flow : une page protégée par une connexion, ou située à une adresse de réseau privé, ne peut donc pas être ajoutée.
 

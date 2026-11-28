@@ -61,10 +61,12 @@ from models.knowledge import (
     KnowledgeSourceKind,
     KnowledgeSourceStatus,
 )
+from models.system_settings import DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT
 from repositories.knowledge import (
     SqlKnowledgePageRepository,
     SqlKnowledgeSourceRepository,
 )
+from repositories.system_settings import SqlSystemSettingsRepository
 from repositories.tenant_bootstrap import resolve_knowledge_source_tenant
 
 logger = logging.getLogger(__name__)
@@ -434,6 +436,7 @@ class KnowledgeIngestService:
             fetch: Downloader for URL sources, replaceable in tests.
         """
         self._db = db
+        self._tenant_id = tenant_id
         self._settings = settings or get_settings()
         self._llm = llm
         self._fetch = fetch
@@ -541,9 +544,25 @@ class KnowledgeIngestService:
     async def _read(self, source: KnowledgeSource) -> ExtractedDocument:
         """Fetch or load a source and convert it to Markdown.
 
+        The Markdown may be at most as many characters as a source may be
+        bytes, so a document that inflates cannot cost more model calls than
+        the largest plain-text file would. The conversion takes one of the
+        tenant's slots, as many as ``system_settings`` grants each tenant.
+
         Raises:
             KnowledgeIngestError: If the document yields no text.
+            KnowledgeExtractError: If the document cannot be converted.
         """
+        max_chars = self._settings.knowledge_source_max_bytes
+        system = await SqlSystemSettingsRepository(self._db).get()
+        slots = (
+            system.knowledge_conversions_per_tenant
+            if system is not None
+            else DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT
+        )
+        # End the read transaction so no connection idles in one while the
+        # conversion waits for a slot and runs.
+        await self._db.commit()
         if source.kind is KnowledgeSourceKind.url and source.url:
             fetched = await self._fetch(
                 source.url,
@@ -551,11 +570,19 @@ class KnowledgeIngestService:
                 timeout=self._settings.knowledge_fetch_timeout_seconds,
             )
             document = await extract_markdown(
-                fetched.data, content_type=fetched.content_type, url=fetched.url
+                fetched.data,
+                max_chars=max_chars,
+                tenant_id=self._tenant_id,
+                slots=slots,
+                content_type=fetched.content_type,
+                url=fetched.url,
             )
         else:
             document = await extract_markdown(
                 source.data or b"",
+                max_chars=max_chars,
+                tenant_id=self._tenant_id,
+                slots=slots,
                 file_name=source.file_name,
                 content_type=source.content_type,
             )

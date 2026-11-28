@@ -136,7 +136,7 @@ $SKILLS_DIR/<agent_skill_id>/<commit_sha>/
 
 | 变量 | 默认值 | 作用 |
 |---|---|---|
-| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520`（20 MiB） | 可上传到[知识库](../guides/knowledge-bases.md)的文档以及为其抓取的网页的最大大小。上传内容一旦超过此值，就会被立即拒绝 |
+| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520`（20 MiB） | 可上传到[知识库](../guides/knowledge-bases.md)的文档以及为其抓取的网页的最大大小。上传内容一旦超过此值，就会被立即拒绝。该值同时以字符数限制来源转换后的文本，转换后文本更长的来源会失败 |
 | `KNOWLEDGE_INGEST_CHUNK_CHARS` | `40000` | LLM 每次读取的来源字符数。更长的来源会分成几部分依次读取。如果模型的上下文窗口较小，请调低此值 |
 | `KNOWLEDGE_FETCH_TIMEOUT_SECONDS` | `30` | 抓取网页来源时每个请求可用的时长 |
 

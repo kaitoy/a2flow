@@ -49,7 +49,7 @@ Las fuentes se leen en segundo plano, así que puedes seguir trabajando o salir 
 | **Fallida** | La lectura falló y no se conservó nada de lo que habría escrito. El motivo aparece debajo del estado |
 | **Eliminando** | La fuente se está retirando de la wiki (ver más abajo) |
 
-Un documento largo se lee por partes, una tras otra, así que un manual extenso tarda un rato. Un PDF escaneado sin capa de texto no tiene nada que leer y falla con un mensaje que lo indica.
+Un documento largo se lee por partes, una tras otra, así que un manual extenso tarda un rato. Un PDF escaneado sin capa de texto no tiene nada que leer y falla con un mensaje que lo indica. Del mismo modo falla un documento cuya conversión tarde más de 10 minutos o necesite más de 1 GiB de memoria, y también uno cuyo texto convertido supere el tamaño del documento más grande que acepta el servidor.
 
 Las páginas web se obtienen desde el servidor de A2Flow, así que no se puede añadir una página protegida por inicio de sesión ni una situada en una dirección de red privada.
 

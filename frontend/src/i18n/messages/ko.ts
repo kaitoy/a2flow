@@ -997,6 +997,11 @@ export const ko = {
   "systemSettings.leaveEmptyForARelayThatDoes": "인증이 필요 없는 릴레이는 비워 두세요.",
   "systemSettings.leaveEmptyForNoLimitEveryTenantCounts":
     "비워 두면 제한이 없습니다. 비활성화된 테넌트도 포함해 셉니다. 한도에 도달하면 관리자 생성도 가입도 받지 않으며, 가입 링크도 표시되지 않습니다.",
+  "systemSettings.documentConversionsPerTenant": "테넌트당 동시 문서 변환 수",
+  "systemSettings.documentConversionsPerTenantHint":
+    "한 테넌트의 지식 베이스가 서버마다 동시에 변환할 수 있는 문서 수입니다. 차례를 기다리는 소스는 '읽는 중' 상태로 기다리며, 같은 테넌트의 변환만 기다리고 다른 테넌트의 변환은 기다리지 않습니다.",
+  "systemSettings.documentConversionsPerTenantMustBeAWhole":
+    "테넌트당 동시 문서 변환 수는 1 이상의 정수여야 합니다",
   "systemSettings.maximumNumberOfTenants": "최대 테넌트 수",
   "systemSettings.privacyPolicyUrl": "개인정보 처리방침 URL",
   "systemSettings.privacyPolicyUrlHint":

@@ -136,7 +136,7 @@ $SKILLS_DIR/<agent_skill_id>/<commit_sha>/
 
 | 変数 | 既定値 | 役割 |
 |---|---|---|
-| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520`(20 MiB) | [ナレッジベース](../guides/knowledge-bases.md)にアップロードできる文書と、取得する Web ページの上限サイズ。これを超えた時点でアップロードを拒否します |
+| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520`(20 MiB) | [ナレッジベース](../guides/knowledge-bases.md)にアップロードできる文書と、取得する Web ページの上限サイズ。これを超えた時点でアップロードを拒否します。同じ値は、ソースを変換したテキストの文字数の上限も兼ねます。これより長くなったソースは失敗します |
 | `KNOWLEDGE_INGEST_CHUNK_CHARS` | `40000` | LLM が 1 回に読むソースの文字数。これより長いソースは何回かに分けて順番に読みます。コンテキストウィンドウの小さいモデルでは下げてください |
 | `KNOWLEDGE_FETCH_TIMEOUT_SECONDS` | `30` | Web ページのソースを取得する 1 リクエストあたりの制限時間 |
 

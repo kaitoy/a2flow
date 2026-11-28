@@ -51,6 +51,12 @@ Le **Nombre maximal de Tenants** limite le nombre de tenants que le déploiement
 
 Une fois la limite atteinte, aucun tenant de plus ne peut être créé : un Super administrateur qui en crée un sous [Tenants](./users-and-groups.md#tenants) est refusé avec « Le nombre maximal de Tenants est atteint. », et il en va de même pour un visiteur qui [s'inscrit](../getting-started/sign-up.md). L'écran de connexion cesse aussi de proposer **Créer un compte**. Abaisser la limite sous le nombre actuel ne supprime aucun tenant ; cela empêche seulement d'en créer de nouveaux. Relevez-la ou videz le champ pour refaire de la place.
 
+## Conversions de documents simultanées par tenant {#document-conversions}
+
+Avant qu'une source d'une [base de connaissances](./knowledge-bases.md) soit lue, son document est converti en texte. **Conversions de documents simultanées par tenant** fixe le nombre de documents qu'un tenant peut convertir en même temps sur chaque serveur ; il vaut 2 au départ. Une source au-delà de ce nombre attend son tour en **Lecture**. Elle n'attend que les conversions de son propre tenant : quel que soit le nombre de sources qu'un tenant a en attente, celles des autres tenants continuent d'être converties en parallèle.
+
+Il n'y a pas de limite entre tenants : le nombre de conversions qui tournent en même temps sur un serveur augmente avec le nombre de tenants qui ajoutent des documents. Chaque conversion peut utiliser jusqu'à environ 1 Gio de mémoire. Gardez ce nombre assez bas pour que le serveur ait la mémoire nécessaire aux conversions de tous les tenants susceptibles d'ajouter des documents en même temps.
+
 ## La politique de confidentialité {#privacy-policy}
 
 L'**URL de la politique de confidentialité** est l'adresse de la page où l'opérateur du déploiement explique comment les données personnelles des utilisateurs, comme leur nom et leur adresse e-mail, sont utilisées. Une fois qu'elle est définie, l'écran de connexion et celui d'[inscription](../getting-started/sign-up.md) affichent un lien **Politique de confidentialité** au pied du formulaire, qui ouvre la page dans un nouvel onglet. Le lien apparaît à l'adresse principale et à l'adresse propre de chaque tenant.

@@ -51,6 +51,12 @@ The **Maximum Number of Tenants** caps how many tenants the deployment may hold.
 
 Once the limit is reached, no further tenant can be created: a Super Admin creating one under [Tenants](./users-and-groups.md#tenants) is refused with "The maximum number of tenants has been reached.", and a visitor [signing up](../getting-started/sign-up.md) is refused the same way. The sign-in page also stops offering **Create an account**. Lowering the limit below the current number removes no tenant; it only stops new ones. Raise it or empty the field to make room again.
 
+## Document conversions per tenant {#document-conversions}
+
+Before a [knowledge base](./knowledge-bases.md) source is read, its document is converted to text. **Document Conversions per Tenant** sets how many documents one tenant may convert at the same time on each server; it starts at 2. A source over that number waits its turn in **Reading**. It waits only for its own tenant's conversions: however many sources one tenant has queued, other tenants' sources keep converting alongside them.
+
+There is no limit across tenants, so the number of conversions running at once on a server grows with the number of tenants adding documents. Each conversion may use up to about 1 GiB of memory. Keep the number low enough that the server has memory for the conversions of every tenant that may add documents at the same time.
+
 ## The privacy policy {#privacy-policy}
 
 The **Privacy Policy URL** is the address of the page where the deployment's operator explains how users' personal data, such as their name and email address, is used. Once it is set, the sign-in page and the [sign-up](../getting-started/sign-up.md) page show a **Privacy Policy** link at the foot of the form, which opens the page in a new tab. The link appears at the main address and at every tenant's own address.

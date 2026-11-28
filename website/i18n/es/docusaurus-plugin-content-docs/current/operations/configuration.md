@@ -136,7 +136,7 @@ Esto es **estado duradero, no una caché**: una ejecución queda fijada a la rev
 
 | Variable | Valor predeterminado | Qué hace |
 |---|---|---|
-| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520` (20 MiB) | Documento más grande que se puede subir a una [base de conocimiento](../guides/knowledge-bases.md) y página web más grande que se descarga para ella. Una subida mayor se rechaza en cuanto supera este límite |
+| `KNOWLEDGE_SOURCE_MAX_BYTES` | `20971520` (20 MiB) | Documento más grande que se puede subir a una [base de conocimiento](../guides/knowledge-bases.md) y página web más grande que se descarga para ella. Una subida mayor se rechaza en cuanto supera este límite. El mismo número limita, en caracteres, el texto en que se convierte una fuente; una fuente cuyo texto resulte más largo falla |
 | `KNOWLEDGE_INGEST_CHUNK_CHARS` | `40000` | Caracteres de una fuente que el LLM lee cada vez. Una fuente más larga se lee por partes, una tras otra. Redúcelo para un modelo con una ventana de contexto pequeña |
 | `KNOWLEDGE_FETCH_TIMEOUT_SECONDS` | `30` | Tiempo que puede tardar, por solicitud, la descarga de una fuente de página web |
 

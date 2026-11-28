@@ -144,6 +144,41 @@ describe("SystemSettingsPage", () => {
     expect(await screen.findByText(/must match pattern/i)).toBeInTheDocument();
   });
 
+  it("starts the document conversions per tenant at 2 and sends a new number", async () => {
+    serveConfigured();
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.patch(`${BASE}/api/v1/system-settings`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return envelope(CONFIGURED);
+      })
+    );
+
+    renderPage();
+    const input = await screen.findByLabelText("Document Conversions per Tenant");
+    expect(input).toHaveValue("2");
+    await userEvent.clear(input);
+    await userEvent.type(input, "4");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toMatchObject({ knowledgeConversionsPerTenant: 4 });
+  });
+
+  it("rejects document conversions per tenant below 1", async () => {
+    serveConfigured();
+    renderPage();
+    const input = await screen.findByLabelText("Document Conversions per Tenant");
+    await userEvent.clear(input);
+    await userEvent.type(input, "0");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(
+      await screen.findByText(
+        "Document conversions per tenant must be a whole number of at least 1"
+      )
+    ).toBeInTheDocument();
+  });
+
   it("sends the password when one is typed", async () => {
     serveConfigured();
     let body: Record<string, unknown> | undefined;
