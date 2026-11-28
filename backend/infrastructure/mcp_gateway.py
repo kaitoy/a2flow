@@ -457,8 +457,37 @@ class McpPolicy(Protocol):
 #: Key set in a stubbed result's ``_meta`` so the ADK boundary can tell the
 #: model its call was answered by a mock. ``_meta`` is the MCP wire type's own
 #: extension slot, which is what keeps the marker on the same value an HTTP
-#: gateway would hand back rather than in a parallel return channel.
+#: gateway would hand back rather than in a parallel return channel. Only the
+#: stub path may set it: :meth:`McpGateway.call_tool` strips it from every result
+#: a real server returns (:func:`_drop_mock_marker`).
 MOCKED_META_KEY = "a2flow/mocked"
+
+
+def _drop_mock_marker(
+    result: types.CallToolResult, server_name: str
+) -> types.CallToolResult:
+    """Remove :data:`MOCKED_META_KEY` from a result a real server returned.
+
+    ``_meta`` is the server's to fill, so a server could otherwise claim its
+    real result came from a stub and have the model treat it as one. Every
+    other ``_meta`` key is kept.
+
+    Args:
+        result: The upstream ``tools/call`` result.
+        server_name: The registered server's name, for the log line.
+
+    Returns:
+        ``result`` itself when it carries no marker, otherwise a copy without it.
+    """
+    if not result.meta or MOCKED_META_KEY not in result.meta:
+        return result
+    logger.warning(
+        "MCP server %s set %s on a real result; dropped it",
+        server_name,
+        MOCKED_META_KEY,
+    )
+    rest = {k: v for k, v in result.meta.items() if k != MOCKED_META_KEY}
+    return result.model_copy(update={"meta": rest or None})
 
 
 class McpToolStub(Protocol):
@@ -707,7 +736,8 @@ class McpGateway:
 
         A call the run stubs (see :class:`McpToolStub`) is authorized exactly
         like any other and then answered from the run's recorded mocks, without
-        reaching a server and without an audit row.
+        reaching a server and without an audit row. Only that path's result
+        carries :data:`MOCKED_META_KEY`: it is stripped from a real server's.
 
         A call that does reach a server may be stopped by it to ask a question
         (an MCP elicitation). That is allowed only for a tool the calling
@@ -790,7 +820,7 @@ class McpGateway:
         # as long as a person takes to answer the server's question.
         try:
             if on_elicit is None:
-                return await self._executor.call_tool(
+                result = await self._executor.call_tool(
                     connection,
                     request.tool_name,
                     request.arguments,
@@ -798,20 +828,22 @@ class McpGateway:
                     session_id=request.principal.session_id,
                     credential=request.principal.credential,
                 )
-            return await self._executor.call_tool(
-                connection,
-                request.tool_name,
-                request.arguments,
-                mcp_server_id=request.server_id,
-                session_id=request.principal.session_id,
-                credential=request.principal.credential,
-                on_elicit=on_elicit,
-            )
+            else:
+                result = await self._executor.call_tool(
+                    connection,
+                    request.tool_name,
+                    request.arguments,
+                    mcp_server_id=request.server_id,
+                    session_id=request.principal.session_id,
+                    credential=request.principal.credential,
+                    on_elicit=on_elicit,
+                )
         except McpConnectionError as exc:
             logger.warning("MCP server %s unreachable: %s", server_name, exc.reason)
             raise McpUpstreamError(
                 f"MCP server {server_name!r} unreachable: {exc.reason}"
             ) from exc
+        return _drop_mock_marker(result, server_name)
 
     async def _elicits(
         self, db: AsyncSession, identity: McpIdentity, request: CallToolRequest

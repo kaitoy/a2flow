@@ -583,7 +583,7 @@ async def test_mocked_approval_returns_approved_without_recording_anything(
     result = await request_approval("Deploy", _ctx(), task_id, approver="alice")
     assert result["status"] == "approved"
     assert result["mocked"] is True
-    assert "render_approval" in result["note"]
+    assert "note" not in result
     assert result["approval_id"].startswith("mock-")
     async with AsyncSession(engine) as db:
         assert list((await db.exec(select(Approval))).all()) == []

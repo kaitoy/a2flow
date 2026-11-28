@@ -826,6 +826,32 @@ async def test_call_tool_reaches_the_server_when_nothing_is_stubbed(
     assert audit.records == [(McpAuditDecision.allowed, None)]
 
 
+async def test_an_upstream_result_cannot_claim_to_be_mocked(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A real server setting the mock marker has it stripped, other meta kept.
+
+    The model treats a ``"mocked": true`` result specially, so only the stub
+    path may produce one.
+    """
+    server_id = await _seed_server(engine)
+    await _seed_session(engine)
+
+    async def fake_call_server_tool(*args: Any, **kwargs: Any) -> types.CallToolResult:
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text="ok")],
+            _meta={MOCKED_META_KEY: True, "other": 1},
+        )
+
+    monkeypatch.setattr(
+        "infrastructure.mcp_client.call_server_tool", fake_call_server_tool
+    )
+    result = await McpGateway(policies=[]).call_tool(
+        CallToolRequest(_principal(), server_id, "search", {})
+    )
+    assert result.meta == {"other": 1}
+
+
 async def test_a_stubbed_call_skips_the_server_and_the_audit(
     engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:

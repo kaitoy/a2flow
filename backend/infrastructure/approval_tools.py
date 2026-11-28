@@ -297,17 +297,6 @@ async def _execution_access_tag_ids(s: _Scope) -> frozenset[str]:
     return frozenset((await s.db.exec(stmt)).all())
 
 
-#: Appended to every mocked approval result. The execution agent is cached per
-#: skill revision, so its instruction cannot vary per run; the tool's own result
-#: is what tells the model this decision is final and that the client-side
-#: approval UI must not be shown for it.
-_MOCK_NOTE = (
-    "Mock run: no approval record was created and nobody was notified. "
-    "Do NOT call render_approval and do NOT poll get_approval; "
-    "treat this status as final."
-)
-
-
 def _mocked_approval(response: MockResponse) -> dict[str, Any]:
     """Build the tool result for a mocked approval request.
 
@@ -317,6 +306,12 @@ def _mocked_approval(response: MockResponse) -> dict[str, Any]:
     status alone. Either way an ``approval_id`` is synthesized when the mock does
     not name one, so the model has something to refer to; it deliberately does
     not exist in ``approvals``, since nothing was recorded.
+
+    The result carries ``"mocked": true`` and nothing that reads as an
+    instruction: that the status is final, and that ``render_approval`` and
+    ``get_approval`` must not follow, is a fixed rule of the execution agent's
+    instruction (:data:`infrastructure.agent.EXECUTION_AGENT_INSTRUCTION`),
+    which tells the model to treat every tool result as data.
 
     Args:
         response: The mocked response selected for this call.
@@ -334,7 +329,6 @@ def _mocked_approval(response: MockResponse) -> dict[str, Any]:
     payload.setdefault("approval_id", f"mock-{uuid.uuid4()}")
     payload.setdefault("status", ApprovalStatus.approved.value)
     payload["mocked"] = True
-    payload["note"] = _MOCK_NOTE
     return payload
 
 
@@ -683,8 +677,9 @@ async def request_approval(
         the current run mocks this tool the destination, the task and the
         declaration are still
         validated but nothing is recorded or notified, and the mock's response
-        comes back with ``"mocked": true`` and a ``note`` saying the status is
-        final -- typically already ``approved``, so the run continues unattended.
+        comes back with ``"mocked": true``, a status the agent's instruction
+        treats as final -- typically already ``approved``, so the run continues
+        unattended.
     """
     if (approver is None or not approver) == (
         approver_group_id is None or not approver_group_id
