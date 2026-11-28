@@ -21,6 +21,8 @@ The LLM does not file one summary per document. It reads each source and folds w
 
 Every statement on a page carries a footnote naming the source it came from, and each page lists its sources at the top. That is what lets A2Flow take a source back out later without rebuilding the whole wiki.
 
+A2Flow, not the LLM, decides which sources a page lists. Every page written while a source is read lists that source, and the LLM cannot remove another source from a page or credit a statement to one. It can delete only pages no other source contributed to. Removing a source therefore revisits every page it touched. The LLM can still reword the pages it merges a source into, though, so register only sources you trust: whatever a web page that anyone can edit says ends up in your wiki.
+
 ## Creating a knowledge base
 
 1. Click **+ Add knowledge base**.

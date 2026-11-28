@@ -21,6 +21,8 @@ Le LLM ne produit pas un résumé par document. Il lit chaque source et en intè
 
 Chaque affirmation d'une page porte une note de bas de page indiquant la source dont elle provient, et chaque page liste ses sources en haut. C'est ce qui permet à A2Flow de retirer plus tard une source sans reconstruire tout le wiki.
 
+C'est A2Flow, et non le LLM, qui décide des sources qu'une page liste. Toute page écrite pendant la lecture d'une source liste cette source, et le LLM ne peut ni retirer une autre source d'une page, ni lui attribuer une affirmation. Il ne peut supprimer que les pages auxquelles aucune autre source n'a contribué. Supprimer une source revient donc à revoir chaque page qu'elle a touchée. Le LLM peut néanmoins reformuler les pages dans lesquelles il intègre une source : n'enregistrez que des sources de confiance, car ce que dit une page web modifiable par tous finit dans votre wiki.
+
 ## Créer une base de connaissances {#creating-a-knowledge-base}
 
 1. Cliquez sur **+ Ajouter une base de connaissances**.

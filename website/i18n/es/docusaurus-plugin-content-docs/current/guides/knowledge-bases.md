@@ -21,6 +21,8 @@ El LLM no archiva un resumen por documento. Lee cada fuente e incorpora lo que d
 
 Cada afirmación de una página lleva una nota al pie que nombra la fuente de la que procede, y cada página enumera sus fuentes al principio. Eso es lo que permite a A2Flow retirar una fuente más adelante sin reconstruir toda la wiki.
 
+Qué fuentes enumera una página lo decide A2Flow, no el LLM. Toda página escrita mientras se lee una fuente enumera esa fuente, y el LLM no puede quitar otra fuente de una página ni atribuirle una afirmación. Solo puede eliminar páginas a las que ninguna otra fuente haya contribuido. Por eso, al eliminar una fuente se revisan todas las páginas que tocó. Aun así, el LLM puede reescribir las páginas en las que incorpora una fuente, así que registra solo fuentes de confianza: lo que diga una página web que cualquiera puede editar acaba en tu wiki.
+
 ## Crear una base de conocimiento {#creating-a-knowledge-base}
 
 1. Haz clic en **+ Añadir base de conocimiento**.
