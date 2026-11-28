@@ -662,3 +662,80 @@ async def test_a_developer_may_set_secret_tags(secrets_client: AsyncClient) -> N
         headers=DEVELOPER,
     )
     assert response.status_code == 200
+
+
+async def test_a_developer_may_not_create_a_vault_secret(
+    secrets_client: AsyncClient,
+) -> None:
+    """Choosing a Vault path is reading it with the tenant's credential."""
+    response = await secrets_client.post(
+        "/api/v1/secrets", json=_VAULT_BODY, headers=DEVELOPER
+    )
+    assert_err(response, "FORBIDDEN", 403)
+
+
+#: Every write to an existing secret, as ``(method, path suffix, body)``.
+_SECRET_WRITES = [
+    ("PATCH", "", {"name": "renamed"}),
+    ("PATCH", "", {"vaultPath": "other/path"}),
+    ("PUT", "/tags", {"tagIds": []}),
+    ("DELETE", "", None),
+]
+
+
+@pytest.mark.parametrize(("method", "suffix", "body"), _SECRET_WRITES)
+async def test_a_developer_may_not_write_a_vault_secret(
+    secrets_client: AsyncClient,
+    method: str,
+    suffix: str,
+    body: dict[str, object] | None,
+) -> None:
+    """Every field of a vault secret is the admin's, not just its path."""
+    created = assert_ok(
+        await secrets_client.post("/api/v1/secrets", json=_VAULT_BODY, headers=ADMIN),
+        status=201,
+    )
+    response = await secrets_client.request(
+        method,
+        f"/api/v1/secrets/{created['id']}{suffix}",
+        json=body,
+        headers=DEVELOPER,
+    )
+    assert_err(response, "FORBIDDEN", 403)
+
+
+@pytest.mark.parametrize(("method", "suffix", "body"), _SECRET_WRITES)
+async def test_an_admin_may_write_a_vault_secret(
+    secrets_client: AsyncClient,
+    method: str,
+    suffix: str,
+    body: dict[str, object] | None,
+) -> None:
+    created = assert_ok(
+        await secrets_client.post("/api/v1/secrets", json=_VAULT_BODY, headers=ADMIN),
+        status=201,
+    )
+    response = await secrets_client.request(
+        method,
+        f"/api/v1/secrets/{created['id']}{suffix}",
+        json=body,
+        headers=ADMIN,
+    )
+    assert_ok(response)
+
+
+async def test_a_developer_may_not_turn_a_local_secret_into_a_vault_one(
+    secrets_client: AsyncClient,
+) -> None:
+    created = assert_ok(
+        await secrets_client.post(
+            "/api/v1/secrets", json=_LOCAL_BODY, headers=DEVELOPER
+        ),
+        status=201,
+    )
+    response = await secrets_client.patch(
+        f"/api/v1/secrets/{created['id']}",
+        json={"type": "vault", "vaultMount": "secret", "vaultPath": "p"},
+        headers=DEVELOPER,
+    )
+    assert_err(response, "FORBIDDEN", 403)

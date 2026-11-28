@@ -54,14 +54,21 @@ const schema = buildSecretFormSchema(false);
  * of those two roles — so the fields show as plain values, with a `local`
  * secret's entries listed by key alone (see {@link SecretFields}'s `readOnly`
  * mode), and Save/Delete are hidden rather than left to fail with a 403 on
- * click.
+ * click. A Vault secret gets the same read-only rendering for anyone but an
+ * admin, since every write to one is the admin's alone, and a developer editing
+ * a local secret cannot switch it to Vault.
  */
 export default function SecretDetailPage() {
   const t = useT();
   const { secretId } = useParams<{ secretId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canWriteSecrets = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const isAdmin = useHasRole(Role.ADMIN);
+  // The stored type, not the watched one: a developer may not edit a Vault
+  // secret at all, and cannot switch a local one to Vault in the form.
+  const [savedType, setSavedType] = useState<SecretFormValues["type"]>("local");
+  const canEdit = canWriteSecrets && (isAdmin || savedType !== "vault");
   const isAllTenantsView = useIsAllTenantsView();
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
@@ -97,6 +104,7 @@ export default function SecretDetailPage() {
     getSecret(secretId, SUPPRESS_FORBIDDEN_TOAST)
       .then((secret) => {
         setName(secret.name);
+        setSavedType(secret.type);
         setTagIds(secret.tagIds ?? []);
         setSavedTagIds(secret.tagIds ?? []);
         reset({
@@ -198,7 +206,13 @@ export default function SecretDetailPage() {
           className="flex flex-col gap-5 rounded-2xl glass-panel-strong p-6"
         >
           {canEdit ? (
-            <SecretFields register={register} control={control} errors={errors} type={type} />
+            <SecretFields
+              register={register}
+              control={control}
+              errors={errors}
+              type={type}
+              vaultAllowed={isAdmin}
+            />
           ) : (
             <SecretFields readOnly values={getValues()} />
           )}

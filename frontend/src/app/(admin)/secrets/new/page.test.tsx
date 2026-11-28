@@ -42,6 +42,12 @@ describe("NewSecretPage", () => {
     expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument();
   });
 
+  it("does not offer a developer the Vault type, which only an admin may write", () => {
+    renderPage(DEVELOPER);
+    expect(screen.queryByRole("tab", { name: /hashicorp vault/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("entries key 1")).toBeInTheDocument();
+  });
+
   it("switching to vault shows the reference inputs and hides the entries", async () => {
     const user = userEvent.setup();
     renderPage();

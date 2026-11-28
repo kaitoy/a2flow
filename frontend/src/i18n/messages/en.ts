@@ -154,6 +154,8 @@ export const en = {
     "One entry of a registered Secret, used as the password for a private repository.",
   "admin.oneEntryPerArgumentInOrderPassed":
     "One entry per argument, in order. Passed straight to the process — never through a shell, so quoting and globs are not interpreted.",
+  "admin.onlyAnAdminCanRegisterAVaultSecret":
+    "Only an Admin can register a HashiCorp Vault secret.",
   "admin.onlyInTheGeneratedPrompt": "Only in the generated prompt",
   "admin.onlyInThePrompt": "Only in the prompt",
   "admin.openANewAgentConversation": "Open a new agent conversation",

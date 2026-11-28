@@ -113,6 +113,16 @@ describe("SecretsPage", () => {
     );
   });
 
+  it("offers a developer Delete on the local secret but not on the Vault one", async () => {
+    renderPage(DEVELOPER);
+    await waitFor(() => screen.getByText("vault-token"));
+    const row = (name: string) => screen.getByRole("link", { name }).closest("tr") as HTMLElement;
+    expect(within(row("github-token")).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    expect(
+      within(row("vault-token")).queryByRole("button", { name: "Delete" })
+    ).not.toBeInTheDocument();
+  });
+
   it("does not request the super-admin-only tenants list for a developer", async () => {
     let tenantsRequested = false;
     server.use(

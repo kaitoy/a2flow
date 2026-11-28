@@ -34,6 +34,8 @@ sidebar_position: 9
 
 Vault 密钥从**其所属租户的** Vault 读取，由租户管理员在[管理员设置](./users-and-groups.md#tenant-vault)中连接。没有自有 Vault 的租户使用[其自有凭据](./users-and-groups.md#global-vault-credential)从[全局 Vault](./system-settings.md#global-vault) 读取，该凭据的 Vault 策略决定可读取的内容。两者都没有时，Vault 类型的密钥无法解析。本地密钥所用的加密密钥只需设置一次，详见[配置参考](../operations/configuration.md#secret-management)。
 
+只有**管理员**可以创建、编辑、打标签或删除 HashiCorp Vault 密钥。Vault 密钥使用租户自己的 Vault 凭据读取，因此谁能选择它的路径，谁就能读取该凭据可访问的一切内容，包括被[访问控制标签](./tags.md#access-control-tags)隐藏的另一个密钥背后的路径。**开发人员**仍可创建和编辑本地密钥：在其表单中，类型显示为**本地（已加密）**，并附有说明，指出只有管理员可以登记 Vault 密钥。开发人员看到的 Vault 密钥为只读，但仍可在引用中使用。
+
 ## 重命名和删除 {#renaming-and-deleting}
 
 密钥**按名称**引用，并在使用时才解析。重命名或删除仍被引用的密钥不会在编辑时失败，而是在下次使用时失败，并指明找不到的密钥。引用已失效的[代理技能](./agent-skills.md)会在下次拉取时把原因记录到自己的记录中。

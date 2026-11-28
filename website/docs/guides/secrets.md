@@ -34,6 +34,8 @@ Values are **never returned** for either type — not in plaintext, not as ciphe
 
 A Vault secret is read from **its own tenant's** Vault, which the tenant's admin connects under [Admin Settings](./users-and-groups.md#tenant-vault). A tenant without one reads from the [global Vault](./system-settings.md#global-vault) with a [credential of its own](./users-and-groups.md#global-vault-credential), whose Vault policies decide what it may read. With neither, `vault`-type secrets cannot be resolved. The key local secrets are encrypted with is set up once in the [configuration reference](../operations/configuration.md#secret-management).
 
+Only an **Admin** can create, edit, retag, or delete a HashiCorp Vault secret. A Vault secret is read with the tenant's own Vault credential, so whoever picks its path reads whatever that credential can reach — including the path behind another secret an [access-control tag](./tags.md#access-control-tags) hides from them. A **Developer** still creates and edits local secrets: on their form the type shows as **Local (encrypted)**, with a note that only an Admin can register a Vault secret. A Developer sees a Vault secret read-only and can still use it in a reference.
+
 ## Renaming and deleting
 
 Secrets are referenced **by name** and resolved lazily. Renaming or deleting one that something still references does not fail at edit time — the next use fails instead, naming the secret it could not find. An [agent skill](./agent-skills.md) whose reference has gone stale records the reason on its own record the next time it is pulled.

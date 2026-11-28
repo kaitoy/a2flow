@@ -6,7 +6,8 @@
  * just point at one an admin already created. Reads stay open, so a viewer
  * with neither role sees the list but neither the Add button nor the per-row
  * Delete — the same convention the detail page follows by rendering
- * read-only.
+ * read-only. A Vault secret's Delete is shown to an admin alone, since every
+ * write to one is theirs.
  */
 "use client";
 
@@ -95,6 +96,7 @@ function buildColumns(
 export default function SecretsPage() {
   const t = useT();
   const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const isAdmin = useHasRole(Role.ADMIN);
   const {
     rows,
     loading,
@@ -145,7 +147,9 @@ export default function SecretsPage() {
             visibility: "always" as const,
             cell: (secret: Secret) => (
               <div className="flex justify-center gap-2">
-                <DeleteIconButton onClick={() => handleDelete(secret.id, secret.name)} />
+                {(isAdmin || secret.type !== "vault") && (
+                  <DeleteIconButton onClick={() => handleDelete(secret.id, secret.name)} />
+                )}
               </div>
             ),
           },

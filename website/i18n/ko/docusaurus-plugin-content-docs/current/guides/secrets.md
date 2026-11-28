@@ -34,6 +34,8 @@ sidebar_position: 9
 
 Vault 시크릿은 **해당 테넌트의** Vault에서 읽으며, 테넌트 관리자가 [관리자 설정](./users-and-groups.md#tenant-vault)에서 연결합니다. 자체 Vault가 없는 테넌트는 [자체 자격 증명](./users-and-groups.md#global-vault-credential)으로 [전역 Vault](./system-settings.md#global-vault)에서 읽으며, 이 자격 증명의 Vault 정책이 읽을 수 있는 범위를 결정합니다. 둘 다 없으면 Vault 유형 시크릿을 확인할 수 없습니다. 로컬 시크릿을 암호화하는 키는 [구성 참조](../operations/configuration.md#secret-management)에서 한 번만 설정합니다.
 
+HashiCorp Vault 시크릿을 만들고, 편집하고, 태그를 달고, 삭제할 수 있는 사람은 **관리자**뿐입니다. Vault 시크릿은 테넌트 자체의 Vault 자격 증명으로 읽히므로, 경로를 정할 수 있는 사람은 그 자격 증명으로 닿는 모든 값을 읽을 수 있습니다. [액세스 제어 태그](./tags.md#access-control-tags)로 자신에게 숨겨진 다른 시크릿의 경로도 마찬가지입니다. **개발자**는 지금처럼 로컬 시크릿을 만들고 편집할 수 있습니다. 개발자의 양식에서는 유형에 **로컬(암호화됨)** 하나만 표시되고, Vault 시크릿은 관리자만 등록할 수 있다는 안내가 함께 나옵니다. 개발자에게 Vault 시크릿은 읽기 전용으로 보이며, 참조에는 계속 사용할 수 있습니다.
+
 ## 이름 변경과 삭제 {#renaming-and-deleting}
 
 시크릿은 **이름으로** 참조되며 사용할 때 확인됩니다. 어딘가에서 아직 참조하는 시크릿의 이름을 바꾸거나 삭제해도 편집 시점에는 실패하지 않습니다. 대신 다음에 사용할 때 찾지 못한 시크릿의 이름을 표시하며 실패합니다. 참조가 유효하지 않게 된 [에이전트 스킬](./agent-skills.md)은 다음에 **풀**할 때 그 이유를 자체 레코드에 기록합니다.

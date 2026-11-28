@@ -153,6 +153,8 @@ export const ja = {
     "登録済みシークレットの 1 エントリで、プライベートリポジトリのパスワードとして使います。",
   "admin.oneEntryPerArgumentInOrderPassed":
     "引数ごとに 1 エントリを順に指定します。シェルを介さずプロセスへ直接渡すので、引用符やグロブは解釈されません。",
+  "admin.onlyAnAdminCanRegisterAVaultSecret":
+    "HashiCorp Vault のシークレットを登録できるのは管理者だけです。",
   "admin.onlyInTheGeneratedPrompt": "生成プロンプトのみ",
   "admin.onlyInThePrompt": "プロンプトのみ",
   "admin.openANewAgentConversation": "エージェントとの新しい会話を開く",

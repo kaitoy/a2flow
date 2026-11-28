@@ -150,6 +150,8 @@ export const ko = {
     "등록된 시크릿의 항목 하나로, 비공개 저장소의 비밀번호로 사용됩니다.",
   "admin.oneEntryPerArgumentInOrderPassed":
     "인수마다 항목 하나를 순서대로 지정합니다. 셸을 거치지 않고 프로세스에 바로 전달되므로 따옴표와 글로브는 해석되지 않습니다.",
+  "admin.onlyAnAdminCanRegisterAVaultSecret":
+    "HashiCorp Vault 시크릿은 관리자만 등록할 수 있습니다.",
   "admin.onlyInTheGeneratedPrompt": "생성된 프롬프트에만 있음",
   "admin.onlyInThePrompt": "프롬프트에만 있음",
   "admin.openANewAgentConversation": "새 에이전트 대화 열기",

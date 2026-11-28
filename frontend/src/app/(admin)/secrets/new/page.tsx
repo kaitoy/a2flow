@@ -35,6 +35,8 @@ export default function NewSecretPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  // Only an admin may write a Vault secret; anyone else creates a local one.
+  const vaultAllowed = useHasRole(Role.ADMIN);
 
   // Tags live outside the form state: the picker is a controlled
   // multi-select rather than a registered input.
@@ -104,6 +106,7 @@ export default function NewSecretPage() {
             errors={errors}
             type={type}
             showPlaceholders
+            vaultAllowed={vaultAllowed}
           />
 
           <TagPicker value={tagIds} onChange={setTagIds} />

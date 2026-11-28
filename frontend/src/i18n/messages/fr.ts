@@ -155,6 +155,8 @@ export const fr = {
     "Une entrée d'un secret enregistré, utilisée comme mot de passe d'un dépôt privé.",
   "admin.oneEntryPerArgumentInOrderPassed":
     "Une entrée par argument, dans l'ordre. Transmis directement au processus, jamais via un shell : les guillemets et les motifs ne sont pas interprétés.",
+  "admin.onlyAnAdminCanRegisterAVaultSecret":
+    "Seul un Administrateur peut enregistrer un secret HashiCorp Vault.",
   "admin.onlyInTheGeneratedPrompt": "Uniquement dans le prompt généré",
   "admin.onlyInThePrompt": "Uniquement dans le prompt",
   "admin.openANewAgentConversation": "Ouvrez une nouvelle conversation avec l'agent",

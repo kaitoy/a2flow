@@ -14,12 +14,15 @@ Writes are open to ``admin`` **or** ``developer``: secrets are one of the four
 resources a tag can label (see ``routers/tags.py``), and a developer wiring an
 MCP server's ``${secret:...}`` reference or an agent skill's auth password needs
 to be able to register the credential in the first place, not just point at one
-an admin happened to create first.
+an admin happened to create first. A ``vault`` secret is the exception: every
+write to one is the admin's alone, enforced by ``SecretService`` from the
+caller's effective roles, since its path is read with the tenant's own Vault
+credential.
 """
 
 from fastapi import APIRouter, Depends
 
-from dependencies.auth import CurrentUserIdDep
+from dependencies.auth import CurrentUserIdDep, EffectiveRolesDep
 from dependencies.authz import require_roles
 from dependencies.context import (
     ApiMetaDep,
@@ -50,9 +53,10 @@ async def create_secret(
     body: SecretCreate,
     service: SecretServiceDep,
     user_id: CurrentUserIdDep,
+    caller_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[SecretRead]:
-    secret = await service.create(body, user_id=user_id)
+    secret = await service.create(body, user_id=user_id, caller_roles=caller_roles)
     return ApiResponse(meta=meta, data=await service.to_read(secret))
 
 
@@ -105,9 +109,12 @@ async def update_secret(
     body: SecretUpdate,
     service: SecretServiceDep,
     user_id: CurrentUserIdDep,
+    caller_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[SecretRead]:
-    secret = await service.update(secret_id, body, user_id=user_id)
+    secret = await service.update(
+        secret_id, body, user_id=user_id, caller_roles=caller_roles
+    )
     return ApiResponse(meta=meta, data=await service.to_read(secret))
 
 
@@ -120,9 +127,10 @@ async def set_secret_tags(
     secret_id: str,
     body: TagIdsUpdate,
     service: SecretServiceDep,
+    caller_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[SecretRead]:
-    secret = await service.set_tags(secret_id, body.tag_ids)
+    secret = await service.set_tags(secret_id, body.tag_ids, caller_roles=caller_roles)
     return ApiResponse(meta=meta, data=await service.to_read(secret))
 
 
@@ -134,7 +142,8 @@ async def set_secret_tags(
 async def delete_secret(
     secret_id: str,
     service: SecretServiceDep,
+    caller_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[None]:
-    await service.delete(secret_id)
+    await service.delete(secret_id, caller_roles=caller_roles)
     return ApiResponse(meta=meta, data=None)

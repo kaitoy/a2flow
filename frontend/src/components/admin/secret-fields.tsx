@@ -179,6 +179,13 @@ export interface SecretEditableFieldsProps {
   type: SecretFormValues["type"];
   /** Whether to show input placeholders (the create form does, the edit form does not). */
   showPlaceholders?: boolean;
+  /**
+   * Whether the viewer may choose the HashiCorp Vault type. Only an admin may
+   * write a Vault secret, so for anyone else the type shows as a value with a
+   * note saying why, rather than a switch whose Vault side would fail to save.
+   * Defaults to `true`.
+   */
+  vaultAllowed?: boolean;
 }
 
 /** Props for the read-only rendering of {@link SecretFields}. */
@@ -253,14 +260,16 @@ function SecretFieldValues({ values }: { values: SecretFormValues }) {
  * reference whose keys are read live from Vault.
  *
  * Pass `readOnly` with the current `values` to render the same fields as plain
- * values instead, for a viewer whose role cannot write secrets.
+ * values instead, for a viewer whose role cannot write secrets — or cannot
+ * write this one, a Vault secret being the admin's alone. Pass
+ * `vaultAllowed={false}` to keep a non-admin's editable form on the local type.
  */
 export function SecretFields(props: SecretFieldsProps) {
   const t = useT();
   if (props.readOnly) {
     return <SecretFieldValues values={props.values} />;
   }
-  const { register, control, errors, type, showPlaceholders = false } = props;
+  const { register, control, errors, type, showPlaceholders = false, vaultAllowed = true } = props;
 
   return (
     <>
@@ -289,18 +298,27 @@ export function SecretFields(props: SecretFieldsProps) {
       </FormField>
 
       <FormField htmlFor="type" label={t("common.type")} required>
-        <Controller
-          control={control}
-          name="type"
-          render={({ field }) => (
-            <SegmentedControl
-              aria-label={t("admin.secretType")}
-              options={SECRET_TYPE_OPTIONS}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        />
+        {vaultAllowed ? (
+          <Controller
+            control={control}
+            name="type"
+            render={({ field }) => (
+              <SegmentedControl
+                aria-label={t("admin.secretType")}
+                options={SECRET_TYPE_OPTIONS}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        ) : (
+          <>
+            <ReadOnlyField>{formatChoice(SECRET_TYPE_OPTIONS, type)}</ReadOnlyField>
+            <p className="mt-1 text-xs text-on-surface-variant">
+              {t("admin.onlyAnAdminCanRegisterAVaultSecret")}
+            </p>
+          </>
+        )}
       </FormField>
 
       {type === "local" ? (

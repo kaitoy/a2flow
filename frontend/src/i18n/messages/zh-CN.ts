@@ -136,6 +136,7 @@ export const zhCN = {
   "admin.oneEntryOfARegisteredSecretUsed": "已注册密钥中的一个条目，用作私有仓库的密码。",
   "admin.oneEntryPerArgumentInOrderPassed":
     "每个参数一个条目，按顺序排列。参数直接传给进程，不经过 shell，因此不会解释引号和通配符。",
+  "admin.onlyAnAdminCanRegisterAVaultSecret": "只有管理员可以登记 HashiCorp Vault 密钥。",
   "admin.onlyInTheGeneratedPrompt": "仅在生成提示词中",
   "admin.onlyInThePrompt": "仅在提示词中",
   "admin.openANewAgentConversation": "打开新的代理对话",

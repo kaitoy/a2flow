@@ -1,10 +1,20 @@
 """Use case service for Secret resources.
 
-Wraps the :class:`SecretRepository` with the two business rules the routers
+Wraps the :class:`SecretRepository` with the three business rules the routers
 need: plaintext entry values are encrypted with the owning tenant's data key
 before they reach the repository (so the persistence layer never sees them), and partial updates are validated
 against the *merged* per-type shape — ``SecretCreate``'s validator covers POST
 bodies, but only the service can combine a PATCH body with the stored record.
+
+The third rule is that only an ``admin`` (or ``super_admin``) may create, edit,
+retag, or delete a ``vault`` secret, even though secret writes as a whole are
+open to ``developer`` too. A vault secret stores no value, only a KV v2 path,
+and it is read with the tenant's own Vault credential: whoever may choose the
+path may read anything that credential can, so a developer able to point a
+secret of their own at the path behind one an access-control tag hides from
+them would read it straight through the tag. Every field of a vault secret
+counts, not just the path, the same way ``TagService`` treats an
+access-control tag.
 
 Listing a secret's entry keys is delegated to
 :class:`~infrastructure.secret_resolver.SecretResolver`, the one component that
@@ -12,13 +22,18 @@ already knows how to reach both storage backends, so the "can this Vault path
 be read" guards are not restated here.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from infrastructure.secret_cipher import SecretCipher
 from infrastructure.secret_resolver import SecretResolver
 from infrastructure.tenant_cipher import TenantCiphers
 from models.secret import Secret, SecretCreate, SecretRead, SecretType, SecretUpdate
-from repositories.exceptions import NotFoundError, SecretValidationError
+from models.user import Role, has_any_role
+from repositories.exceptions import (
+    ForbiddenError,
+    NotFoundError,
+    SecretValidationError,
+)
 from repositories.query import FilterSpec, SortSpec
 from repositories.secret import SecretRepository
 
@@ -142,37 +157,73 @@ class SecretService:
         by_id = await self._repo.tag_ids_for_many([s.id for s in secrets])
         return [SecretRead.from_secret(s, tag_ids=by_id.get(s.id, [])) for s in secrets]
 
-    async def set_tags(self, secret_id: str, tag_ids: Sequence[str]) -> Secret:
+    @staticmethod
+    def _assert_may_write_vault_secret(caller_roles: Collection[str]) -> None:
+        """Refuse a write to a ``vault`` secret by anyone but an admin.
+
+        Args:
+            caller_roles: The caller's effective roles, including any inherited
+                through a user group.
+
+        Raises:
+            ForbiddenError: If the caller is neither ``admin`` nor ``super_admin``.
+        """
+        if not has_any_role(caller_roles, Role.admin):
+            raise ForbiddenError(
+                "Only an admin may create, edit, or delete a Vault secret"
+            )
+
+    async def set_tags(
+        self,
+        secret_id: str,
+        tag_ids: Sequence[str],
+        *,
+        caller_roles: Collection[str],
+    ) -> Secret:
         """Replace a Secret's tag attachments wholesale.
 
         Args:
             secret_id: Identifier of the secret to retag.
             tag_ids: Ids of the tags it should carry.
+            caller_roles: The caller's effective roles, checked only when the
+                secret is a ``vault`` one.
 
         Returns:
             The secret, unchanged apart from its attachments.
 
         Raises:
             NotFoundError: If no secret exists with the given ID.
+            ForbiddenError: If the secret is a ``vault`` one and the caller is
+                not an admin.
             ForeignKeyViolationError: If any id does not name a tag of this
                 tenant.
         """
+        if (await self.get(secret_id)).type is SecretType.vault:
+            self._assert_may_write_vault_secret(caller_roles)
         return await self._repo.set_tags(secret_id, tag_ids)
 
-    async def create(self, data: SecretCreate, *, user_id: str) -> Secret:
+    async def create(
+        self, data: SecretCreate, *, user_id: str, caller_roles: Collection[str]
+    ) -> Secret:
         """Create a new Secret, encrypting local entry values before persistence.
 
         Args:
             data: Fields for the new secret; shape already validated by
                 :class:`SecretCreate`.
             user_id: ID of the user creating the secret.
+            caller_roles: The caller's effective roles, checked only when the
+                new secret is a ``vault`` one.
 
         Returns:
             The created Secret.
 
         Raises:
+            ForbiddenError: If the new secret is a ``vault`` one and the caller
+                is not an admin.
             ValueError: If the service has no tenant to create the secret in.
         """
+        if data.type is SecretType.vault:
+            self._assert_may_write_vault_secret(caller_roles)
         if data.type is SecretType.local and data.entries:
             if self._tenant_id is None:
                 raise ValueError("Creating a secret requires a concrete tenant")
@@ -184,7 +235,12 @@ class SecretService:
         return await self._repo.create(data, user_id=user_id)
 
     async def update(
-        self, secret_id: str, data: SecretUpdate, *, user_id: str
+        self,
+        secret_id: str,
+        data: SecretUpdate,
+        *,
+        user_id: str,
+        caller_roles: Collection[str],
     ) -> Secret:
         """Apply a partial update, validating the merged per-type shape.
 
@@ -202,16 +258,22 @@ class SecretService:
             secret_id: Identifier of the secret to update.
             data: Fields to update.
             user_id: ID of the user performing the update.
+            caller_roles: The caller's effective roles, checked only when the
+                secret is, or this update would make it, a ``vault`` one.
 
         Returns:
             The updated Secret.
 
         Raises:
             NotFoundError: If no secret exists with the given ID.
+            ForbiddenError: If the secret is or would become a ``vault`` one
+                and the caller is not an admin.
             SecretValidationError: If the merged result violates the effective
                 type's shape.
         """
         existing = await self.get(secret_id)
+        if SecretType.vault in (existing.type, data.type):
+            self._assert_may_write_vault_secret(caller_roles)
         effective_type = data.type or existing.type
         updates: dict[str, str | dict[str, str] | None] = {}
 
@@ -250,7 +312,7 @@ class SecretService:
             data = data.model_copy(update=updates)
         return await self._repo.update(secret_id, data, user_id=user_id)
 
-    async def delete(self, secret_id: str) -> None:
+    async def delete(self, secret_id: str, *, caller_roles: Collection[str]) -> None:
         """Delete a Secret.
 
         Header placeholders and skill references that still name the deleted
@@ -258,10 +320,16 @@ class SecretService:
 
         Args:
             secret_id: Identifier of the secret to delete.
+            caller_roles: The caller's effective roles, checked only when the
+                secret is a ``vault`` one.
 
         Raises:
             NotFoundError: If no secret exists with the given ID.
+            ForbiddenError: If the secret is a ``vault`` one and the caller is
+                not an admin.
         """
+        if (await self.get(secret_id)).type is SecretType.vault:
+            self._assert_may_write_vault_secret(caller_roles)
         await self._repo.delete(secret_id)
 
     @staticmethod

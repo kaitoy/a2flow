@@ -220,6 +220,27 @@ describe("SecretDetailPage", () => {
     expect(screen.getByRole("button", { name: /^delete$/i })).toBeInTheDocument();
   });
 
+  it("keeps a developer's edit of a local secret off the Vault type", async () => {
+    setup();
+    renderPageAsDeveloper();
+    await waitFor(() => screen.getByDisplayValue("github-token"));
+    expect(screen.queryByRole("tab", { name: /hashicorp vault/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a developer a Vault secret read-only, since only an admin may write one", async () => {
+    setup();
+    server.use(
+      http.get("http://localhost:8000/api/v1/secrets/:secretId", () => envelope(SECRET_VAULT_1))
+    );
+    renderPageAsDeveloper();
+
+    expect(await screen.findByRole("heading", { name: "vault-token" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("myapp/github")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
+  });
+
   describe("without the admin or developer role", () => {
     it("lists the entry keys as values, with no value column to type into", async () => {
       setup();
