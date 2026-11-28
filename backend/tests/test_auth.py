@@ -1,8 +1,10 @@
 """End-to-end tests for the cookie-based authentication and CSRF flow."""
 
+import asyncio
 import threading
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import bcrypt
@@ -10,7 +12,8 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import event
-from sqlmodel import col, select
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlmodel import SQLModel, col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from dependencies.auth import (
@@ -19,20 +22,21 @@ from dependencies.auth import (
     SESSION_COOKIE_NAME,
 )
 from infrastructure.auth_tokens import hash_token
+from infrastructure.database import _set_sqlite_pragmas
 from infrastructure.password import hash_password
 from models.auth_session import AuthSession
 from models.login_failure import LoginFailure
-from models.tenant import Tenant
+from models.tenant import DEFAULT_LOGIN_MAX_FAILURES, Tenant
 from models.user import SYSTEM_USER_ID, Role, User, UserUpdate
 from repositories.auth_session import SqlAuthSessionRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
-from repositories.exceptions import UnauthorizedError
+from repositories.exceptions import TooManyLoginAttemptsError, UnauthorizedError
 from repositories.login_failure import SqlLoginFailureRepository
 from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
 from services.auth import AuthService
 from services.user import UserService
-from tests._engine import make_test_engine
+from tests._engine import make_test_engine, pg_url
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
 from tests.conftest import AUTH_PASSWORD, AUTH_USERNAME
@@ -302,6 +306,92 @@ async def test_login_failures_expire_after_window(
         with pytest.raises(Exception) as exc_info:
             await service.login("old", "wrong", tenant_name=DEFAULT_TEST_TENANT_ID)
     assert getattr(exc_info.value, "http_status", None) == status
+
+
+@pytest_asyncio.fixture()
+async def separate_connections_engine(
+    tmp_path: Path,
+) -> AsyncGenerator[AsyncEngine, None]:
+    """Provide a seeded engine that gives each session a connection of its own.
+
+    The in-memory engine shares one connection between sessions, so a session
+    handing it back rolls back whatever another has flushed but not committed:
+    simultaneous transactions need real connections -- a WAL file here, or the
+    PostgreSQL server when the suite runs on one.
+    """
+    if pg_url() is None:
+        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'auth.db'}")
+        event.listen(engine.sync_engine, "connect", _set_sqlite_pragmas)
+        async with engine.begin() as conn:
+            await conn.run_sync(SQLModel.metadata.create_all)
+    else:
+        engine = await make_test_engine()
+    await seed_users(engine, ids=())
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_simultaneous_attempts_cannot_outrun_the_lockout(
+    separate_connections_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A burst of guesses gets no more password checks than the limit allows.
+
+    Each check is held until every attempt has either reached its own check or
+    been refused, so the burst overlaps completely: counting a failure only
+    after its check would let every guess in.
+    """
+    attempts = DEFAULT_LOGIN_MAX_FAILURES + 3
+    loop = asyncio.get_running_loop()
+    checked: list[str] = []
+    refused = 0
+    settled = asyncio.Event()
+    release = threading.Event()
+
+    def note_progress() -> None:
+        """Mark the burst settled once every attempt is held or refused."""
+        if len(checked) + refused == attempts:
+            settled.set()
+
+    def held_check(password: str) -> None:
+        """Stand in for the bcrypt round: note the guess, then hold until released."""
+        checked.append(password)
+        loop.call_soon_threadsafe(note_progress)
+        release.wait(timeout=10)
+
+    # An unknown username, so every check that runs is this burn.
+    monkeypatch.setattr("services.auth.burn_password_check", held_check)
+
+    async def attempt(guess: str) -> None:
+        """Make one sign-in attempt on a session of its own."""
+        nonlocal refused
+        async with AsyncSession(
+            separate_connections_engine, expire_on_commit=False
+        ) as session:
+            service = AuthService(
+                SqlUserRepository(session),
+                SqlAuthSessionRepository(session),
+                SqlTenantRepository(session),
+                SqlLoginFailureRepository(session),
+            )
+            with pytest.raises(
+                (UnauthorizedError, TooManyLoginAttemptsError)
+            ) as exc_info:
+                await service.login("nobody", guess, tenant_name=DEFAULT_TEST_TENANT_ID)
+        if isinstance(exc_info.value, TooManyLoginAttemptsError):
+            refused += 1
+            note_progress()
+
+    jobs = [asyncio.create_task(attempt(f"guess-{i}")) for i in range(attempts)]
+    try:
+        await asyncio.wait_for(settled.wait(), timeout=10)
+    finally:
+        release.set()
+    await asyncio.gather(*jobs)
+    assert len(checked) <= DEFAULT_LOGIN_MAX_FAILURES
+    assert refused == attempts - len(checked)
 
 
 @pytest.mark.asyncio

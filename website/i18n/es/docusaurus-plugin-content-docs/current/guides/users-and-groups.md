@@ -55,7 +55,7 @@ Los registros nunca muestran un ID de usuario en bruto. Todas las páginas de de
 
 ## Inicios de sesión fallidos {#failed-sign-ins}
 
-Las contraseñas incorrectas repetidas bloquean una cuenta durante un tiempo. Cuando el mismo nombre de usuario (y tenant) acumula el número de fallos fijado en **Inicios de sesión fallidos antes del bloqueo** dentro del plazo de **Minutos de bloqueo** (5 en 15 minutos, salvo que el tenant los haya cambiado), la pantalla de inicio de sesión rechaza incluso la contraseña correcta e indica cuántos minutos hay que esperar. El bloqueo se levanta cuando el más antiguo de esos fallos alcanza la antigüedad de **Minutos de bloqueo**.
+Las contraseñas incorrectas repetidas bloquean una cuenta durante un tiempo. Cuando el mismo nombre de usuario (y tenant) acumula el número de fallos fijado en **Inicios de sesión fallidos antes del bloqueo** dentro del plazo de **Minutos de bloqueo** (5 en 15 minutos, salvo que el tenant los haya cambiado), la pantalla de inicio de sesión rechaza incluso la contraseña correcta e indica cuántos minutos hay que esperar. El bloqueo se levanta cuando el más antiguo de esos fallos alcanza la antigüedad de **Minutos de bloqueo**. Los intentos enviados a la vez cuentan igual: no se comprueban más contraseñas de las que permite el límite, y el resto se rechaza como si la cuenta ya estuviera bloqueada.
 
 Cada tenant define sus propios valores. Abre **Configuración de administrador** en la barra lateral de administración (se necesita el rol Administrador) para cambiarlos en tu tenant:
 

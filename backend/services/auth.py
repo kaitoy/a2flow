@@ -19,6 +19,11 @@ time its tenant sets (``Tenant.login_max_failures`` /
 platform-scoped account or an unknown tenant). The counts live in the
 ``login_failures`` table, so every replica enforces the same limit. A wrong
 current password in :meth:`AuthService.change_password` counts the same way.
+Each attempt is recorded as a failure *before* its password is checked and
+only then compared against the limit (:meth:`AuthService._reserve_attempt`):
+a check that ran first and recorded afterwards would let every request of a
+simultaneous burst see the count from before the burst, since the bcrypt round
+between the two takes hundreds of milliseconds.
 
 Every bcrypt call runs in a worker thread: one costs hundreds of milliseconds
 of CPU, and on the event loop it would stall every other request and stream
@@ -141,15 +146,9 @@ class AuthService:
         """
         tenant = await self._tenants.get_by_name(tenant_name) if tenant_name else None
         account_key = f"{tenant_name or ''}/{username}"
-        now = datetime.now(UTC)
-        await self._check_lockout(account_key, tenant, now)
-        try:
-            user = await self._verify_credentials(
-                username, password, tenant_name, tenant
-            )
-        except UnauthorizedError:
-            await self._record_failure(account_key, now)
-            raise
+        # Wrong credentials leave the reserved failure in place as their record.
+        await self._reserve_attempt(account_key, tenant)
+        user = await self._verify_credentials(username, password, tenant_name, tenant)
         await self._login_failures.clear(account_key)
         return await self.start_session(user)
 
@@ -188,12 +187,11 @@ class AuthService:
         tenant = await self._tenants.get(user.tenant_id) if user.tenant_id else None
         # The key sign-in uses for this account, so both count the same failures.
         account_key = f"{tenant.name if tenant else ''}/{user.username}"
-        now = datetime.now(UTC)
-        await self._check_lockout(account_key, tenant, now)
+        await self._reserve_attempt(account_key, tenant)
         if not await asyncio.to_thread(
             verify_password, current_password, user.password
         ):
-            await self._record_failure(account_key, now)
+            # The reserved failure stays as the record of this one.
             raise InvalidCurrentPasswordError()
         await self._login_failures.clear(account_key)
         if new_password == current_password:
@@ -209,21 +207,32 @@ class AuthService:
             must_change_password=False,
         )
 
-    async def _check_lockout(
-        self, account_key: str, tenant: Tenant | None, now: datetime
-    ) -> None:
-        """Refuse the attempt if the account is at its tenant's failure limit.
+    async def _reserve_attempt(self, account_key: str, tenant: Tenant | None) -> None:
+        """Count this attempt as a failure, refusing it past the tenant's limit.
+
+        The failure is committed first and the window counted after, so the
+        count always includes this attempt and every one committed before it.
+        Of any number of simultaneous attempts, the one counting last sees all
+        the others that went on to a password check, so no more than the limit
+        ever get one. An attempt over the limit deletes its own row again: a
+        refusal checks no password, so it is not a failure and does not extend
+        the lockout. Otherwise the row stays -- it *is* the failure, unless a
+        successful check then clears the account. An attempt that ends in an
+        unexpected error keeps its row too, erring toward the lock.
 
         Args:
             account_key: ``"<tenant name>/<username>"``, the throttled account.
             tenant: The account's tenant, or ``None`` for a platform-scoped
                 account or an unknown tenant.
-            now: The current time.
 
         Raises:
-            TooManyLoginAttemptsError: If the account has reached the limit
+            TooManyLoginAttemptsError: If the account was already at the limit
                 within the lockout window.
         """
+        now = datetime.now(UTC)
+        failure_id = await self._login_failures.record(
+            account_key, now, now - timedelta(minutes=MAX_LOGIN_LOCKOUT_MINUTES)
+        )
         # An unknown tenant gets the defaults, exactly like a known one that
         # never changed them, so the limit reveals nothing about existence.
         window = timedelta(
@@ -236,23 +245,14 @@ class AuthService:
             if tenant is not None
             else DEFAULT_LOGIN_MAX_FAILURES
         )
+        # The count includes this attempt's own row, hence ``>`` rather than ``>=``.
         count, oldest = await self._login_failures.recent(account_key, now - window)
-        if count >= limit and oldest is not None:
+        if count > limit and oldest is not None:
+            await self._login_failures.discard(failure_id)
             if oldest.tzinfo is None:
                 oldest = oldest.replace(tzinfo=UTC)
             retry_after = (oldest + window - now).total_seconds()
             raise TooManyLoginAttemptsError(int(retry_after) + 1)
-
-    async def _record_failure(self, account_key: str, now: datetime) -> None:
-        """Count one failed password check against an account.
-
-        Args:
-            account_key: ``"<tenant name>/<username>"``, the throttled account.
-            now: The time of the failure.
-        """
-        await self._login_failures.record(
-            account_key, now, now - timedelta(minutes=MAX_LOGIN_LOCKOUT_MINUTES)
-        )
 
     async def start_session(self, user: User) -> LoginResult:
         """Mint a login session for a user who has already been authenticated.

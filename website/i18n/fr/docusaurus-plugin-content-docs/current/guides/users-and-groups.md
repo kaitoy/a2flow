@@ -55,7 +55,7 @@ Les enregistrements n'affichent jamais un identifiant d'utilisateur brut. Chaque
 
 ## Échecs de connexion {#failed-sign-ins}
 
-Des mots de passe erronés à répétition verrouillent un compte pendant un certain temps. Une fois atteint le nombre d'échecs fixé par **Échecs de connexion avant verrouillage** pour le même nom d'utilisateur (et le même tenant) sur la durée fixée par **Minutes de verrouillage** (5 échecs en 15 minutes, sauf si le tenant a changé ces valeurs), l'écran de connexion refuse même le mot de passe correct et indique combien de minutes patienter. Le verrou se lève dès que le plus ancien de ces échecs atteint l'ancienneté fixée par **Minutes de verrouillage**.
+Des mots de passe erronés à répétition verrouillent un compte pendant un certain temps. Une fois atteint le nombre d'échecs fixé par **Échecs de connexion avant verrouillage** pour le même nom d'utilisateur (et le même tenant) sur la durée fixée par **Minutes de verrouillage** (5 échecs en 15 minutes, sauf si le tenant a changé ces valeurs), l'écran de connexion refuse même le mot de passe correct et indique combien de minutes patienter. Le verrou se lève dès que le plus ancien de ces échecs atteint l'ancienneté fixée par **Minutes de verrouillage**. Les tentatives envoyées au même moment comptent de la même façon : seuls les mots de passe qui tiennent dans la limite sont vérifiés, et les autres tentatives sont refusées comme si le compte était déjà verrouillé.
 
 Chaque tenant définit ses propres valeurs. Pour les changer dans votre tenant, ouvrez **Paramètres administrateur** dans la barre latérale d'administration (le rôle Administrateur est requis) :
 

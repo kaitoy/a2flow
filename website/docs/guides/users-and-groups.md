@@ -55,7 +55,7 @@ Records never show a raw user id. Every detail page and list resolves the owner 
 
 ## Failed sign-ins {#failed-sign-ins}
 
-Repeated wrong passwords lock an account for a while. After **Failed Sign-ins Before Lockout** failures for the same username (and tenant) within **Lockout Minutes** — 5 within 15 minutes unless the tenant changed them — the sign-in screen rejects even the correct password and says how many minutes to wait. The lock lifts once the oldest of those failures is **Lockout Minutes** old.
+Repeated wrong passwords lock an account for a while. After **Failed Sign-ins Before Lockout** failures for the same username (and tenant) within **Lockout Minutes** — 5 within 15 minutes unless the tenant changed them — the sign-in screen rejects even the correct password and says how many minutes to wait. The lock lifts once the oldest of those failures is **Lockout Minutes** old. Attempts sent at the same moment count the same way: no more passwords are checked than the limit allows, and the rest are refused as if the account were already locked.
 
 Each tenant sets its own values. Open **Admin Settings** in the admin sidebar (the `admin` role is required) to change them for your tenant:
 

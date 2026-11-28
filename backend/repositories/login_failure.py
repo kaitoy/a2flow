@@ -17,7 +17,9 @@ class LoginFailureRepository(Protocol):
         self, key: str, since: datetime
     ) -> tuple[int, datetime | None]: ...
 
-    async def record(self, key: str, now: datetime, prune_before: datetime) -> None: ...
+    async def record(self, key: str, now: datetime, prune_before: datetime) -> str: ...
+
+    async def discard(self, failure_id: str) -> None: ...
 
     async def clear(self, key: str) -> None: ...
 
@@ -53,19 +55,41 @@ class SqlLoginFailureRepository:
         count, oldest = (await self._db.exec(stmt)).one()
         return count, oldest
 
-    async def record(self, key: str, now: datetime, prune_before: datetime) -> None:
+    async def record(self, key: str, now: datetime, prune_before: datetime) -> str:
         """Record one failure against a key and prune expired rows.
+
+        The row is committed before this returns, so a count taken afterwards
+        by any session sees it.
 
         Args:
             key: The throttle key the failed attempt counts against.
-            now: When the attempt failed.
+            now: When the attempt was made.
             prune_before: Rows older than this have left every window and
                 are deleted in the same transaction.
+
+        Returns:
+            The id of the recorded row, for :meth:`discard`.
         """
         await self._db.exec(
             delete(LoginFailure).where(col(LoginFailure.failed_at) < prune_before)
         )
-        self._db.add(LoginFailure(key=key, failed_at=now))
+        row = LoginFailure(key=key, failed_at=now)
+        # Read before the commit expires the attribute: a lazy reload would
+        # need a greenlet the async session does not have here.
+        failure_id = row.id
+        self._db.add(row)
+        await self._db.commit()
+        return failure_id
+
+    async def discard(self, failure_id: str) -> None:
+        """Delete one recorded failure, for an attempt that was never checked.
+
+        Args:
+            failure_id: The id :meth:`record` returned.
+        """
+        await self._db.exec(
+            delete(LoginFailure).where(col(LoginFailure.id) == failure_id)
+        )
         await self._db.commit()
 
     async def clear(self, key: str) -> None:
