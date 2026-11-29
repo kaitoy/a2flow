@@ -62,6 +62,7 @@ tsconfig.tsbuildinfo
 
 # Generated at build time
 frontend/src/generated/
+frontend/public/scalar/
 frontend/coverage/
 backend/openapi.yaml
 

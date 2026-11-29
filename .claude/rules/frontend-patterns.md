@@ -11,7 +11,8 @@ Conventions for organizing and testing the Next.js frontend. Paths below are rel
 
 ```
 scripts/
-└── generate-a2ui-catalog.mjs  # Writes basic_catalog.json from @a2ui/web_core at build time (predev/prebuild)
+├── generate-a2ui-catalog.mjs  # Writes basic_catalog.json from @a2ui/web_core at build time (predev/prebuild)
+└── copy-scalar-bundle.mjs     # Copies @scalar/api-reference's browser bundle to public/scalar/ for /api-doc (predev/prebuild, gitignored)
 src/
 ├── app/
 │   ├── layout.tsx        # Root layout — wraps tree in StoreProvider

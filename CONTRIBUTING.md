@@ -282,8 +282,14 @@ reference.
 An interactive [Scalar](https://scalar.com/) reference is served at
 [http://localhost:3000/api-doc](http://localhost:3000/api-doc). It loads the FastAPI
 app's live OpenAPI document (`/openapi.json`, proxied to the backend by
-`next.config.ts`), so it always reflects the running backend. The page is behind the
-same login gate as the rest of the app.
+`src/proxy.ts`), so it always reflects the running backend. Only admins and super
+admins can open the page.
+
+Scalar's browser bundle is served from this origin, not a CDN:
+`scripts/copy-scalar-bundle.mjs` copies it from the exact-pinned
+`@scalar/api-reference` dev dependency into `public/scalar/` (gitignored) on every
+`predev` / `prebuild`, and the frontend Dockerfile runs the same script. To upgrade
+Scalar, bump that dependency.
 
 ## The manual site
 

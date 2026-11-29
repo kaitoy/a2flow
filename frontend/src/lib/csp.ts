@@ -1,0 +1,14 @@
+/** @module csp — The Content-Security-Policy every page is served with. */
+
+/**
+ * Images and media load only from this origin (avatars come through the /api
+ * proxy) or in-memory sources (avatar upload previews). Agent output can carry
+ * attacker-chosen URLs, and an `<img>` or A2UI Image/Video that loads one leaks
+ * data to that host with no click. Scripts and styles are left to the browser
+ * defaults, except on `/api-doc`, which adds its own `script-src`.
+ *
+ * `next.config.ts` sends this on every path but `/api-doc`. A route handler
+ * cannot extend a header that `next.config.ts` sets, because the config's
+ * value replaces the handler's, so `/api-doc` sends the whole policy itself.
+ */
+export const BASE_CSP = "img-src 'self' data: blob:; media-src 'self' data: blob:";

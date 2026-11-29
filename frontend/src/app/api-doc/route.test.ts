@@ -1,13 +1,10 @@
 import { http } from "msw";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BASE_CSP } from "@/lib/csp";
 import { envelope, envelopeErr } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { GET } from "./route";
-
-vi.mock("@scalar/nextjs-api-reference", () => ({
-  ApiReference: () => async () => new Response("scalar-mock", { status: 200 }),
-}));
 
 const BASE = "http://localhost:8000";
 
@@ -41,6 +38,31 @@ describe("GET /api-doc", () => {
     mockMe(["super_admin"]);
     const res = await GET(makeRequest());
     expect(res.status).toBe(200);
+  });
+
+  it("loads Scalar from this origin only, under a nonce script-src policy", async () => {
+    mockMe(["admin"]);
+    const res = await GET(makeRequest());
+    const html = await res.text();
+
+    const csp = res.headers.get("content-security-policy") ?? "";
+    // The whole policy, since next.config.ts sends none of its own on this path.
+    expect(csp.startsWith(`${BASE_CSP}; `)).toBe(true);
+    const nonce = csp.match(/; script-src 'self' 'nonce-([^']+)'$/)?.[1];
+    expect(nonce).toBeDefined();
+    expect(html).toContain(`<script src="/scalar/standalone.js" nonce="${nonce}"></script>`);
+    expect(html).not.toMatch(/https?:\/\//);
+    // Every script tag, the inline one that starts Scalar included, carries the nonce.
+    const scriptTags = html.match(/<script\b[^>]*>/g) ?? [];
+    expect(scriptTags.length).toBeGreaterThan(0);
+    for (const tag of scriptTags) expect(tag).toContain(`nonce="${nonce}"`);
+  });
+
+  it("uses a fresh nonce for every response", async () => {
+    mockMe(["admin"]);
+    const first = (await GET(makeRequest())).headers.get("content-security-policy");
+    const second = (await GET(makeRequest())).headers.get("content-security-policy");
+    expect(first).not.toBe(second);
   });
 
   it.each(["developer", "requester", "approver"])("returns 403 for a %s", async (role) => {

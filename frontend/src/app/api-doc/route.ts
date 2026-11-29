@@ -7,10 +7,17 @@
  * this route at all; the `GET` handler below additionally requires the
  * `admin` or `super_admin` role, since this route has no read/write split to
  * fall back to like the admin section's other pages.
+ *
+ * Scalar's own script comes from this origin, never from a CDN: left to its
+ * defaults, the page would import the latest `@scalar/api-reference` from
+ * cdn.jsdelivr.net, with no version pin and no integrity check, and run it as
+ * the admin viewing it. The page also sends a `script-src` policy so that no
+ * other origin's script can load there.
  */
 
 import { ApiReference } from "@scalar/nextjs-api-reference";
 import { type NextRequest, NextResponse } from "next/server";
+import { BASE_CSP } from "@/lib/csp";
 import { loginPath } from "@/lib/next-path";
 import { hasRole, Role } from "@/lib/roles";
 
@@ -25,8 +32,32 @@ const config = {
   },
 };
 
-/** Underlying handler that serves the Scalar API reference HTML page. */
-const serveReference = ApiReference(config);
+/**
+ * Where the page loads Scalar's browser bundle from. `scripts/copy-scalar-bundle.mjs`
+ * copies it there from the lockfile-pinned `@scalar/api-reference` before every
+ * dev and production build.
+ */
+const SCALAR_BUNDLE_PATH = "/scalar/standalone.js";
+
+/**
+ * Serve the Scalar API reference HTML page under a fresh CSP nonce. With
+ * `cdn` or `nonce` set, Scalar loads its single-file bundle with a plain
+ * `<script src>` and starts it from an inline script carrying the nonce, so
+ * `script-src 'self' 'nonce-…'` admits both and nothing from elsewhere.
+ * `next.config.ts` leaves this path out of its own CSP, so the policy here is
+ * {@link BASE_CSP} plus that `script-src`.
+ */
+function serveReference(): Response {
+  const nonce = crypto.randomUUID();
+  return ApiReference(
+    { ...config, cdn: SCALAR_BUNDLE_PATH, nonce },
+    {
+      headers: {
+        "Content-Security-Policy": `${BASE_CSP}; script-src 'self' 'nonce-${nonce}'`,
+      },
+    }
+  )();
+}
 
 /** Backend origin for server-to-server calls, the same one `proxy.ts` rewrites to. */
 const BACKEND_BASE_URL = process.env.BACKEND_BASE_URL ?? "http://localhost:8000";

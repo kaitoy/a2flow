@@ -1,6 +1,10 @@
 allowBuilds:
   msw: true
   sharp: true
+  # Pulled in by @scalar/api-reference, which is installed only so its prebuilt
+  # browser bundle can be copied into public/. Vue never runs in Node here, so
+  # vue-demi's postinstall (picking a Vue 2/3 shim) has nothing to set up.
+  vue-demi: false
 
 # Two transitives are pinned to an exact, vulnerable version by their parents —
 # @hey-api/json-schema-ref-parser (1.4.4, the latest) pins js-yaml 4.2.0

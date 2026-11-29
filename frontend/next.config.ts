@@ -1,5 +1,6 @@
 import path from 'path';
 import type { NextConfig } from 'next';
+import { BASE_CSP } from './src/lib/csp';
 
 const nextConfig: NextConfig = {
   // Self-contained server bundle consumed by frontend/Dockerfile.
@@ -16,21 +17,14 @@ const nextConfig: NextConfig = {
   },
   // The /api/* and /openapi.json → backend proxy lives in src/proxy.ts, so it
   // can read BACKEND_BASE_URL at container start instead of at build time.
-  // Images and media load only from this origin (avatars come through the
-  // /api proxy) or in-memory sources (avatar upload previews). Agent output can
-  // carry attacker-chosen URLs, and an <img> or A2UI Image/Video that loads one
-  // leaks data to that host with no click. Scripts and styles are left to the
-  // browser defaults.
+  // BASE_CSP says why images and media are locked down. /api-doc is left out
+  // because its route sends BASE_CSP plus a per-request script-src nonce, and
+  // a header set here would replace the route's.
   async headers() {
     return [
       {
-        source: '/:path*',
-        headers: [
-          {
-            key: 'Content-Security-Policy',
-            value: "img-src 'self' data: blob:; media-src 'self' data: blob:",
-          },
-        ],
+        source: '/:path((?!api-doc$).*)',
+        headers: [{ key: 'Content-Security-Policy', value: BASE_CSP }],
       },
     ];
   },
