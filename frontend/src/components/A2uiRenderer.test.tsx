@@ -24,9 +24,12 @@ vi.mock("@a2ui/web_core/v0_9", () => ({
 }));
 
 vi.mock("@a2ui/react/v0_9", () => ({
-  A2uiSurface: ({ surface }: { surface: { id: string } }) => (
-    <div data-testid="a2ui-surface" data-surface-id={surface.id} />
-  ),
+  // A surface with id "bad" throws while rendering, the way a TextField label
+  // bound to an object in the data model does.
+  A2uiSurface: ({ surface }: { surface: { id: string } }) => {
+    if (surface.id === "bad") throw new Error("Objects are not valid as a React child");
+    return <div data-testid="a2ui-surface" data-surface-id={surface.id} />;
+  },
   MarkdownContext: { Provider: ({ children }: { children: React.ReactNode }) => children },
 }));
 
@@ -70,5 +73,16 @@ describe("A2uiRenderer", () => {
     });
     expect(() => render(<A2uiRenderer payload={[{ version: "v0.9" }]} />)).not.toThrow();
     expect(screen.queryByTestId("a2ui-surface")).not.toBeInTheDocument();
+  });
+
+  it("drops only the surface that throws while rendering, keeping its siblings", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    processImpl.mockImplementation((_payload, emit) => {
+      emit(makeSurface("bad"));
+      emit(makeSurface("good"));
+    });
+    expect(() => render(<A2uiRenderer payload={[{ version: "v0.9" }]} />)).not.toThrow();
+    expect(screen.getByTestId("a2ui-surface")).toHaveAttribute("data-surface-id", "good");
+    consoleError.mockRestore();
   });
 });

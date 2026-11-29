@@ -174,4 +174,34 @@ describe("ElicitationControls", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText("Answered")).toBeInTheDocument();
   });
+
+  it("hides a question whose schema is malformed instead of crashing the chat", async () => {
+    // A third-party server controls the schema: a non-array `oneOf` breaks the
+    // initiator's form, a non-array `required` breaks every viewer's.
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.getSessionElicitation).mockResolvedValue(
+      question({
+        requestedSchema: {
+          type: "object",
+          properties: { x: { type: "string", oneOf: "boom" } },
+          required: 1,
+        },
+      })
+    );
+    // The sibling stands in for the rest of the message history: without a
+    // boundary React unmounts the whole tree, taking it down too.
+    render(
+      <>
+        <ElicitationControls executionId="e1" sessionId="s1" elicitationId="q1" canAnswer />
+        <p>earlier messages</p>
+      </>
+    );
+
+    expect(screen.getByText("Confirmation requested")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("Confirmation requested")).not.toBeInTheDocument()
+    );
+    expect(screen.getByText("earlier messages")).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
 });

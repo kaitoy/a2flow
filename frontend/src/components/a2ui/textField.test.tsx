@@ -58,4 +58,16 @@ describe("customTextField", () => {
     );
     expect(screen.getByLabelText("Notes")).toBeDisabled();
   });
+
+  it("drops a label or value bound to an object instead of throwing", () => {
+    // An agent can bind both to a data-model path that holds an object.
+    const obj = { a: 1 } as never;
+    render(
+      <SurfaceResolvedContext.Provider value={false}>
+        <Render props={{ value: obj, setValue: vi.fn(), label: obj }} />
+      </SurfaceResolvedContext.Provider>
+    );
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(screen.queryByText("[object Object]")).not.toBeInTheDocument();
+  });
 });

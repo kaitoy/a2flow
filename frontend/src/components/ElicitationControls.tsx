@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { closeElicitation } from "@/store/chatSlice";
 import { useAppDispatch } from "@/store/hooks";
+import { RenderGuard } from "./RenderGuard";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
@@ -137,19 +138,37 @@ function outcomeOf(question: McpElicitation): Outcome {
  * Once it reads as closed, the chat's copy of the question is marked closed
  * (`closeElicitation`) so the "thinking" indicator returns at once.
  * `MCPElicitationService.answer` re-checks every rule server-side.
+ *
+ * The schema comes from a third-party server and is not validated, so a
+ * malformed one (a non-array `oneOf` or `required`, an object `title`) can make
+ * the form throw while rendering. The form sits in a {@link RenderGuard}, so
+ * such a question disappears instead of taking the whole chat panel down; it
+ * still closes when it expires.
  */
-export function ElicitationControls({
-  executionId,
-  sessionId,
-  elicitationId,
-  canAnswer,
-}: {
+export function ElicitationControls(props: ElicitationControlsProps) {
+  return (
+    <RenderGuard label="failed to render MCP elicitation">
+      <ElicitationForm {...props} />
+    </RenderGuard>
+  );
+}
+
+/** Props of {@link ElicitationControls}. */
+interface ElicitationControlsProps {
   executionId: string;
   sessionId: string;
   elicitationId: string;
   /** Whether the signed-in viewer is the run's initiator. */
   canAnswer: boolean;
-}) {
+}
+
+/** The question's form itself; see {@link ElicitationControls}. */
+function ElicitationForm({
+  executionId,
+  sessionId,
+  elicitationId,
+  canAnswer,
+}: ElicitationControlsProps) {
   const t = useT();
   const [question, setQuestion] = useState<McpElicitation | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});

@@ -5,6 +5,11 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { useSurfaceResolved } from "./surfaceResolvedContext";
 
+/** A bound value as display text: strings and numbers as-is, anything else as empty. */
+function asText(v: unknown): string {
+  return typeof v === "string" || typeof v === "number" ? String(v) : "";
+}
+
 /**
  * A2UI TextField implementation that renders a single-line Input or multi-line Textarea
  * based on variant. Disabled when the surface is already resolved (see
@@ -17,19 +22,23 @@ export const customTextField = createComponentImplementation(TextFieldApi, ({ pr
   const type =
     props.variant === "number" ? "number" : props.variant === "obscured" ? "password" : "text";
   const hasError = props.validationErrors && props.validationErrors.length > 0;
+  // Both can be bound to an arbitrary data-model value the agent wrote, and an
+  // object here would throw while rendering, so only strings and numbers survive.
+  const label = asText(props.label);
+  const value = asText(props.value);
 
   return (
     <div className="flex w-full flex-col gap-1.5">
-      {props.label && (
+      {label && (
         <label htmlFor={id} className="text-label">
-          {props.label}
+          {label}
         </label>
       )}
       {isLong ? (
         <Textarea
           id={id}
           rows={4}
-          value={props.value ?? ""}
+          value={value}
           disabled={resolved}
           onChange={(e) => props.setValue?.(e.target.value)}
         />
@@ -37,7 +46,7 @@ export const customTextField = createComponentImplementation(TextFieldApi, ({ pr
         <Input
           id={id}
           type={type}
-          value={props.value ?? ""}
+          value={value}
           disabled={resolved}
           onChange={(e) => props.setValue?.(e.target.value)}
         />

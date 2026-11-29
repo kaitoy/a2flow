@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { renderMarkdown } from "@/lib/markdown";
 import { SurfaceResolvedContext } from "./a2ui/surfaceResolvedContext";
 import { tailwindCatalog } from "./a2uiCatalog";
+import { RenderGuard } from "./RenderGuard";
 
 /**
  * Process a raw A2UI payload and render the resulting surfaces using the tailwind catalog.
@@ -17,6 +18,9 @@ import { tailwindCatalog } from "./a2uiCatalog";
  * A payload `MessageProcessor` rejects (invalid A2UI from the agent) renders nothing
  * and is logged, rather than throwing and taking the surrounding message history
  * down with it — the payload is LLM output, so it can be malformed at any time.
+ * A payload that processes but then throws while rendering (a label bound to an
+ * object in the data model) is treated the same way: each surface sits in its
+ * own {@link RenderGuard}, so only that surface disappears.
  *
  * The payload is deep-cloned before processing: it comes out of the Redux
  * store, which freezes state objects, while `MessageProcessor` adopts the
@@ -113,7 +117,9 @@ export function A2uiRenderer({
       <SurfaceResolvedContext.Provider value={resolved}>
         <div className="mt-1 space-y-2">
           {surfaces.map((surface) => (
-            <A2uiSurface key={surface.id} surface={surface} />
+            <RenderGuard key={surface.id} label="failed to render A2UI surface">
+              <A2uiSurface surface={surface} />
+            </RenderGuard>
           ))}
         </div>
       </SurfaceResolvedContext.Provider>
