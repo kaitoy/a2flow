@@ -66,7 +66,7 @@ Chaque tenant peut aussi être ouvert à sa propre adresse (le nom du tenant dev
 
 | Votre tenant | Ce qui se passe |
 |---|---|
-| Authentification unique activée | Vous êtes envoyé directement vers votre IdP, sans voir l'écran de connexion. |
+| Authentification unique activée | Vous êtes envoyé directement vers votre IdP, sans voir l'écran de connexion. Si vous arrivez par un lien d'un autre site, l'écran affiche plutôt **Se connecter avec SSO**, sur lequel vous cliquez vous-même : ce site ne peut ainsi pas lancer une connexion à votre place. |
 | Authentification unique désactivée | L'écran ne demande que **Nom d'utilisateur** et **Mot de passe**. |
 
 Quand vous vous déconnectez, A2Flow affiche une page qui le confirme, avec **Se reconnecter** pour revenir à l'écran de connexion. Avec l'authentification unique activée, ce bouton vous envoie vers votre IdP, qui peut vous reconnecter directement.

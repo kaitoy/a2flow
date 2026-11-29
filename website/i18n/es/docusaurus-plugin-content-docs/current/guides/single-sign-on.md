@@ -66,7 +66,7 @@ Cada tenant puede abrirse también en su propia dirección (el nombre del tenant
 
 | Tu tenant | Qué ocurre |
 |---|---|
-| Con inicio de sesión único activado | Se te envía directamente a tu IdP, sin ver la pantalla de inicio de sesión. |
+| Con inicio de sesión único activado | Se te envía directamente a tu IdP, sin ver la pantalla de inicio de sesión. Si llegaste por un enlace de otro sitio, la pantalla muestra **Iniciar sesión con SSO** para que lo pulses tú, de modo que ese sitio no pueda iniciar una sesión por ti. |
 | Con inicio de sesión único desactivado | La pantalla solo pide **Nombre de usuario** y **Contraseña**. |
 
 Al cerrar sesión, A2Flow muestra una página que lo confirma, con **Volver a iniciar sesión** para regresar a la pantalla de inicio de sesión. Con el inicio de sesión único activado, eso te lleva a tu IdP, que puede volver a iniciar tu sesión directamente.

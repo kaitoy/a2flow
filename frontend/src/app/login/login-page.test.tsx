@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { headers } from "next/headers";
 import { useRouter } from "next/navigation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_BASE } from "@/lib/api";
@@ -8,7 +9,10 @@ import { store } from "@/store";
 import { envelope, envelopeErr } from "@/test/msw/envelope";
 import { server } from "@/test/msw/server";
 import { render } from "@/test/test-utils";
-import LoginPage from "./page";
+import { LoginPage } from "./login-page";
+import LoginRoute from "./page";
+
+vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
 const USER = {
   id: "user-1",
@@ -384,6 +388,52 @@ describe("LoginPage", () => {
       expect(screen.getByTestId("login-username")).toBeInTheDocument();
       expect(screen.queryByTestId("login-tenant")).not.toBeInTheDocument();
       expect(screen.queryByTestId("login-show-password")).not.toBeInTheDocument();
+    });
+
+    it("waits for a click before going to the IdP when autoSso is off", async () => {
+      serveOptions(true);
+      const assign = spyOnAssign();
+      const user = userEvent.setup();
+      render(<LoginPage autoSso={false} />);
+
+      const sso = await screen.findByTestId("login-sso");
+      expect(assign).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("login-username")).not.toBeInTheDocument();
+
+      await user.click(sso);
+      expect(assign).toHaveBeenCalledWith(
+        `${API_BASE}/api/v1/auth/oidc/start?tenant=acme&subdomain=true`
+      );
+    });
+
+    describe("the /login route", () => {
+      /** Render the server route as a request marked `Sec-Fetch-Site: site`. */
+      async function renderRoute(site: string) {
+        vi.mocked(headers).mockResolvedValue(
+          new Headers({ "sec-fetch-site": site }) as Awaited<ReturnType<typeof headers>>
+        );
+        render(await LoginRoute());
+      }
+
+      it("does not start SSO on its own for a request from another site", async () => {
+        serveOptions(true);
+        const assign = spyOnAssign();
+        await renderRoute("cross-site");
+
+        expect(await screen.findByTestId("login-sso")).toBeEnabled();
+        expect(assign).not.toHaveBeenCalled();
+      });
+
+      it("starts SSO on its own for a same-origin request", async () => {
+        serveOptions(true);
+        const assign = spyOnAssign();
+        await renderRoute("same-origin");
+
+        await screen.findByRole("status");
+        expect(assign).toHaveBeenCalledWith(
+          `${API_BASE}/api/v1/auth/oidc/start?tenant=acme&subdomain=true`
+        );
+      });
     });
 
     it("opens the password fields at once with ?local, staying off the IdP", async () => {

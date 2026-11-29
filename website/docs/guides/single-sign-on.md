@@ -66,7 +66,7 @@ Each tenant can also be opened at its own address — the tenant name in front o
 
 | Your tenant | What happens |
 |---|---|
-| Single sign-on is on | You are sent straight to your IdP, without seeing the sign-in screen. |
+| Single sign-on is on | You are sent straight to your IdP, without seeing the sign-in screen. If you arrived by a link on another site, the screen shows **Sign in with SSO** to press instead, so that site cannot start a sign-in for you. |
 | Single sign-on is off | The screen asks only for **Username** and **Password**. |
 
 When you sign out, A2Flow shows a page confirming it, with **Sign in again** to return to the sign-in screen. With single sign-on on, that takes you to your IdP, which may sign you straight back in.
