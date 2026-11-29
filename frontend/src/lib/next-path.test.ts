@@ -13,6 +13,16 @@ describe("safeNextPath", () => {
     ["/\\evil.example", "/"],
     ["https://evil.example/", "/"],
     ["/a\nb", "/"],
+    ["/api/v1/auth/oidc/start?tenant=evil-x", "/"],
+    ["/api", "/"],
+    ["/openapi.json", "/"],
+    ["/./api/v1/auth/oidc/start", "/"],
+    ["/%2e/api/v1/x", "/"],
+    ["/%61pi/v1/x", "/"],
+    ["/x/../api/v1/x", "/"],
+    ["/%zz", "/"],
+    ["/api-doc", "/api-doc"],
+    ["/apis", "/apis"],
   ])("maps %j to %j", (value, expected) => {
     expect(safeNextPath(value)).toBe(expected);
   });

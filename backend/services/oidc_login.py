@@ -26,6 +26,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
+from urllib.parse import unquote
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
 
@@ -93,7 +94,14 @@ def safe_next_path(value: str | None) -> str:
     Where a sign-in returns to comes from the browser, so only a path that
     stays on the current origin passes: it must start with one ``/`` and hold
     no backslash or control character, which rules out ``//evil.example`` and
-    ``/\evil.example`` (both read by browsers as another host).
+    ``/\evil.example`` (both read by browsers as another host). It must also be
+    a page of the app, not one the backend serves (``/api/*``,
+    ``/openapi.json``): returning there lets a crafted link open a backend
+    endpoint such as SSO start from the app's own script, which that endpoint
+    takes as a same-site request. Dot segments are refused too, as is any
+    percent-encoding of them, since browsers resolve ``/./api/…`` and
+    ``/%2e/api/…`` to ``/api/…`` before sending. The frontend's
+    ``safeNextPath`` applies the same rule.
 
     Args:
         value: The path the sign-in was asked to return to.
@@ -104,6 +112,15 @@ def safe_next_path(value: str | None) -> str:
         or value.startswith("//")
         or "\\" in value
         or any(ord(c) < 0x20 or ord(c) == 0x7F for c in value)
+    ):
+        return "/"
+    # Decoded and lowercased to err on the safe side: no app page looks like these.
+    path = unquote(re.split(r"[?#]", value, maxsplit=1)[0]).lower()
+    segments = path.split("/")
+    if (
+        any(s in (".", "..") for s in segments)
+        or segments[1] == "api"
+        or path == "/openapi.json"
     ):
         return "/"
     return value
