@@ -903,6 +903,20 @@ async def test_list_server_tools_unknown_id_returns_404(
     assert_err(response, code="NOT_FOUND", status=404)
 
 
+async def test_list_server_tools_requires_the_developer_role(
+    mcp_client: AsyncClient,
+) -> None:
+    """Listing connects live (spawning a stdio server), so a requester is refused."""
+    created = assert_ok(
+        await mcp_client.post("/api/v1/mcp-servers", json=_CREATE_BODY), status=201
+    )
+    response = await mcp_client.get(
+        f"/api/v1/mcp-servers/{created['id']}/tools",
+        headers={"X-User-Id": "carol", "X-User-Roles": "requester"},
+    )
+    assert_err(response, "FORBIDDEN", 403)
+
+
 async def test_list_server_tools_resolves_secret_placeholders(
     mcp_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

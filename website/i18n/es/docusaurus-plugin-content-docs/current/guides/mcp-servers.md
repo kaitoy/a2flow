@@ -155,6 +155,8 @@ La correspondencia entre un paquete y un comando de inicio se hace lo mejor posi
 
 Los formularios de plantilla de tarea consultan a un servidor las herramientas que anuncia (nombre, descripción y esquema de entrada), pero solo al servidor que hayas elegido, nunca a todo el catálogo a la vez. Un servidor al que no se puede acceder o que no se puede iniciar lo indica en lugar de mostrar su lista de herramientas.
 
+La página de detalle de un servidor ofrece la misma comprobación en **Herramientas**: haz clic en **Obtener herramientas** para ver lo que anuncia. Consultar las herramientas de un servidor implica conectarse a él (un servidor stdio o de script se inicia para ello), así que solo puede hacerlo un Desarrollador o un Superadministrador. Con otros roles, la página de detalle se muestra sin el panel **Herramientas**.
+
 ## Eliminar un servidor {#deleting-a-server}
 
 Un servidor no se puede eliminar mientras alguna tarea o plantilla de tarea siga vinculada a una de sus herramientas. Quita primero esas vinculaciones.

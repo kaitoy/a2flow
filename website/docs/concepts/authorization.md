@@ -38,7 +38,7 @@ The initial seeded **`root`** user holds `super_admin` and is platform-scoped (n
 
 ## What roles gate {#what-roles-gate}
 
-**Reads stay open.** Only writes, workflow execution, and approvals are role-gated; every authenticated user may `GET` the collections (the UI needs them to resolve names, pick approvers, and list workflows). Secret *values* are never returned by the API regardless of role.
+**Reads stay open.** Only writes, workflow execution, and approvals are role-gated; every authenticated user may `GET` the collections (the UI needs them to resolve names, pick approvers, and list workflows). Secret *values* are never returned by the API regardless of role. The one exception is an MCP server's tool list: fetching it connects to the server, launching a stdio or script server, so it needs `developer` like a write (see [Checking a server's tools](../guides/mcp-servers.md#checking-a-servers-tools)).
 
 A workflow's **Prompt** and **Generated prompt** — the text a run is told — are shown only to an Admin, Developer, Reviewer, or Super Admin. Everyone else reads the workflow and its runs with those fields left empty. The workflow's [version history](../guides/workflows.md#version-history) is limited to the same roles; a Requester or Approver cannot open it. The workflow's **Description** stays visible to everyone who can open it.
 

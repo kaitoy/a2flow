@@ -49,7 +49,9 @@ import { showToast } from "@/store/toastSlice";
  * open to every authenticated user, but writes are developer-only — so the
  * connection fields show as plain values (see {@link McpServerFields}'s
  * `readOnly` mode) and Save/Delete are hidden rather than left to fail with a
- * 403 on click. The tools panel stays: listing a server's tools is a read.
+ * 403 on click. The tools panel is hidden too: listing a server's tools
+ * connects to it live (launching a `stdio` or script server), so the backend
+ * gates it behind the developer role like the writes.
  */
 export default function McpServerDetailPage() {
   const t = useT();
@@ -231,7 +233,7 @@ export default function McpServerDetailPage() {
             )}
           </div>
         </form>
-        <McpServerToolsPanel serverId={serverId} />
+        {canEdit && <McpServerToolsPanel serverId={serverId} />}
       </FormLayout>
       <ConfirmDialog
         open={confirmOpen}

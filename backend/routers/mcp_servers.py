@@ -121,12 +121,22 @@ async def get_mcp_server(
     return ApiResponse(meta=meta, data=await service.to_read(server))
 
 
-@router.get("/{server_id}/tools", response_model=ApiResponse[list[McpToolInfo]])
+@router.get(
+    "/{server_id}/tools",
+    response_model=ApiResponse[list[McpToolInfo]],
+    dependencies=_requires_developer,
+)
 async def list_mcp_server_tools(
     server_id: str,
     service: MCPServerServiceDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[list[McpToolInfo]]:
+    """List the tools a registered server advertises, by connecting to it live.
+
+    Gated like ``/script-tools`` rather than left open like the other reads:
+    connecting launches a ``stdio`` or script server's process, so an open
+    route would let any signed-in user spawn processes without limit.
+    """
     tools = await service.list_tools(server_id)
     return ApiResponse(meta=meta, data=tools)
 

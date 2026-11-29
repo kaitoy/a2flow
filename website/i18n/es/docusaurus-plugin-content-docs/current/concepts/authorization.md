@@ -38,7 +38,7 @@ El usuario **`root`** inicial precargado tiene `super_admin` y ámbito de plataf
 
 ## Qué controlan los roles {#what-roles-gate}
 
-**Las lecturas siguen abiertas.** Los roles solo controlan las escrituras, la ejecución de flujos de trabajo y las aprobaciones; cualquier usuario autenticado puede hacer `GET` de las colecciones (la interfaz las necesita para resolver nombres, elegir aprobadores y listar flujos de trabajo). La API nunca devuelve los *valores* de los secretos, sea cual sea el rol.
+**Las lecturas siguen abiertas.** Los roles solo controlan las escrituras, la ejecución de flujos de trabajo y las aprobaciones; cualquier usuario autenticado puede hacer `GET` de las colecciones (la interfaz las necesita para resolver nombres, elegir aprobadores y listar flujos de trabajo). La API nunca devuelve los *valores* de los secretos, sea cual sea el rol. La única excepción es la lista de herramientas de un servidor MCP: obtenerla implica conectarse al servidor, e iniciarlo si es stdio o de script, así que requiere `developer`, como una escritura (consulta [Comprobar las herramientas de un servidor](../guides/mcp-servers.md#checking-a-servers-tools)).
 
 El **Prompt** y el **Prompt generado** de un flujo de trabajo, el texto que se le indica a una ejecución, solo se muestran a un Administrador, Desarrollador, Revisor o Superadministrador. Todos los demás leen el flujo de trabajo y sus ejecuciones con esos campos vacíos. El [historial de versiones](../guides/workflows.md#version-history) del flujo de trabajo se limita a los mismos roles; un Solicitante o un Aprobador no puede abrirlo. La **Descripción** del flujo de trabajo sigue visible para todos los que pueden abrirlo.
 

@@ -273,5 +273,13 @@ describe("McpServerDetailPage", () => {
       expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: /back/i })).toBeInTheDocument();
     });
+
+    it("hides the tools panel, whose live listing is developer-only", async () => {
+      setup();
+      render(<McpServerDetailPage />, { preloadedState: REQUESTER });
+
+      expect(await screen.findByRole("heading", { name: "my-mcp-server" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /fetch tools/i })).not.toBeInTheDocument();
+    });
   });
 });

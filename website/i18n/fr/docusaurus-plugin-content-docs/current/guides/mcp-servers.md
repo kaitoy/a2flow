@@ -155,6 +155,8 @@ La correspondance entre un paquet et une commande de lancement est établie au m
 
 Les formulaires de modèle de tâche interrogent un serveur sur les outils qu'il propose — nom, description et schéma d'entrée — mais uniquement pour le serveur que vous avez choisi, jamais pour tout le registre à la fois. Un serveur impossible à joindre ou à lancer l'indique à la place de sa liste d'outils.
 
+La page de détail d'un serveur propose la même vérification sous **Outils** : cliquez sur **Récupérer les outils** pour lister ce qu'il propose. Interroger un serveur sur ses outils implique de s'y connecter — un serveur stdio ou de script est lancé pour l'occasion —, si bien que seul un Développeur ou un Super administrateur peut le faire. Pour les autres rôles, la page de détail s'affiche sans le panneau **Outils**.
+
 ## Supprimer un serveur {#deleting-a-server}
 
 Un serveur ne peut pas être supprimé tant qu'une tâche ou un modèle de tâche reste lié à l'un de ses outils. Retirez d'abord ces liaisons.

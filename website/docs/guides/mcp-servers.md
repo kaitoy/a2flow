@@ -155,6 +155,8 @@ The mapping from a package to a launch command is best-effort, so review it befo
 
 The task template forms query a server for the tools it advertises — name, description and input schema — but only for the one server you picked, never for the whole registry at once. A server that cannot be reached or launched says so in place of its tool list.
 
+A server's detail page has the same check under **Tools**: click **Fetch tools** to list what it advertises. Asking a server for its tools connects to it — a stdio or script server is launched for the purpose — so only a Developer or Super Admin can do it. Other roles see the detail page without the **Tools** panel.
+
 ## Deleting a server
 
 A server cannot be deleted while any task or task template still binds one of its tools. Remove those bindings first.

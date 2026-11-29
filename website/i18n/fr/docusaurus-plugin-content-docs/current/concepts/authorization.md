@@ -38,7 +38,7 @@ L'utilisateur **`root`** créé à l'initialisation possède le rôle Super admi
 
 ## Ce que contrôlent les rôles {#what-roles-gate}
 
-**Les lectures restent ouvertes.** Seuls les écritures, l'exécution des workflows et les approbations sont soumis à un contrôle de rôle ; tout utilisateur authentifié peut lire les collections par `GET` (l'interface en a besoin pour résoudre les noms, choisir les approbateurs et lister les workflows). Les *valeurs* des secrets ne sont jamais renvoyées par l'API, quel que soit le rôle.
+**Les lectures restent ouvertes.** Seuls les écritures, l'exécution des workflows et les approbations sont soumis à un contrôle de rôle ; tout utilisateur authentifié peut lire les collections par `GET` (l'interface en a besoin pour résoudre les noms, choisir les approbateurs et lister les workflows). Les *valeurs* des secrets ne sont jamais renvoyées par l'API, quel que soit le rôle. Seule exception : la liste des outils d'un serveur MCP. La récupérer implique de se connecter au serveur, et de le lancer s'il s'agit d'un serveur stdio ou de script ; elle requiert donc `developer`, comme une écriture (voir [Vérifier les outils d'un serveur](../guides/mcp-servers.md#checking-a-servers-tools)).
 
 Le **Prompt** et le **Prompt généré** d'un workflow, c'est-à-dire le texte transmis à une exécution, ne sont visibles que par un Administrateur, un Développeur, un Relecteur ou un Super administrateur. Toute autre personne lit le workflow et ses exécutions avec ces champs vides. L'[historique des versions](../guides/workflows.md#version-history) du workflow est réservé aux mêmes rôles ; un Demandeur ou un Approbateur ne peut pas l'ouvrir. La **Description** du workflow reste visible par toute personne qui peut l'ouvrir.
 
