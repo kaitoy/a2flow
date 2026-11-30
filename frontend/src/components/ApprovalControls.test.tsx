@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/lib/api";
 import * as api from "@/lib/api";
-import { __resetApprovalCacheForTests } from "@/lib/approvalCache";
+import { resetApprovalCache } from "@/lib/approvalCache";
 import type { Role } from "@/lib/roles";
 import type { RootState } from "@/store";
 import { render, screen, waitFor } from "@/test/test-utils";
@@ -39,7 +39,7 @@ function authState(
 }
 
 beforeEach(() => {
-  __resetApprovalCacheForTests();
+  resetApprovalCache();
   vi.mocked(api.getApproval).mockClear();
   vi.mocked(api.getUserNames).mockClear();
   vi.mocked(api.getUserNames).mockResolvedValue(new Map());
