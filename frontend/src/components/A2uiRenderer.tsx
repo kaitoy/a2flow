@@ -6,6 +6,7 @@ import { MessageProcessor } from "@a2ui/web_core/v0_9";
 import type { A2UIUserAction } from "@ag-ui/a2ui-middleware";
 import { useEffect, useRef, useState } from "react";
 import { renderMarkdown } from "@/lib/markdown";
+import { expandedNodeCount, MAX_SURFACE_NODES } from "./a2ui/nodeBudget";
 import { SurfaceResolvedContext } from "./a2ui/surfaceResolvedContext";
 import { tailwindCatalog } from "./a2uiCatalog";
 import { RenderGuard } from "./RenderGuard";
@@ -21,6 +22,11 @@ import { RenderGuard } from "./RenderGuard";
  * A payload that processes but then throws while rendering (a label bound to an
  * object in the data model) is treated the same way: each surface sits in its
  * own {@link RenderGuard}, so only that surface disappears.
+ *
+ * A surface that would expand past {@link MAX_SURFACE_NODES} nodes is dropped
+ * and logged before it renders. Components that share children multiply when
+ * rendered, so a tiny payload can otherwise build millions of nodes and freeze
+ * the tab synchronously, where no error boundary can catch it.
  *
  * The payload is deep-cloned before processing: it comes out of the Redux
  * store, which freezes state objects, while `MessageProcessor` adopts the
@@ -96,7 +102,14 @@ export function A2uiRenderer({
       processor.processMessages(
         structuredClone(payload) as Parameters<typeof processor.processMessages>[0]
       );
-      setSurfaces(created);
+      setSurfaces(
+        created.filter((surface) => {
+          const nodes = expandedNodeCount(surface);
+          if (nodes <= MAX_SURFACE_NODES) return true;
+          console.error("A2UI surface exceeds the node budget", { surfaceId: surface.id, nodes });
+          return false;
+        })
+      );
     } catch (err) {
       console.error("failed to process A2UI payload", { err });
     }

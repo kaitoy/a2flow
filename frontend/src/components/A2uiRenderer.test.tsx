@@ -35,6 +35,12 @@ vi.mock("@a2ui/react/v0_9", () => ({
 
 vi.mock("@a2ui/markdown-it", () => ({ renderMarkdown: (s: string) => s }));
 vi.mock("./a2uiCatalog", () => ({ tailwindCatalog: { id: "test-catalog" } }));
+// The mocked surfaces carry no component model, so the count is driven per test;
+// nodeBudget.test.ts covers counting against the real library.
+const { nodeCount } = vi.hoisted(() => ({
+  nodeCount: vi.fn<(surface: { id: string }) => number>(),
+}));
+vi.mock("./a2ui/nodeBudget", () => ({ expandedNodeCount: nodeCount, MAX_SURFACE_NODES: 100 }));
 
 /** A surface the mocked processor hands to `onSurfaceCreated`. */
 const makeSurface = (id: string) => ({
@@ -46,6 +52,24 @@ const makeSurface = (id: string) => ({
 describe("A2uiRenderer", () => {
   beforeEach(() => {
     processImpl.mockReset();
+    nodeCount.mockReset();
+    nodeCount.mockReturnValue(1);
+  });
+
+  it("drops only the surface that expands past the node budget, keeping its siblings", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    nodeCount.mockImplementation((surface) => (surface.id === "huge" ? 101 : 100));
+    processImpl.mockImplementation((_payload, emit) => {
+      emit(makeSurface("huge"));
+      emit(makeSurface("ok"));
+    });
+    render(<A2uiRenderer payload={[{ version: "v0.9" }]} />);
+    expect(screen.getByTestId("a2ui-surface")).toHaveAttribute("data-surface-id", "ok");
+    expect(consoleError).toHaveBeenCalledWith("A2UI surface exceeds the node budget", {
+      surfaceId: "huge",
+      nodes: 101,
+    });
+    consoleError.mockRestore();
   });
 
   it("renders a surface for a payload that processes cleanly", () => {
