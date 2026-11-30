@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** es messages by key. */
 export const es = {
   "a2ui.filterOptions": "Filtrar opciones...",
+  "a2ui.surfaceTooLarge":
+    "Esta superficie interactiva era demasiado grande para mostrarse, así que no se mostró. Pide al agente una más pequeña.",
   "admin.aDesignAgentFollowsThisSkillTo":
     "Un agente de diseño sigue esta skill para dividir el prompt en la lista de tareas del flujo de trabajo. El borrador se registra de inmediato y la generación continúa en segundo plano.",
   "admin.aStubbedToolIsNotCalledIt":

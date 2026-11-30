@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** fr messages by key. */
 export const fr = {
   "a2ui.filterOptions": "Filtrer les options...",
+  "a2ui.surfaceTooLarge":
+    "Cette surface interactive était trop volumineuse pour être affichée ; elle n'a donc pas été affichée. Demandez à l'agent une surface plus petite.",
   "admin.aDesignAgentFollowsThisSkillTo":
     "Un agent de conception suit cette compétence pour décomposer le prompt en liste de tâches du workflow. Le brouillon est enregistré immédiatement et la génération se poursuit en arrière-plan.",
   "admin.aStubbedToolIsNotCalledIt":

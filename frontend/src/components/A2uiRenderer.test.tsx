@@ -56,7 +56,7 @@ describe("A2uiRenderer", () => {
     nodeCount.mockReturnValue(1);
   });
 
-  it("drops only the surface that expands past the node budget, keeping its siblings", () => {
+  it("shows a banner in place of a surface past the node budget, keeping its siblings", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     nodeCount.mockImplementation((surface) => (surface.id === "huge" ? 101 : 100));
     processImpl.mockImplementation((_payload, emit) => {
@@ -65,6 +65,9 @@ describe("A2uiRenderer", () => {
     });
     render(<A2uiRenderer payload={[{ version: "v0.9" }]} />);
     expect(screen.getByTestId("a2ui-surface")).toHaveAttribute("data-surface-id", "ok");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This interactive surface was too large to display"
+    );
     expect(consoleError).toHaveBeenCalledWith("A2UI surface exceeds the node budget", {
       surfaceId: "huge",
       nodes: 101,

@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** ko messages by key. */
 export const ko = {
   "a2ui.filterOptions": "옵션 필터링...",
+  "a2ui.surfaceTooLarge":
+    "이 대화형 화면 요소는 너무 커서 표시하지 않았습니다. 에이전트에게 더 작게 만들어 달라고 요청하세요.",
   "admin.aDesignAgentFollowsThisSkillTo":
     "디자인 에이전트가 이 스킬에 따라 프롬프트를 워크플로의 작업 목록으로 나눕니다. 초안은 바로 등록되고 생성은 백그라운드에서 계속됩니다.",
   "admin.aStubbedToolIsNotCalledIt":

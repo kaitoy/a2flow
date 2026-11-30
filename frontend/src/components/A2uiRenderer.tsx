@@ -5,6 +5,8 @@ import type { SurfaceModel } from "@a2ui/web_core/v0_9";
 import { MessageProcessor } from "@a2ui/web_core/v0_9";
 import type { A2UIUserAction } from "@ag-ui/a2ui-middleware";
 import { useEffect, useRef, useState } from "react";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { useT } from "@/i18n/provider";
 import { renderMarkdown } from "@/lib/markdown";
 import { expandedNodeCount, MAX_SURFACE_NODES } from "./a2ui/nodeBudget";
 import { SurfaceResolvedContext } from "./a2ui/surfaceResolvedContext";
@@ -23,8 +25,9 @@ import { RenderGuard } from "./RenderGuard";
  * object in the data model) is treated the same way: each surface sits in its
  * own {@link RenderGuard}, so only that surface disappears.
  *
- * A surface that would expand past {@link MAX_SURFACE_NODES} nodes is dropped
- * and logged before it renders. Components that share children multiply when
+ * A surface that would expand past {@link MAX_SURFACE_NODES} nodes is not
+ * rendered: it is logged, and an error banner takes its place in the chat so the
+ * viewer knows something was left out. Components that share children multiply when
  * rendered, so a tiny payload can otherwise build millions of nodes and freeze
  * the tab synchronously, where no error boundary can catch it.
  *
@@ -58,7 +61,12 @@ export function A2uiRenderer({
   onAction?: (action: A2UIUserAction, values: Record<string, unknown>) => void;
   resolved?: boolean;
 }) {
-  const [surfaces, setSurfaces] = useState<SurfaceModel<ReactComponentImplementation>[]>([]);
+  const t = useT();
+  // In payload order; `surface` is null for one over the node budget, which
+  // renders as a banner in its place.
+  const [slots, setSlots] = useState<
+    { id: string; surface: SurfaceModel<ReactComponentImplementation> | null }[]
+  >([]);
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
 
@@ -102,12 +110,12 @@ export function A2uiRenderer({
       processor.processMessages(
         structuredClone(payload) as Parameters<typeof processor.processMessages>[0]
       );
-      setSurfaces(
-        created.filter((surface) => {
+      setSlots(
+        created.map((surface) => {
           const nodes = expandedNodeCount(surface);
-          if (nodes <= MAX_SURFACE_NODES) return true;
+          if (nodes <= MAX_SURFACE_NODES) return { id: surface.id, surface };
           console.error("A2UI surface exceeds the node budget", { surfaceId: surface.id, nodes });
-          return false;
+          return { id: surface.id, surface: null };
         })
       );
     } catch (err) {
@@ -116,24 +124,28 @@ export function A2uiRenderer({
     sub.unsubscribe();
 
     return () => {
-      setSurfaces([]);
+      setSlots([]);
       actionSubs.forEach((s) => {
         s.unsubscribe();
       });
     };
   }, [payload]);
 
-  if (surfaces.length === 0) return null;
+  if (slots.length === 0) return null;
 
   return (
     <MarkdownContext.Provider value={renderMarkdown}>
       <SurfaceResolvedContext.Provider value={resolved}>
         <div className="mt-1 space-y-2">
-          {surfaces.map((surface) => (
-            <RenderGuard key={surface.id} label="failed to render A2UI surface">
-              <A2uiSurface surface={surface} />
-            </RenderGuard>
-          ))}
+          {slots.map(({ id, surface }) =>
+            surface ? (
+              <RenderGuard key={id} label="failed to render A2UI surface">
+                <A2uiSurface surface={surface} />
+              </RenderGuard>
+            ) : (
+              <ErrorBanner key={id} error={t("a2ui.surfaceTooLarge")} />
+            )
+          )}
         </div>
       </SurfaceResolvedContext.Provider>
     </MarkdownContext.Provider>

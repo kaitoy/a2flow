@@ -9,6 +9,8 @@ export type Message = string | (Partial<Record<Intl.LDMLPluralRule, string>> & {
 /** English messages by key. */
 export const en = {
   "a2ui.filterOptions": "Filter options...",
+  "a2ui.surfaceTooLarge":
+    "This interactive surface was too large to display, so it was not shown. Ask the agent for a smaller one.",
   "admin.aDesignAgentFollowsThisSkillTo":
     "A design agent follows this skill to break the prompt into the workflow's task list. The draft is registered right away and generation continues in the background.",
   "admin.aStubbedToolIsNotCalledIt":

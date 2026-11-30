@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** ja messages by key. */
 export const ja = {
   "a2ui.filterOptions": "オプションを絞り込む...",
+  "a2ui.surfaceTooLarge":
+    "この対話的なサーフェスは大きすぎるため表示しませんでした。小さくするようエージェントに頼んでください。",
   "admin.aDesignAgentFollowsThisSkillTo":
     "設計エージェントがこのスキルに沿ってプロンプトをワークフローのタスク一覧に分解します。下書きはすぐに登録され、生成はバックグラウンドで続きます。",
   "admin.aStubbedToolIsNotCalledIt":

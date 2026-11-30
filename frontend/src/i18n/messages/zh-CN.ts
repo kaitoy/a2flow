@@ -4,6 +4,7 @@ import type { Messages } from "./en";
 /** zh-CN messages by key. */
 export const zhCN = {
   "a2ui.filterOptions": "筛选选项...",
+  "a2ui.surfaceTooLarge": "此交互式界面过大，因此未显示。请让代理生成一个更小的界面。",
   "admin.aDesignAgentFollowsThisSkillTo":
     "设计代理按照此技能将提示词拆分为工作流的任务列表。草稿会立即注册，生成过程在后台继续。",
   "admin.aStubbedToolIsNotCalledIt":
