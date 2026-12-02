@@ -1,0 +1,99 @@
+# Public demo on one small VM: sign-up open, every visitor brings their own LLM
+# API key, and the database is wiped daily. Layered on top of compose.yml and
+# compose.https.yml; scripts/create-demo-vm.sh creates the VM it runs on.
+#
+# 1. Build and push the images on your own machine (the VM never builds --
+#    a Next.js build does not fit in its memory):
+#
+#      docker build --target backend   -t $DOCKERHUB_USER/a2flow-backend   backend
+#      docker build --target mcp-proxy -t $DOCKERHUB_USER/a2flow-mcp-proxy backend
+#      docker build -f frontend/Dockerfile -t $DOCKERHUB_USER/a2flow-frontend .
+#      docker push $DOCKERHUB_USER/a2flow-backend
+#      docker push $DOCKERHUB_USER/a2flow-mcp-proxy
+#      docker push $DOCKERHUB_USER/a2flow-frontend
+#
+#    Plain `docker build`, not `docker compose build`: this file requires the
+#    deployment's variables below, which a build machine does not have. The
+#    frontend bakes in no address, so one image serves any domain.
+#
+# 2. On the VM, in the clone at /opt/a2flow, write .env:
+#
+#      COMPOSE_FILE=compose.yml:compose.https.yml:compose.demo.yml
+#      DOCKERHUB_USER=<your Docker Hub user>
+#      APP_BASE_URL=https://demo.example.com   # DNS must point at the VM
+#      ROOT_PASSWORD=<12+ chars>
+#      ADMIN_PASSWORD=<12+ chars>
+#      SMTP_ENABLED=true                       # sign-up mails a confirmation link
+#      SMTP_HOST=...  SMTP_PORT=587  SMTP_USERNAME=...  SMTP_PASSWORD=...
+#      SMTP_FROM_EMAIL=...  SMTP_FROM_NAME=A2Flow Demo
+#
+#    then `docker compose up -d`. Google Cloud blocks outbound port 25, so use
+#    a relay on 587 or 465.
+#
+# The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills and
+# mcp-home every day and pulls the images again, so a newly pushed image goes
+# live at the next reset. caddy-data is kept: re-issuing the certificate daily
+# would run into Let's Encrypt's rate limits. The root and admin passwords come
+# from .env, so they survive the reset; the tenant limit in System Settings
+# does not, and is left empty on purpose -- the daily wipe bounds the tenants.
+
+services:
+  db:
+    restart: unless-stopped
+
+  backend:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-backend:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
+      # Fixed here so a reset does not print a new random password to the log.
+      ROOT_PASSWORD: ${ROOT_PASSWORD:?set ROOT_PASSWORD in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      SIGNUP_ENABLED: "true"
+      SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
+      # No system LLM key, whatever .env says: a tenant runs on the key its
+      # admin registers, never on the operator's bill.
+      SYSTEM_DEFAULT_LLM_API_KEY: ""
+      GOOGLE_API_KEY: ""
+      OPENAI_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+      AWS_BEARER_TOKEN_BEDROCK: ""
+      # The Default tenant's demo secrets stay placeholders too; visitors try
+      # the examples with the seeded tool mocks.
+      DEMO_AWS_ACCESS_KEY_ID: ""
+      DEMO_AWS_SECRET_ACCESS_KEY: ""
+      DEMO_GCP_CREDENTIALS_JSON: ""
+      DEMO_AZURE_TENANT_ID: ""
+      DEMO_AZURE_CLIENT_ID: ""
+      DEMO_AZURE_CLIENT_SECRET: ""
+
+  worker:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-backend:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+
+  mcp-proxy:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-mcp-proxy:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+
+  frontend:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-frontend:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+
+  ingress:
+    restart: unless-stopped
+
+  caddy:
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
