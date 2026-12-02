@@ -70,6 +70,8 @@ def tls_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
     private = tmp_path / "private"
     monkeypatch.setenv("MCP_PROXY_TLS_DIR", str(published))
     monkeypatch.setenv("MCP_BACKEND_TLS_DIR", str(private))
+    # ``engine`` seeds through code that reads settings, caching them first.
+    get_settings.cache_clear()
     return published, private
 
 
@@ -106,6 +108,7 @@ async def test_nothing_is_written_without_a_proxy_url(
 def proxy_url(monkeypatch: pytest.MonkeyPatch) -> None:
     """Turn on the remote-execution path for the tests below."""
     monkeypatch.setenv("MCP_PROXY_URL", "https://mcp-proxy:8443")
+    get_settings.cache_clear()
 
 
 # --------------------------------------------------------------------------
@@ -276,10 +279,15 @@ async def test_a_leaf_whose_key_went_missing_is_reissued(
     assert _read(published / SERVER_CERT_FILE).serial_number != first
 
 
+@pytest.mark.parametrize("same_name", [False, True], ids=["other-name", "same-name"])
 async def test_a_leaf_from_another_root_is_reissued(
-    engine: AsyncEngine, tls_dirs: tuple[Path, Path], proxy_url: None
+    engine: AsyncEngine, tls_dirs: tuple[Path, Path], proxy_url: None, same_name: bool
 ) -> None:
-    """Material left over from another deployment would be refused by the peer."""
+    """Material signed by another root would be refused by the peer.
+
+    The same-name case is a root regenerated after its database row was wiped
+    while the TLS volume survived: identical subject, different key.
+    """
     published, _ = tls_dirs
     now = datetime.now(UTC)
     foreign_key = generate_key()
@@ -287,7 +295,9 @@ async def test_a_leaf_from_another_root_is_reissued(
         ca_id="ca-foreign",
         certificate=build_root_certificate(
             foreign_key,
-            common_name="Someone else",
+            common_name=get_settings().mcp_ca_common_name
+            if same_name
+            else "Someone else",
             not_before=now - timedelta(days=1),
             not_after=now + timedelta(days=365),
         ),
@@ -315,7 +325,9 @@ async def test_a_leaf_from_another_root_is_reissued(
 
     await _provision(engine)
 
-    assert _read(published / SERVER_CERT_FILE).issuer != foreign.certificate.subject
+    async with AsyncSession(engine) as session:
+        ca = await load_or_create_root_ca(SqlMcpCertificateAuthorityRepository(session))
+    _read(published / SERVER_CERT_FILE).verify_directly_issued_by(ca.certificate)
 
 
 async def test_unreadable_material_is_replaced_rather_than_raising(

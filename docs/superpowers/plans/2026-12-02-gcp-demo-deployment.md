@@ -38,7 +38,7 @@
 
 ---
 
-### [ ] Task 2: バックエンド — `mcp_transport_tls.py` の CA 変更検知バグ修正
+### [x] Task 2: バックエンド — `mcp_transport_tls.py` の CA 変更検知バグ修正
 
 **背景・問題**
 - `backend/infrastructure/mcp_transport_tls.py` の `_is_still_usable()` は `certificate.issuer != ca.certificate.subject`（Subject DN の文字列一致）しか確認していない。
