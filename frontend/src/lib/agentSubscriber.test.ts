@@ -1,5 +1,8 @@
 import { A2UIActivityType, RENDER_A2UI_TOOL_NAME } from "@ag-ui/a2ui-middleware";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadMessages } from "@/i18n/load";
+import { ja } from "@/i18n/messages/ja";
+import { createTranslator, defaultTranslator, setActiveTranslator } from "@/i18n/translate";
 import {
   A2UI_SOURCE_TOOL_CALL_ID_KEY,
   CALL_MCP_TOOL_NAME,
@@ -205,5 +208,33 @@ describe("createAgentSubscriber", () => {
 
     const msg = lastActivity(store);
     expect(msg.content).toEqual({ foo: "bar" });
+  });
+
+  describe("run errors", () => {
+    afterEach(() => setActiveTranslator(defaultTranslator));
+
+    it("shows an error code the GUI knows in the language on screen", async () => {
+      setActiveTranslator(createTranslator("ja", await loadMessages("ja")));
+      const store = makeStore();
+      const sub = createAgentSubscriber(store.dispatch, { onRenderA2uiEnd: vi.fn() });
+
+      await sub.onRunErrorEvent?.({
+        event: { code: "LLM_NOT_CONFIGURED", message: "This tenant's LLM is not set up" },
+      } as never);
+
+      expect(store.getState().chat.error).toBe(ja["errors.LLM_NOT_CONFIGURED"]);
+    });
+
+    it("falls back to the message for any other code", async () => {
+      setActiveTranslator(createTranslator("ja", await loadMessages("ja")));
+      const store = makeStore();
+      const sub = createAgentSubscriber(store.dispatch, { onRenderA2uiEnd: vi.fn() });
+
+      await sub.onRunErrorEvent?.({
+        event: { code: "EXECUTION_ERROR", message: "model exploded" },
+      } as never);
+
+      expect(store.getState().chat.error).toBe("model exploded");
+    });
   });
 });

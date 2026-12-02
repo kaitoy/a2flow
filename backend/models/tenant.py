@@ -151,9 +151,10 @@ class TenantLlmFields(SQLModel):
     Whoever may write them is decided by :attr:`TenantUpdate.llm_mode`: a
     ``super_admin`` always may, the tenant's ``admin`` only while the mode is
     :attr:`LlmMode.tenant_admin`. Set by a ``super_admin``, a field left empty
-    falls back to the platform-wide LLM; set by the tenant's ``admin``, a model
-    requires a key of the tenant's own, and without one the platform's LLM is
-    used as it is (:meth:`infrastructure.llm_settings.LlmSettingsResolver.resolve`).
+    falls back to the platform-wide LLM; set by the tenant's ``admin``, the model and
+    a key of the tenant's own are both required, and the platform's LLM is never
+    used: until both are set the tenant's agents do not run
+    (:meth:`infrastructure.llm_settings.LlmSettingsResolver.resolve`).
     Both are ignored while the mode is :attr:`LlmMode.system_default`.
 
     ``llm_api_key`` is write-only, with the same semantics as

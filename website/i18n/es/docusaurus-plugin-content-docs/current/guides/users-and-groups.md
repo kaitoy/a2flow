@@ -100,14 +100,14 @@ Abre el tenant en **Tenants** y elige **Quién configura el LLM**:
 |---|---|
 | **Predeterminado del sistema** | El tenant usa el LLM del sistema. Un tenant nuevo empieza así, salvo que un Superadministrador haya [elegido otro valor predeterminado](./system-settings.md#llm) en Configuración del sistema. |
 | **Lo configura un superadministrador** | Los campos **Modelo** y **Clave de API** aparecen en la página del tenant y el Superadministrador los rellena. |
-| **Lo configura el administrador del tenant** | Los Administradores del tenant los introducen en **Configuración de administrador**, en una sección **LLM** que solo aparece en un tenant con esta opción. |
+| **Lo configura el administrador del tenant** | Los Administradores del tenant los introducen en **Configuración de administrador**, en una sección **LLM** que solo aparece en un tenant con esta opción. Hasta que lo hagan, los agentes del tenant no se ejecutan. |
 
 Los dos campos funcionan como en [Configuración del sistema](./system-settings.md#llm) y la clave de API es **solo de escritura**. Lo que significa un campo vacío depende de quién los rellena:
 
 | Quién configura el LLM | Un campo vacío |
 |---|---|
 | **Lo configura un superadministrador** | Usa el valor del sistema, de modo que un tenant puede cambiar solo el modelo y conservar la clave del sistema, o al revés. |
-| **Lo configura el administrador del tenant** | Un modelo necesita una clave de API propia del tenant: guardar un modelo sin ella se rechaza con un error. Sin clave, el tenant usa el LLM del sistema, modelo y clave por igual, así que su uso nunca se factura a la clave del sistema. Una clave sola usa el modelo del sistema con la clave del tenant. |
+| **Lo configura el administrador del tenant** | Nada recurre al LLM del sistema: el modelo y una clave de API propia del tenant son obligatorios, y guardar uno sin el otro se rechaza con un error. Hasta que ambos estén configurados, los agentes del tenant se detienen con un error, así que su uso nunca se factura a la clave del sistema. |
 
 En **Configuración de administrador**, los administradores del tenant eligen cómo se proporciona la **Clave de API**: **Introducir valor**, o **Usar un secreto** para elegir una entrada de los [secretos](./secrets.md) del tenant, por ejemplo una guardada en HashiCorp Vault. El secreto se lee cada vez que se ejecuta un agente, así que una clave rotada allí se aplica sin volver a guardar. Si no se puede leer, el agente se detiene con un error en lugar de pasar a la clave del sistema. Un superadministrador siempre introduce la clave directamente: una clave que paga el sistema nunca va a los secretos de un tenant, que los servidores MCP de ese tenant podrían usar.
 

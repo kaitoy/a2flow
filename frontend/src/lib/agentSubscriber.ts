@@ -11,6 +11,7 @@ import {
   REASONING_ACTIVITY_TYPE,
   TOOL_CALL_ACTIVITY_TYPE,
 } from "@/lib/agentActivity";
+import { ApiClientError, getApiErrorMessage } from "@/lib/api";
 import { RENDER_APPROVAL_TOOL_NAME } from "@/lib/approvalTool";
 import { logAgUiEvent } from "@/lib/devEventLogger";
 import { parseReplySuggestions, SUGGEST_REPLIES_TOOL_NAME } from "@/lib/replySuggestions";
@@ -197,7 +198,9 @@ export function createAgentSubscriber(
       );
     },
     onRunErrorEvent: async ({ event }) => {
-      dispatch(setError(event.message));
+      // A code the GUI knows (LLM_NOT_CONFIGURED, say) is shown in the language
+      // on screen, like an API error; any other falls back to the message.
+      dispatch(setError(getApiErrorMessage(new ApiClientError(event.code ?? "", event.message))));
     },
   };
 }

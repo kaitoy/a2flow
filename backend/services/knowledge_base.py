@@ -13,6 +13,7 @@ returned source id to do the work.
 from collections.abc import Awaitable, Callable, Sequence
 
 from infrastructure.knowledge_extract import is_supported_file
+from infrastructure.llm_settings import LlmSettingsResolver
 from infrastructure.okf import build_bundle, render_page
 from models.knowledge import (
     KnowledgeBase,
@@ -26,7 +27,11 @@ from models.knowledge import (
     KnowledgeSourceRead,
     KnowledgeSourceStatus,
 )
-from repositories.exceptions import KnowledgeSourceValidationError, NotFoundError
+from repositories.exceptions import (
+    KnowledgeSourceValidationError,
+    LlmNotConfiguredError,
+    NotFoundError,
+)
 from repositories.knowledge import (
     KnowledgeBaseRepository,
     SqlKnowledgePageRepository,
@@ -34,6 +39,7 @@ from repositories.knowledge import (
 )
 from repositories.query import FilterSpec, SortSpec
 from repositories.workflow import WorkflowRepository
+from services.knowledge_ingest import PageDraft
 from services.session_file import sanitize_file_name
 
 #: Alias for ``list[KnowledgeBaseRead]``: the ``list`` method below shadows the
@@ -55,6 +61,7 @@ class KnowledgeBaseService:
         sources: SqlKnowledgeSourceRepository,
         pages: SqlKnowledgePageRepository,
         workflows: WorkflowRepository,
+        llms: LlmSettingsResolver,
         *,
         max_source_bytes: int,
     ) -> None:
@@ -66,12 +73,16 @@ class KnowledgeBaseService:
             pages: Page persistence, scoped to the same tenant.
             workflows: Workflow persistence, restricted like ``repo``, used to
                 check a workflow before reading or replacing its links.
+            llms: Resolves the tenant's LLM, checked before an ingest is
+                queued so a tenant without one is told at once rather than
+                left with a source that never gets read.
             max_source_bytes: Largest document accepted for upload.
         """
         self._repo = repo
         self._sources = sources
         self._pages = pages
         self._workflows = workflows
+        self._llms = llms
         self._max_source_bytes = max_source_bytes
 
     async def get(self, kb_id: str) -> KnowledgeBase:
@@ -169,8 +180,10 @@ class KnowledgeBaseService:
 
         Raises:
             NotFoundError: If the knowledge base does not exist or is hidden.
+            LlmNotConfiguredError: If the tenant has no LLM to read it with.
         """
-        await self.get(kb_id)
+        kb = await self.get(kb_id)
+        await self._llms.ensure_configured(kb.tenant_id)
         source = await self._sources.add(
             kb_id, kind=KnowledgeSourceKind.url, url=url, user_id=user_id
         )
@@ -204,8 +217,10 @@ class KnowledgeBaseService:
             NotFoundError: If the knowledge base does not exist or is hidden.
             KnowledgeSourceValidationError: If the file is unnamed, of an
                 unsupported type, empty, or too large.
+            LlmNotConfiguredError: If the tenant has no LLM to read it with.
         """
-        await self.get(kb_id)
+        kb = await self.get(kb_id)
+        await self._llms.ensure_configured(kb.tenant_id)
         name = sanitize_file_name(filename)
         if not name:
             raise KnowledgeSourceValidationError("The file has no usable name")
@@ -259,10 +274,12 @@ class KnowledgeBaseService:
         Raises:
             NotFoundError: If the source does not exist in this knowledge base.
             KnowledgeSourceValidationError: If the source is being removed.
+            LlmNotConfiguredError: If the tenant has no LLM to read it with.
         """
         source = await self._source(kb_id, source_id)
         if source.status is KnowledgeSourceStatus.removing:
             raise KnowledgeSourceValidationError("The source is being removed")
+        await self._llms.ensure_configured(source.tenant_id)
         await self._sources.set_status(
             source, KnowledgeSourceStatus.pending, user_id=user_id
         )
@@ -273,10 +290,26 @@ class KnowledgeBaseService:
     ) -> KnowledgeSourceRead:
         """Mark a source ``removing``; the job takes it out of the wiki and deletes it.
 
+        The LLM is checked only when a page cites the source: the agent then
+        rewrites those pages, while a source nothing cites (one that failed,
+        say) is deleted without it.
+
         Raises:
             NotFoundError: If the source does not exist in this knowledge base.
+            LlmNotConfiguredError: If a page cites the source and the tenant
+                has no LLM to take it out with.
         """
         source = await self._source(kb_id, source_id)
+        try:
+            await self._llms.ensure_configured(source.tenant_id)
+        except LlmNotConfiguredError:
+            # Only then is it worth reading the pages to see if any cites it.
+            pages = await self._pages.list_for(kb_id)
+            if any(
+                source.citation_key in PageDraft.from_page(page).source_ids
+                for page in pages
+            ):
+                raise
         await self._sources.set_status(
             source, KnowledgeSourceStatus.removing, user_id=user_id
         )

@@ -217,7 +217,6 @@ class WikiEditor:
         sources: dict[str, SourceRef],
         *,
         key: str,
-        actor: str,
     ) -> None:
         """Start a working copy.
 
@@ -225,13 +224,14 @@ class WikiEditor:
             pages: The knowledge base's pages as currently stored.
             sources: Every source of the knowledge base, keyed by citation key.
             key: Citation key of the source the job folds in or takes out.
-            actor: The OKF ``generated.by`` actor stamped on written pages.
         """
         self._original = {p.path: p for p in pages}
         self.pages: dict[str, PageDraft] = dict(self._original)
         self._sources = sources
         self._key = key
-        self._actor = actor
+        #: The OKF ``generated.by`` actor stamped on written pages. Set from the
+        #: model just before the agent runs, since only the agent writes pages.
+        self.actor = ""
         #: Paths a removal pass may write or delete; ``None`` outside one.
         self.removal_scope: frozenset[str] | None = None
 
@@ -350,7 +350,7 @@ class WikiEditor:
 
         meta: dict[str, Any] = {
             "generated": {
-                "by": self._actor,
+                "by": self.actor,
                 "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             },
             "sources": sources,
@@ -484,6 +484,9 @@ def _reason(exc: BaseException) -> str:
 
 Fetcher = Callable[..., Awaitable[FetchedDocument]]
 
+#: Resolves the tenant's model when the job first needs it.
+LlmFactory = Callable[[], Awaitable[BaseLlm | str]]
+
 
 class KnowledgeIngestService:
     """Runs one knowledge job against one tenant's database session."""
@@ -493,7 +496,7 @@ class KnowledgeIngestService:
         db: AsyncSession,
         *,
         tenant_id: str,
-        llm: BaseLlm | str,
+        llm: BaseLlm | LlmFactory,
         settings: Settings | None = None,
         fetch: Fetcher = fetch_url,
     ) -> None:
@@ -503,20 +506,40 @@ class KnowledgeIngestService:
             db: Database session owned by the job.
             tenant_id: Tenant of the source being processed.
             llm: Model the agent runs on: the tenant's, as
-                :func:`infrastructure.agent.resolve_model` builds it. Its name
-                is recorded as the ``by`` of every page it writes.
+                :func:`infrastructure.agent.resolve_model` builds it, or a
+                factory resolving it when the job first needs it -- so a
+                tenant without an LLM fails the source with the reason, and a
+                removal that needs no agent still runs. Its name is recorded as
+                the ``by`` of every page it writes.
             settings: Application settings; read from the environment by default.
             fetch: Downloader for URL sources, replaceable in tests.
         """
         self._db = db
         self._tenant_id = tenant_id
         self._settings = settings or get_settings()
-        self._llm = llm
+        self._llm_source = llm
+        self._llm: BaseLlm | str | None = None
+        self._actor = ""
         self._fetch = fetch
         self._sources = SqlKnowledgeSourceRepository(db, tenant_id=tenant_id)
         self._pages = SqlKnowledgePageRepository(db, tenant_id=tenant_id)
-        model = llm if isinstance(llm, str) else llm.model
-        self._actor = f"a2flow/{model.removeprefix('litellm:')}"
+
+    async def _model(self) -> BaseLlm | str:
+        """Return the model the agent runs on, resolving it on first use.
+
+        Raises:
+            LlmNotConfiguredError: If the tenant has no LLM to run on (or
+                whatever else the factory raises).
+        """
+        if self._llm is None:
+            source = self._llm_source
+            self._llm = await source() if callable(source) else source
+            name = self._llm if isinstance(self._llm, str) else self._llm.model
+            self._actor = f"a2flow/{name.removeprefix('litellm:')}"
+            # Resolving read the settings rows (and maybe a secret); end that
+            # transaction so no connection idles in it while the model works.
+            await self._db.commit()
+        return self._llm
 
     async def run(
         self, source_id: str, action: KnowledgeJobAction, *, user_id: str
@@ -574,6 +597,9 @@ class KnowledgeIngestService:
         self, source: KnowledgeSource, *, user_id: str, reingest: bool
     ) -> None:
         """Read a source into the wiki and mark it ``ready``."""
+        # Before anything is fetched or converted: without a model, nothing
+        # read would be kept.
+        await self._model()
         await self._sources.set_status(
             source, KnowledgeSourceStatus.ingesting, user_id=user_id
         )
@@ -695,7 +721,7 @@ class KnowledgeIngestService:
         # End the read transaction so no connection idles in one while the
         # model works.
         await self._db.commit()
-        return WikiEditor(pages, refs, key=key, actor=self._actor)
+        return WikiEditor(pages, refs, key=key)
 
     async def _remove_claims(self, editor: WikiEditor, key: str) -> None:
         """Have the agent take a source's claims out, then drop any it left behind.
@@ -719,10 +745,13 @@ class KnowledgeIngestService:
 
         Raises:
             KnowledgeIngestError: If the model reports an error.
+            LlmNotConfiguredError: If the tenant has no LLM to run on.
         """
+        model = await self._model()
+        editor.actor = self._actor
         agent = LlmAgent(
             name="a2flow_knowledge_agent",
-            model=self._llm,
+            model=model,
             instruction=_INSTRUCTION,
             tools=editor.tools(),
         )
@@ -785,10 +814,12 @@ async def run_knowledge_job(
                     "Knowledge job on source %s: source not found.", source_id
                 )
                 return
-            llm = await LlmSettingsResolver(db, get_secret_cipher()).resolve(tenant_id)
-            service = KnowledgeIngestService(
-                db, tenant_id=tenant_id, llm=resolve_model(llm)
-            )
+
+            async def model() -> BaseLlm | str:
+                resolver = LlmSettingsResolver(db, get_secret_cipher())
+                return resolve_model(await resolver.resolve(tenant_id))
+
+            service = KnowledgeIngestService(db, tenant_id=tenant_id, llm=model)
             await service.run(source_id, action, user_id=user_id)
     except Exception:
         logger.exception("Knowledge job on source %s crashed.", source_id)

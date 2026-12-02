@@ -28,6 +28,7 @@ from models.knowledge import (
     KnowledgeSourceStatus,
 )
 from models.system_settings import SystemSettingsUpdate
+from repositories.exceptions import LlmNotConfiguredError
 from repositories.knowledge import (
     SqlKnowledgePageRepository,
     SqlKnowledgeSourceRepository,
@@ -36,6 +37,7 @@ from repositories.system_settings import SqlSystemSettingsRepository
 from services.knowledge_ingest import (
     KnowledgeIngestService,
     KnowledgeJobAction,
+    LlmFactory,
     PageDraft,
     SourceRef,
     WikiEditor,
@@ -145,7 +147,7 @@ async def _run(
     eng: AsyncEngine,
     source_id: str,
     action: KnowledgeJobAction,
-    llm: BaseLlm,
+    llm: BaseLlm | LlmFactory,
     **kwargs: Any,
 ) -> None:
     async with AsyncSession(eng, expire_on_commit=False) as db:
@@ -373,6 +375,53 @@ async def test_removal_of_an_uncited_source_skips_the_model(
     assert await _source(engine, source.id) is None
 
 
+async def _no_llm() -> BaseLlm:
+    """Stand in for a tenant whose admin has not set its LLM yet."""
+    raise LlmNotConfiguredError()
+
+
+@pytest.mark.parametrize(
+    "action", [KnowledgeJobAction.ingest, KnowledgeJobAction.reingest]
+)
+async def test_a_tenant_without_an_llm_fails_the_source_with_the_reason(
+    engine: AsyncEngine, action: KnowledgeJobAction
+) -> None:
+    kb_id = await _seed_kb(engine)
+    source = await _seed_source(engine, kb_id)
+
+    await _run(engine, source.id, action, _no_llm)
+
+    stored = await _source(engine, source.id)
+    assert stored is not None
+    assert stored.status is KnowledgeSourceStatus.failed
+    assert stored.error is not None and "LLM is not set up" in stored.error
+
+
+async def test_removal_of_a_cited_source_without_an_llm_fails_and_keeps_it(
+    engine: AsyncEngine,
+) -> None:
+    kb_id = await _seed_kb(engine)
+    source = await _seed_source(engine, kb_id)
+    await _seed_page(engine, kb_id, "/vpn.md", [source.citation_key])
+
+    await _run(engine, source.id, KnowledgeJobAction.remove, _no_llm)
+
+    stored = await _source(engine, source.id)
+    assert stored is not None
+    assert stored.status is KnowledgeSourceStatus.failed
+    assert stored.error is not None and "LLM is not set up" in stored.error
+    assert list(await _pages(engine, kb_id)) == ["/vpn.md"]
+
+
+async def test_removal_of_an_uncited_source_needs_no_llm(engine: AsyncEngine) -> None:
+    kb_id = await _seed_kb(engine)
+    source = await _seed_source(engine, kb_id)
+
+    await _run(engine, source.id, KnowledgeJobAction.remove, _no_llm)
+
+    assert await _source(engine, source.id) is None
+
+
 async def test_reingest_removes_then_reads_again(engine: AsyncEngine) -> None:
     kb_id = await _seed_kb(engine)
     source = await _seed_source(engine, kb_id, text="VPN now uses port 8443.")
@@ -459,7 +508,9 @@ def _editor(key: str, pages: dict[str, list[str]] | None = None) -> WikiEditor:
         )
         for path, keys in (pages or {"/a.md": ["src-1"]}).items()
     ]
-    return WikiEditor(drafts, _SRC, key=key, actor="a2flow/test")
+    editor = WikiEditor(drafts, _SRC, key=key)
+    editor.actor = "a2flow/test"
+    return editor
 
 
 def test_write_page_rejects_bad_paths_and_citations_the_page_may_not_make() -> None:

@@ -24,6 +24,7 @@ from tests._seed import (
     seed_local_secret,
     seed_tenant,
     seed_users,
+    set_llm_mode,
     tenant_cipher,
 )
 from tests.conftest import _install_auth_overrides
@@ -661,16 +662,6 @@ async def test_redirect_uris_cover_both_addresses(
 # ---------- LLM ----------
 
 
-async def _set_llm_mode(engine: AsyncEngine, mode: LlmMode) -> None:
-    """Hand the default tenant's LLM to ``mode``, as a super admin would."""
-    async with AsyncSession(engine) as session:
-        tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)
-        assert tenant is not None
-        tenant.llm_mode = mode
-        session.add(tenant)
-        await session.commit()
-
-
 _LLM_BODY = {"llmModel": "litellm:openai/gpt-6.1-sol", "llmApiKey": "sk-tenant"}
 
 
@@ -678,7 +669,7 @@ _LLM_BODY = {"llmModel": "litellm:openai/gpt-6.1-sol", "llmApiKey": "sk-tenant"}
 async def test_admin_cannot_set_the_llm_unless_it_was_handed_to_them(
     settings_client: AsyncClient, settings_engine: AsyncEngine, mode: LlmMode
 ) -> None:
-    await _set_llm_mode(settings_engine, mode)
+    await set_llm_mode(settings_engine, mode)
 
     assert_err(await settings_client.patch(_PATH, json=_LLM_BODY), "FORBIDDEN", 403)
 
@@ -691,7 +682,7 @@ async def test_admin_cannot_set_the_llm_unless_it_was_handed_to_them(
 async def test_admin_can_set_the_llm_once_handed_to_them(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
 
     body = assert_ok(await settings_client.patch(_PATH, json=_LLM_BODY))
 
@@ -710,7 +701,7 @@ async def test_admin_can_set_the_llm_once_handed_to_them(
 async def test_empty_llm_key_keeps_the_stored_one_and_null_clears_it(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
     assert_ok(await settings_client.patch(_PATH, json=_LLM_BODY))
 
     kept = assert_ok(
@@ -730,7 +721,7 @@ async def test_admin_cannot_set_a_model_without_a_key(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
     """The tenant's model would otherwise run, and bill, on the platform's key."""
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
 
     assert_err(
         await settings_client.patch(_PATH, json={"llmModel": "m1", "llmApiKey": ""}),
@@ -745,7 +736,7 @@ async def test_admin_cannot_set_a_model_without_a_key(
 async def test_admin_cannot_clear_the_key_while_a_model_is_set(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
     assert_ok(await settings_client.patch(_PATH, json=_LLM_BODY))
 
     assert_err(
@@ -756,6 +747,28 @@ async def test_admin_cannot_clear_the_key_while_a_model_is_set(
 
     body = assert_ok(await settings_client.get(_PATH))
     assert body["llmApiKeySet"] is True
+
+
+async def test_admin_cannot_set_a_key_without_a_model(
+    settings_client: AsyncClient, settings_engine: AsyncEngine
+) -> None:
+    """The tenant never falls back to the platform's model either."""
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
+
+    assert_err(
+        await settings_client.patch(_PATH, json={"llmApiKey": "sk-tenant"}),
+        "INVALID_TENANT",
+        422,
+    )
+    assert_ok(await settings_client.patch(_PATH, json=_LLM_BODY))
+    assert_err(
+        await settings_client.patch(_PATH, json={"llmModel": None}),
+        "INVALID_TENANT",
+        422,
+    )
+
+    body = assert_ok(await settings_client.get(_PATH))
+    assert body["llmModel"] == "litellm:openai/gpt-6.1-sol"
 
 
 async def test_unrelated_settings_still_save_while_the_llm_is_not_theirs(
@@ -779,7 +792,7 @@ async def test_admin_cannot_change_the_llm_mode(
 async def test_a_referenced_key_satisfies_a_model_and_replaces_the_stored_one(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
     await seed_local_secret(settings_engine, "llm", {"key": "sk-secret"})
     assert_ok(await settings_client.patch(_PATH, json=_LLM_BODY))
 
@@ -809,10 +822,14 @@ async def test_handing_the_llm_over_again_clears_the_key_reference(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
     """A super admin's later hand-over starts the admin from an empty LLM."""
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
     await seed_local_secret(settings_engine, "llm", {"key": "sk-secret"})
-    assert_ok(await settings_client.patch(_PATH, json={"llmApiKeyRef": "llm/key"}))
-    await _set_llm_mode(settings_engine, LlmMode.super_admin)
+    assert_ok(
+        await settings_client.patch(
+            _PATH, json={"llmModel": "m1", "llmApiKeyRef": "llm/key"}
+        )
+    )
+    await set_llm_mode(settings_engine, LlmMode.super_admin)
     super_admin = {"X-User-Roles": "super_admin"}
 
     assert_ok(
@@ -829,10 +846,14 @@ async def test_handing_the_llm_over_again_clears_the_key_reference(
 async def test_a_super_admins_key_replaces_the_admins_reference(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
-    await _set_llm_mode(settings_engine, LlmMode.tenant_admin)
+    await set_llm_mode(settings_engine, LlmMode.tenant_admin)
     await seed_local_secret(settings_engine, "llm", {"key": "sk-secret"})
-    assert_ok(await settings_client.patch(_PATH, json={"llmApiKeyRef": "llm/key"}))
-    await _set_llm_mode(settings_engine, LlmMode.super_admin)
+    assert_ok(
+        await settings_client.patch(
+            _PATH, json={"llmModel": "m1", "llmApiKeyRef": "llm/key"}
+        )
+    )
+    await set_llm_mode(settings_engine, LlmMode.super_admin)
 
     tenant = assert_ok(
         await settings_client.patch(

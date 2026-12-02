@@ -745,6 +745,8 @@ export const ko = {
   "errors.SESSION_AWAITING_APPROVAL": "이 세션은 승인을 기다리는 중입니다.",
   "errors.SESSION_RUN_IN_PROGRESS": "이 세션에서 이미 실행 중입니다.",
   "errors.SKILL_CLONE_FAILED": "스킬 저장소를 복제할 수 없습니다.",
+  "errors.LLM_NOT_CONFIGURED":
+    "이 테넌트의 LLM이 아직 설정되지 않았습니다. 관리자에게 관리자 설정에서 모델과 API 키를 입력해 달라고 요청하세요.",
   "errors.SKILL_NOT_READY": "스킬에 아직 게시된 리비전이 없습니다.",
   "errors.SUMMARIZATION_FAILED": "요약을 생성할 수 없습니다.",
   "errors.INVALID_SIGNUP_LINK": "이 가입 링크는 유효하지 않거나 만료되었습니다. 다시 가입하세요.",
@@ -811,6 +813,8 @@ export const ko = {
     "Gemini 모델 이름이거나, 다른 제공자는 litellm:<제공자>/<모델> 형식으로 입력하세요.",
   "llm.modelEmpty": "비워 두면 기본 제공 모델을 사용합니다.",
   "llm.modelEmptyTenant": "비워 두면 시스템의 모델을 사용합니다.",
+  "llm.modelEmptyTenantAdmin":
+    "API 키와 함께 필수입니다. 둘 다 비워 두면 이 테넌트의 에이전트가 실행되지 않습니다.",
   "llm.modelTooLong": "200자 이내로 입력하세요.",
   "llm.apiKey": "API 키",
   "llm.apiKeyHint":
@@ -818,8 +822,9 @@ export const ko = {
   "llm.apiKeyHintTenant":
     "암호화하여 저장하며 다시 표시하지 않습니다. 비워 두면 시스템의 키를 사용합니다.",
   "llm.apiKeyHintTenantAdmin":
-    "암호화하여 저장하며 다시 표시하지 않습니다. 모델을 입력하면 필수입니다. 둘 다 비워 두면 시스템의 LLM을 사용합니다.",
+    "암호화하여 저장하며 다시 표시하지 않습니다. 모델과 함께 필수입니다. 시스템의 LLM은 사용하지 않습니다.",
   "llm.apiKeyRequired": "자체 모델을 사용하려면 API 키를 입력하세요.",
+  "llm.modelRequired": "API 키와 함께 사용할 모델을 입력하세요.",
   "llm.mode": "LLM을 설정하는 사람",
   "llm.modeSystemDefault": "시스템 기본값",
   "llm.modeSuperAdmin": "슈퍼 관리자가 설정",

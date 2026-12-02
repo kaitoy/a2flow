@@ -100,14 +100,14 @@ Ouvrez le tenant sous **Tenants**, puis choisissez **Qui configure le LLM** :
 |---|---|
 | **Par défaut du système** | Le tenant utilise le LLM du système. Un nouveau tenant commence ainsi, sauf si un Super administrateur a [choisi une autre valeur par défaut](./system-settings.md#llm) dans Paramètres système. |
 | **Configuré par un super administrateur** | Les champs **Modèle** et **Clé d'API** apparaissent sur la page du tenant, et le Super administrateur les remplit. |
-| **Configuré par l'administrateur du tenant** | Les Administrateurs du tenant les saisissent dans **Paramètres administrateur**, dans une section **LLM** qui n'apparaît que pour un tenant réglé sur cette option. |
+| **Configuré par l'administrateur du tenant** | Les Administrateurs du tenant les saisissent dans **Paramètres administrateur**, dans une section **LLM** qui n'apparaît que pour un tenant réglé sur cette option. Tant qu'ils ne l'ont pas fait, les agents du tenant ne s'exécutent pas. |
 
 Les deux champs fonctionnent comme dans [Paramètres système](./system-settings.md#llm), et la clé d'API est **en écriture seule**. Ce que signifie un champ vide dépend de qui les remplit :
 
 | Qui configure le LLM | Un champ vide |
 |---|---|
 | **Configuré par un super administrateur** | Utilise la valeur du système ; un tenant peut donc ne changer que le modèle et garder la clé du système, ou l'inverse. |
-| **Configuré par l'administrateur du tenant** | Un modèle exige une clé d'API propre au tenant : enregistrer un modèle sans clé est refusé avec une erreur. Sans clé, le tenant utilise le LLM du système, modèle et clé compris, si bien que son usage n'est jamais facturé à la clé du système. Une clé seule fait tourner le modèle du système avec la clé du tenant. |
+| **Configuré par l'administrateur du tenant** | Rien ne bascule sur le LLM du système : le modèle et une clé d'API propre au tenant sont tous deux obligatoires, et enregistrer l'un sans l'autre est refusé avec une erreur. Tant que les deux ne sont pas renseignés, les agents du tenant s'arrêtent sur une erreur, si bien que son usage n'est jamais facturé à la clé du système. |
 
 Dans **Paramètres administrateur**, les administrateurs du tenant choisissent comment la **Clé d'API** est fournie : **Saisir la valeur**, ou **Utiliser un secret** pour choisir une entrée parmi les [secrets](./secrets.md) du tenant, par exemple une entrée conservée dans HashiCorp Vault. Le secret est lu à chaque exécution d'un agent : une clé changée là-bas s'applique sans réenregistrer. S'il est illisible, l'agent s'arrête sur une erreur au lieu de basculer sur la clé du système. Un super administrateur saisit toujours la clé directement : une clé payée par le système ne va jamais dans les secrets d'un tenant, que les serveurs MCP de ce tenant pourraient utiliser.
 

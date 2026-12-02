@@ -17,13 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from models.agent_skill import AgentSkill
+from models.tenant import LlmMode
 from models.user import SYSTEM_USER_ID
 from models.workflow import Workflow
 from repositories.knowledge import SqlKnowledgePageRepository
 from services.knowledge_ingest import KnowledgeJobAction
 from tests._engine import make_test_engine
 from tests._envelope import assert_err, assert_ok
-from tests._seed import DEFAULT_TEST_TENANT_ID, seed_tenant, seed_users
+from tests._seed import DEFAULT_TEST_TENANT_ID, seed_tenant, seed_users, set_llm_mode
 from tests.conftest import _install_auth_overrides
 
 _BASE = "/api/v1/knowledge-bases"
@@ -357,3 +358,79 @@ async def test_linking_an_unknown_knowledge_base_is_rejected(
         status=404,
         code="NOT_FOUND",
     )
+
+
+async def test_nothing_is_queued_while_the_tenant_has_no_llm(
+    client: AsyncClient,
+    mem_engine: AsyncEngine,
+    jobs: list[tuple[str, KnowledgeJobAction]],
+) -> None:
+    """Refused at once, so the UI can say why, rather than a source never read."""
+    kb_id = await _create_kb(client)
+    source = assert_ok(
+        await client.post(
+            f"{_BASE}/{kb_id}/sources/url", json={"url": "https://example.com/vpn"}
+        ),
+        status=201,
+    )
+    await set_llm_mode(mem_engine, LlmMode.tenant_admin)
+    queued = list(jobs)
+
+    for response in (
+        await client.post(
+            f"{_BASE}/{kb_id}/sources/url", json={"url": "https://example.com/a"}
+        ),
+        await client.post(
+            f"{_BASE}/{kb_id}/sources/file",
+            files={"file": ("a.md", b"# A", "text/markdown")},
+        ),
+        await client.post(f"{_BASE}/{kb_id}/sources/{source['id']}/reingest"),
+    ):
+        assert_err(response, "LLM_NOT_CONFIGURED", 409)
+
+    assert jobs == queued
+    listed = assert_ok(await client.get(f"{_BASE}/{kb_id}/sources"))
+    assert [(s["id"], s["status"]) for s in listed] == [(source["id"], "pending")]
+
+
+async def test_removing_a_cited_source_needs_the_tenants_llm(
+    client: AsyncClient,
+    mem_engine: AsyncEngine,
+    jobs: list[tuple[str, KnowledgeJobAction]],
+) -> None:
+    """Taking a source out rewrites the pages citing it; an uncited one needs no LLM."""
+    kb_id = await _create_kb(client)
+    cited, uncited = [
+        assert_ok(
+            await client.post(f"{_BASE}/{kb_id}/sources/url", json={"url": url}),
+            status=201,
+        )
+        for url in ("https://example.com/a", "https://example.com/b")
+    ]
+    async with AsyncSession(mem_engine) as session:
+        await SqlKnowledgePageRepository(
+            session, tenant_id=DEFAULT_TEST_TENANT_ID
+        ).upsert(
+            kb_id,
+            "/a.md",
+            type_="Concept",
+            title="A",
+            description="",
+            body="A.",
+            meta={
+                "sources": [{"id": cited["citationKey"], "resource": "a", "title": "a"}]
+            },
+            user_id=SYSTEM_USER_ID,
+        )
+        await session.commit()
+    await set_llm_mode(mem_engine, LlmMode.tenant_admin)
+
+    assert_err(
+        await client.delete(f"{_BASE}/{kb_id}/sources/{cited['id']}"),
+        "LLM_NOT_CONFIGURED",
+        409,
+    )
+    removed = assert_ok(await client.delete(f"{_BASE}/{kb_id}/sources/{uncited['id']}"))
+
+    assert removed["status"] == "removing"
+    assert jobs[-1] == (uncited["id"], KnowledgeJobAction.remove)

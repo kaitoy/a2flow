@@ -774,6 +774,8 @@ export const es = {
   "errors.SESSION_AWAITING_APPROVAL": "Esta sesión está esperando una aprobación.",
   "errors.SESSION_RUN_IN_PROGRESS": "Ya hay una ejecución en curso en esta sesión.",
   "errors.SKILL_CLONE_FAILED": "No se pudo clonar el repositorio de la skill.",
+  "errors.LLM_NOT_CONFIGURED":
+    "El LLM de este tenant aún no está configurado. Pida a un administrador que introduzca un modelo y una clave de API en Configuración de administrador.",
   "errors.SKILL_NOT_READY": "La skill aún no tiene una revisión publicada.",
   "errors.SUMMARIZATION_FAILED": "No se pudo generar el resumen.",
   "errors.INVALID_SIGNUP_LINK":
@@ -849,6 +851,8 @@ export const es = {
     "Un nombre de modelo de Gemini o, para cualquier otro proveedor, litellm:<proveedor>/<modelo>.",
   "llm.modelEmpty": "Si se deja vacío, se usa el modelo predeterminado integrado.",
   "llm.modelEmptyTenant": "Si se deja vacío, se usa el modelo del sistema.",
+  "llm.modelEmptyTenantAdmin":
+    "Obligatorio junto con una clave de API. Si ambos se dejan vacíos, los agentes de este tenant no pueden ejecutarse.",
   "llm.modelTooLong": "Usa 200 caracteres o menos.",
   "llm.apiKey": "Clave de API",
   "llm.apiKeyHint":
@@ -856,8 +860,9 @@ export const es = {
   "llm.apiKeyHintTenant":
     "Se guarda cifrada y no se vuelve a mostrar. Si se deja vacía, se usa la clave del sistema.",
   "llm.apiKeyHintTenantAdmin":
-    "Se guarda cifrada y no se vuelve a mostrar. Es obligatoria si introduce un modelo; si ambos se dejan vacíos, se usa el LLM del sistema.",
+    "Se guarda cifrada y no se vuelve a mostrar. Obligatoria junto con un modelo; nunca se usa el LLM del sistema.",
   "llm.apiKeyRequired": "Introduzca una clave de API para usar su propio modelo.",
+  "llm.modelRequired": "Introduzca un modelo para usar con la clave de API.",
   "llm.mode": "Quién configura el LLM",
   "llm.modeSystemDefault": "Predeterminado del sistema",
   "llm.modeSuperAdmin": "Lo configura un superadministrador",

@@ -51,6 +51,7 @@ from models.workflow_published_version import dump_templates, snapshot_template
 from repositories.agent_skill import AgentSkillRepository
 from repositories.exceptions import (
     ForeignKeyViolationError,
+    LlmNotConfiguredError,
     NotFoundError,
     SkillNotReadyError,
     SummarizationFailedError,
@@ -123,6 +124,9 @@ def _crash_reason(exc: Exception) -> str:
     """
     if isinstance(exc, SkillNotReadyError):
         return SKILL_NOT_READY_REASON
+    if isinstance(exc, LlmNotConfiguredError):
+        # Its message is written for the user: who fixes it, and where.
+        return str(exc)
     if isinstance(exc, NotFoundError):
         return MISSING_RECORD_REASON
     return UNEXPECTED_FAILURE_REASON
@@ -207,6 +211,7 @@ class WorkflowDesignService:
         Raises:
             NotFoundError: If no skill exists with the given ID.
             SkillNotReadyError: If the skill has no published revision yet.
+            LlmNotConfiguredError: If the tenant has no LLM to design it with.
             UniqueViolationError: If a workflow with ``name`` already exists.
             ForeignKeyViolationError: If a knowledge base id names none the
                 caller can see.
@@ -216,6 +221,8 @@ class WorkflowDesignService:
             raise NotFoundError("AgentSkill", skill_id)
         if skill.commit_sha is None:
             raise SkillNotReadyError(skill.id)
+        # Refused here rather than left to fail in the background job.
+        await self._llms.ensure_configured(skill.tenant_id)
         # Checked up front: the workflow is committed before it can be linked,
         # and a bad id must not leave a workflow stuck in ``generating``.
         for kb_id in knowledge_base_ids:
@@ -370,6 +377,7 @@ class WorkflowDesignService:
             WorkflowPromptNotGeneratableError: If generation is still in
                 progress, or the workflow has no design conversation to
                 summarize.
+            LlmNotConfiguredError: If the tenant has no LLM to summarize with.
             SummarizationFailedError: If the summarizer LLM call fails.
         """
         workflow = await self._workflows.get(workflow_id)
@@ -387,6 +395,9 @@ class WorkflowDesignService:
         try:
             llm = await self._llms.resolve(workflow.tenant_id)
             summary = await self._summarize(transcript, llm=llm)
+        except LlmNotConfiguredError:
+            # The tenant's to fix, not a failed summary: let its own 409 through.
+            raise
         except Exception as e:
             raise SummarizationFailedError(workflow_id, str(e)) from e
 

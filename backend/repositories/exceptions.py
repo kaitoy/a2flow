@@ -363,6 +363,27 @@ class SkillNotReadyError(RepositoryError):
         return {"skillId": self.skill_id}
 
 
+class LlmNotConfiguredError(RepositoryError):
+    """Raised when a tenant whose admin sets its LLM has not set both halves.
+
+    A tenant in :attr:`models.tenant.LlmMode.tenant_admin` mode runs only on its
+    own model and API key, never on the platform's, so its agents cannot run
+    until the admin enters both. Returned as HTTP 409, like
+    :class:`SkillNotReadyError`: the request is fine, the tenant is not ready.
+    """
+
+    code = "LLM_NOT_CONFIGURED"
+    http_status = 409
+
+    def __init__(self) -> None:
+        """Set the message, which says who can fix it and where."""
+        # Also the reason a knowledge source shows when its job fails on it.
+        super().__init__(
+            "This tenant's LLM is not set up: an Admin must enter a model and "
+            "an API key under Admin Settings"
+        )
+
+
 class WorkflowNotRunnableError(RepositoryError):
     """Raised when a Workflow cannot be executed or published in its current state.
 

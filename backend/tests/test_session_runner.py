@@ -43,14 +43,16 @@ from models.approval import Approval, ApprovalStatus
 from models.execution_session import ExecutionSession, ExecutionSessionStatus
 from models.mcp_server import MCPServer, McpTransport
 from models.notification import Notification, NotificationType
+from models.tenant import LlmMode
 from models.user import SYSTEM_USER_ID
 from models.workflow_execution import WorkflowExecution, WorkflowExecutionStatus
 from repositories.execution_session import SqlExecutionSessionRepository
 from repositories.execution_session_queue import due_sessions
+from repositories.session_stream import SessionStreamRepository
 from services.session_inputs import EXECUTION_KICKOFF_PROMPT, RECOVERY_PROMPT
 from services.session_runner import SessionRunner
 from tests._envelope import assert_ok
-from tests._seed import DEFAULT_TEST_TENANT_ID
+from tests._seed import DEFAULT_TEST_TENANT_ID, set_llm_mode
 from tests._workflow import (
     add_template,
     create_published_workflow,
@@ -300,6 +302,26 @@ async def test_a_failed_turn_leaves_the_session_in_error(
     row = await _session(engine, execution["sessionId"])
     assert row.status is ExecutionSessionStatus.error
     assert row.pending_input is None
+
+
+async def test_a_turn_without_the_tenants_llm_tells_its_viewers_why(
+    runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
+) -> None:
+    """A turn queued before the LLM went away (a decision's resumption, say)."""
+    client, engine, runner, _ = runner_env
+    execution = await _execute(client)
+    await set_llm_mode(engine, LlmMode.tenant_admin)
+
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    assert (await _session(engine, execution["sessionId"])).status is (
+        ExecutionSessionStatus.error
+    )
+    async with AsyncSession(engine) as db:
+        events = await SessionStreamRepository(db).after(execution["sessionId"], 0)
+    assert [(e["type"], e["code"]) for _, e in events] == [
+        (EventType.RUN_ERROR, "LLM_NOT_CONFIGURED")
+    ]
 
 
 # ---------- input, history, and stream over the API ----------

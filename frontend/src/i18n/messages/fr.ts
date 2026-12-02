@@ -775,6 +775,8 @@ export const fr = {
   "errors.SESSION_AWAITING_APPROVAL": "Cette session attend une approbation.",
   "errors.SESSION_RUN_IN_PROGRESS": "Une exécution est déjà en cours dans cette session.",
   "errors.SKILL_CLONE_FAILED": "Impossible de cloner le dépôt de la compétence.",
+  "errors.LLM_NOT_CONFIGURED":
+    "Le LLM de ce tenant n'est pas encore configuré. Demandez à un administrateur de saisir un modèle et une clé d'API dans Paramètres administrateur.",
   "errors.SKILL_NOT_READY": "La compétence n'a pas encore de révision publiée.",
   "errors.SUMMARIZATION_FAILED": "Impossible de générer le résumé.",
   "errors.INVALID_SIGNUP_LINK":
@@ -849,6 +851,8 @@ export const fr = {
     "Un nom de modèle Gemini ou, pour un autre fournisseur, litellm:<fournisseur>/<modèle>.",
   "llm.modelEmpty": "Laissé vide, le modèle par défaut intégré est utilisé.",
   "llm.modelEmptyTenant": "Laissé vide, le modèle du système est utilisé.",
+  "llm.modelEmptyTenantAdmin":
+    "Obligatoire avec une clé d'API. Si les deux restent vides, les agents de ce tenant ne peuvent pas s'exécuter.",
   "llm.modelTooLong": "Utilisez 200 caractères au maximum.",
   "llm.apiKey": "Clé d'API",
   "llm.apiKeyHint":
@@ -856,8 +860,9 @@ export const fr = {
   "llm.apiKeyHintTenant":
     "Enregistrée chiffrée et jamais réaffichée. Laissée vide, la clé du système est utilisée.",
   "llm.apiKeyHintTenantAdmin":
-    "Enregistrée chiffrée et jamais réaffichée. Obligatoire si vous saisissez un modèle ; si les deux restent vides, le LLM du système est utilisé.",
+    "Enregistrée chiffrée et jamais réaffichée. Obligatoire avec un modèle ; le LLM du système n'est jamais utilisé.",
   "llm.apiKeyRequired": "Saisissez une clé d'API pour utiliser votre propre modèle.",
+  "llm.modelRequired": "Saisissez un modèle à utiliser avec la clé d'API.",
   "llm.mode": "Qui configure le LLM",
   "llm.modeSystemDefault": "Par défaut du système",
   "llm.modeSuperAdmin": "Configuré par un super administrateur",

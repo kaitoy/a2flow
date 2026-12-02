@@ -55,6 +55,8 @@ A long document is read in parts, one after another, so a large manual takes a w
 
 Web pages are fetched from the A2Flow server, so a page behind a login, or on a private network address, cannot be added.
 
+When a tenant's LLM is **Set by the tenant's Admin** and no model and API key have been entered yet, adding a source, reading one again, or removing one that pages cite is refused with an error. If the LLM stops being available while a source waits its turn, the source ends up **Failed** with the reason shown under it. Ask the tenant's Admin to set the LLM first — see [The tenant's LLM](./users-and-groups.md#tenant-llm).
+
 ### Reading a source again
 
 Click **Read again** on a source to take what it contributed out of the wiki and read it afresh. Use it when a web page has changed, or to retry a source that failed. A source stuck in **Reading** after a server restart is recovered the same way.

@@ -751,6 +751,8 @@ export const ja = {
   "errors.SESSION_AWAITING_APPROVAL": "このセッションは承認待ちです。",
   "errors.SESSION_RUN_IN_PROGRESS": "このセッションではすでに実行中です。",
   "errors.SKILL_CLONE_FAILED": "スキルのリポジトリをクローンできませんでした。",
+  "errors.LLM_NOT_CONFIGURED":
+    "このテナントの LLM がまだ設定されていません。管理者設定でモデルと API キーを入力するよう、管理者に依頼してください。",
   "errors.SKILL_NOT_READY": "スキルに公開済みのリビジョンがまだありません。",
   "errors.SUMMARIZATION_FAILED": "要約を生成できませんでした。",
   "errors.INVALID_SIGNUP_LINK":
@@ -821,6 +823,8 @@ export const ja = {
     "Gemini のモデル名、または他のプロバイダを使う場合は litellm:<プロバイダ>/<モデル> の形式で指定します。",
   "llm.modelEmpty": "空欄の場合は、組み込みの既定モデルを使います。",
   "llm.modelEmptyTenant": "空欄の場合は、システムのモデルを使います。",
+  "llm.modelEmptyTenantAdmin":
+    "API キーと合わせて必須です。両方とも空欄の場合、このテナントのエージェントは動きません。",
   "llm.modelTooLong": "200 文字以内で入力してください。",
   "llm.apiKey": "API キー",
   "llm.apiKeyHint":
@@ -828,8 +832,9 @@ export const ja = {
   "llm.apiKeyHintTenant":
     "暗号化して保存し、再表示はしません。空欄の場合は、システムのキーを使います。",
   "llm.apiKeyHintTenantAdmin":
-    "暗号化して保存し、再表示はしません。モデルを入力する場合は必須です。両方とも空欄の場合は、システムの LLM を使います。",
+    "暗号化して保存し、再表示はしません。モデルと合わせて必須です。システムの LLM は使いません。",
   "llm.apiKeyRequired": "独自のモデルを使うには、API キーを入力してください。",
+  "llm.modelRequired": "API キーと合わせて、モデルを入力してください。",
   "llm.mode": "LLM を設定する人",
   "llm.modeSystemDefault": "システムの既定",
   "llm.modeSuperAdmin": "上位管理者が設定",

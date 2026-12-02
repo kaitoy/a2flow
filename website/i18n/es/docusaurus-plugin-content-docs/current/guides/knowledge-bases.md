@@ -55,6 +55,8 @@ Un documento largo se lee por partes, una tras otra, así que un manual extenso 
 
 Las páginas web se obtienen desde el servidor de A2Flow, así que no se puede añadir una página protegida por inicio de sesión ni una situada en una dirección de red privada.
 
+Cuando el LLM de un tenant está en **Lo configura el administrador del tenant** y aún no se han introducido un modelo y una clave de API, añadir una fuente, volver a leerla o quitar una que citan las páginas se rechaza con un error. Si el LLM deja de estar disponible mientras una fuente espera su turno, la fuente queda en **Fallida** con el motivo debajo. Pida primero al administrador del tenant que configure el LLM: consulte [El LLM del tenant](./users-and-groups.md#tenant-llm).
+
 ### Volver a leer una fuente {#reading-a-source-again}
 
 Haz clic en **Volver a leer** en una fuente para retirar de la wiki lo que aportó y leerla de nuevo. Úsalo cuando una página web haya cambiado o para reintentar una fuente que falló. Una fuente atascada en **Leyendo** después de reiniciar el servidor se recupera del mismo modo.

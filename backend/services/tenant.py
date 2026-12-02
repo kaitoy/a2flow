@@ -336,7 +336,7 @@ class TenantService:
             TenantValidationError: If the merged Vault connection would be
                 unusable, the OIDC settings invalid, the tenant's own ``admin``
                 would leave an LLM model without an API key (stored or
-                referenced), or one write sets a credential and its reference.
+                referenced) or an API key without a model, or one write sets a credential and its reference.
             ForeignKeyViolationError: If a secret reference names no secret of
                 the tenant.
         """
@@ -368,14 +368,17 @@ class TenantService:
         if isinstance(data, AdminSettingsUpdate) and any(
             field.startswith("llm_") for field in payload
         ):
-            # An admin's model needs the tenant's own key, or the platform's
-            # would pay for it (``LlmSettingsResolver`` ignores such a model
-            # anyway; this makes the save say so).
+            # An admin's LLM never falls back to the platform's, so a model and
+            # a key go together (``LlmSettingsResolver`` refuses to run on one
+            # half; this makes the save say so). Both empty is allowed, so the
+            # admin can still save the tenant's other settings.
             model = payload.get("llm_model", current.llm_model)
             key = payload.get("llm_api_key", current.llm_api_key)
             ref = payload.get("llm_api_key_ref", current.llm_api_key_ref)
             if model and not (key or ref):
                 raise TenantValidationError("llmApiKey is required with llmModel")
+            if (key or ref) and not model:
+                raise TenantValidationError("llmModel is required with llmApiKey")
         # Stage the reset before the tenant write: ``clear_oidc_subjects`` does
         # not commit, so the repository's commit lands both together and a
         # failed write rolls the reset back too. The provider can therefore

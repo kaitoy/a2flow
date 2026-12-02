@@ -283,7 +283,6 @@ export default function AdminSettingsPage() {
                 model={register("llmModel")}
                 apiKey={register("llmApiKey")}
                 apiKeySaved={llmKeySet}
-                inherits
                 keyRequired
                 apiKeySource={llmKeySource}
                 errors={{

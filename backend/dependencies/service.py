@@ -606,6 +606,7 @@ def get_knowledge_base_service(
     sources: KnowledgeSourceRepositoryDep,
     pages: KnowledgePageRepositoryDep,
     workflows: WorkflowRepositoryDep,
+    llms: LlmSettingsResolverDep,
 ) -> KnowledgeBaseService:
     """Create a KnowledgeBaseService backed by the request's repositories."""
     return KnowledgeBaseService(
@@ -613,6 +614,7 @@ def get_knowledge_base_service(
         sources,
         pages,
         workflows,
+        llms,
         max_source_bytes=get_settings().knowledge_source_max_bytes,
     )
 

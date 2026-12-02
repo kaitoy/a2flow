@@ -21,7 +21,7 @@ from infrastructure.secret_cipher import SecretCipher
 from infrastructure.tenant_cipher import TenantCiphers
 from models.execution_session import ExecutionSession, ExecutionSessionStatus
 from models.secret import SecretCreate, SecretType
-from models.tenant import Tenant
+from models.tenant import LlmMode, Tenant
 from models.user import SYSTEM_USER_ID, Role, User
 from models.workflow_task import (
     WorkflowTask,
@@ -66,6 +66,24 @@ async def seed_tenant(
                 )
             )
             await session.commit()
+
+
+async def set_llm_mode(
+    engine: AsyncEngine, mode: LlmMode, tenant_id: str = DEFAULT_TEST_TENANT_ID
+) -> None:
+    """Hand a tenant's LLM to ``mode``, as a super admin would.
+
+    Args:
+        engine: The async engine bound to the test database.
+        mode: Who now sets the tenant's LLM.
+        tenant_id: Id of the tenant to update.
+    """
+    async with AsyncSession(engine) as session:
+        tenant = await session.get(Tenant, tenant_id)
+        assert tenant is not None
+        tenant.llm_mode = mode
+        session.add(tenant)
+        await session.commit()
 
 
 async def tenant_cipher(

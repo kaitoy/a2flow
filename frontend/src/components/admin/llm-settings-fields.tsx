@@ -185,10 +185,11 @@ export function toTenantAdminLlmBody(
 }
 
 /**
- * Require an API key with a model, for the LLM a tenant's admin sets: the
- * platform's key never pays for a model the admin picked (the backend refuses
- * the save too). A key already stored counts, since it never reaches the form.
- * With "Use a secret" a complete reference is required instead.
+ * Require the model and the API key together, for the LLM a tenant's admin
+ * sets: that LLM never falls back to the platform's model or key (the backend
+ * refuses the save too). Both left empty is accepted, so the admin can save the
+ * page's other settings. A key already stored counts, since it never reaches
+ * the form. With "Use a secret" a complete reference stands in for the key.
  *
  * @param values - The LLM fields of the form.
  * @param ctx - The refinement context to report issues on.
@@ -199,12 +200,16 @@ export function refineTenantAdminLlm(
   ctx: z.RefinementCtx,
   keySaved: boolean
 ): void {
-  if (values.llmApiKeySource === "secret") {
+  const secret = values.llmApiKeySource === "secret";
+  if (secret) {
     refineCredentialSource("secret", values.llmApiKeyRef, "llmApiKeyRef", ctx);
-    return;
   }
-  if (values.llmModel.trim() !== "" && values.llmApiKey === "" && !keySaved) {
+  const hasModel = values.llmModel.trim() !== "";
+  const hasKey = secret || values.llmApiKey !== "" || keySaved;
+  if (hasModel && !hasKey) {
     ctx.addIssue({ code: "custom", path: ["llmApiKey"], message: "llm.apiKeyRequired" });
+  } else if (hasKey && !hasModel) {
+    ctx.addIssue({ code: "custom", path: ["llmModel"], message: "llm.modelRequired" });
   }
 }
 
@@ -224,8 +229,9 @@ export interface LlmSettingsFieldsProps {
    */
   inherits?: boolean;
   /**
-   * Whether a model needs a key of its own — true for the LLM a tenant's admin
-   * sets, which may not run on the system's key (see {@link refineTenantAdminLlm}).
+   * Whether the model and the key are both required — true for the LLM a
+   * tenant's admin sets, which never runs on the system's model or key (see
+   * {@link refineTenantAdminLlm}).
    */
   keyRequired?: boolean;
   /** Whether to print the "LLM" heading; off where {@link LlmModeField} already did. */
@@ -249,11 +255,9 @@ export function LlmSettingsFields({
   apiKeySource,
 }: LlmSettingsFieldsProps) {
   const t = useT();
-  const keyHint = keyRequired
-    ? "llm.apiKeyHintTenantAdmin"
-    : inherits
-      ? "llm.apiKeyHintTenant"
-      : "llm.apiKeyHint";
+  // Which of the three hint variants (system, tenant, tenant admin) both fields show.
+  const scope = keyRequired ? "TenantAdmin" : inherits ? "Tenant" : "";
+  const keyHint = `llm.apiKeyHint${scope}` as const;
   const keyInput = (
     <PasswordInput
       id="llmApiKey"
@@ -278,7 +282,7 @@ export function LlmSettingsFields({
           {...model}
         />
         <p className="text-xs text-on-surface-variant">
-          {t("llm.modelHint")} {inherits ? t("llm.modelEmptyTenant") : t("llm.modelEmpty")}
+          {t("llm.modelHint")} {t(`llm.modelEmpty${scope}`)}
         </p>
       </FormField>
 

@@ -108,10 +108,11 @@ describe("LlmSettingsFields", () => {
     expect(screen.getByText(/the system's key is used/)).toBeInTheDocument();
   });
 
-  it("says a tenant admin's model needs a key of its own", () => {
-    render(<Harness inherits keyRequired />);
-    expect(screen.getByText(/Required when you enter a model/)).toBeInTheDocument();
-    expect(screen.queryByText(/the system's key is used/)).toBeNull();
+  it("says a tenant admin's model and key are both required", () => {
+    render(<Harness keyRequired />);
+    expect(screen.getByText(/Required with an API key/)).toBeInTheDocument();
+    expect(screen.getByText(/the system's LLM is never used/)).toBeInTheDocument();
+    expect(screen.queryByText(/the system's (model|key) is used/)).toBeNull();
   });
 });
 
@@ -137,13 +138,28 @@ describe("refineTenantAdminLlm", () => {
     );
   });
 
-  it("accepts both fields left empty, or a key alone", () => {
+  it("accepts both fields left empty", () => {
     expect(schema(false).safeParse({ llmModel: " ", llmApiKey: "", ...entered }).success).toBe(
       true
     );
-    expect(schema(false).safeParse({ llmModel: "", llmApiKey: "sk", ...entered }).success).toBe(
-      true
-    );
+  });
+
+  it("requires a model with a key, entered, stored or referenced", () => {
+    const modelRequired = { path: ["llmModel"], message: "llm.modelRequired" };
+    expect(
+      schema(false).safeParse({ llmModel: "", llmApiKey: "sk", ...entered }).error?.issues[0]
+    ).toMatchObject(modelRequired);
+    expect(
+      schema(true).safeParse({ llmModel: " ", llmApiKey: "", ...entered }).error?.issues[0]
+    ).toMatchObject(modelRequired);
+    expect(
+      schema(false).safeParse({
+        llmModel: "",
+        llmApiKey: "",
+        llmApiKeySource: "secret",
+        llmApiKeyRef: "llm/key",
+      }).error?.issues[0]
+    ).toMatchObject(modelRequired);
   });
 
   it("requires a complete reference once the key comes from a secret", () => {

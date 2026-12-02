@@ -984,6 +984,7 @@ class WorkflowService:
                 draft run while ``tool_mock_ids`` asks for mocks.
             ForeignKeyViolationError: If a requested mock does not exist.
             SkillNotReadyError: If the skill has no published revision yet.
+            LlmNotConfiguredError: If the tenant has no LLM to run it on.
         """
         workflow = await self.get(workflow_id)
         runnable = workflow.status in (
@@ -1020,6 +1021,8 @@ class WorkflowService:
             raise NotFoundError("AgentSkill", workflow.agent_skill_id)
         if skill.commit_sha is None:
             raise SkillNotReadyError(skill.id)
+        # A run its tenant has no LLM for would only sit there failing.
+        await self._llms.ensure_configured(workflow.tenant_id)
         name, prompt, templates, version_number = await self._resolve_design(
             workflow, design_source=design_source
         )

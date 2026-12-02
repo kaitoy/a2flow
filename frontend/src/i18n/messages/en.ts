@@ -752,6 +752,8 @@ export const en = {
   "errors.SESSION_AWAITING_APPROVAL": "This session is waiting for an approval.",
   "errors.SESSION_RUN_IN_PROGRESS": "A run is already in progress in this session.",
   "errors.SKILL_CLONE_FAILED": "The skill repository could not be cloned.",
+  "errors.LLM_NOT_CONFIGURED":
+    "This tenant's LLM is not set up yet. Ask an Admin to enter a model and an API key under Admin Settings.",
   "errors.SKILL_NOT_READY": "The skill has no published revision yet.",
   "errors.SUMMARIZATION_FAILED": "The summary could not be generated.",
   "errors.INVALID_SIGNUP_LINK":
@@ -821,6 +823,8 @@ export const en = {
   "llm.modelHint": "A Gemini model name, or litellm:<provider>/<model> for any other provider.",
   "llm.modelEmpty": "Left empty, the built-in default model is used.",
   "llm.modelEmptyTenant": "Left empty, the system's model is used.",
+  "llm.modelEmptyTenantAdmin":
+    "Required with an API key. With both left empty, this tenant's agents cannot run.",
   "llm.modelTooLong": "Use 200 characters or fewer.",
   "llm.apiKey": "API key",
   "llm.apiKeyHint":
@@ -828,8 +832,9 @@ export const en = {
   "llm.apiKeyHintTenant":
     "Stored encrypted and never shown again. Left empty, the system's key is used.",
   "llm.apiKeyHintTenantAdmin":
-    "Stored encrypted and never shown again. Required when you enter a model; with both left empty, the system's LLM is used.",
+    "Stored encrypted and never shown again. Required with a model; the system's LLM is never used.",
   "llm.apiKeyRequired": "Enter an API key to use your own model.",
+  "llm.modelRequired": "Enter a model to go with the API key.",
   "llm.mode": "Who sets the LLM",
   "llm.modeSystemDefault": "System default",
   "llm.modeSuperAdmin": "Set by a Super Admin",

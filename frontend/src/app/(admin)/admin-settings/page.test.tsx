@@ -340,6 +340,7 @@ describe("AdminSettingsPage LLM", () => {
     const captured = capturePatch({
       ...SETTINGS,
       llmMode: "tenant_admin",
+      llmModel: "litellm:openai/gpt-6.1-sol",
       llmApiKeyRef: "llm/key",
     });
     renderPage();

@@ -16,7 +16,7 @@ from infrastructure.llm_settings import (
 from infrastructure.secret_cipher import SecretCipher, get_secret_cipher
 from models.system_settings import SYSTEM_SETTINGS_ID, SystemSettings
 from models.tenant import LlmMode, Tenant
-from repositories.exceptions import SecretResolutionError
+from repositories.exceptions import LlmNotConfiguredError, SecretResolutionError
 from tests._engine import make_test_engine
 from tests._seed import (
     DEFAULT_TEST_TENANT_ID,
@@ -142,29 +142,23 @@ async def test_a_super_admin_set_tenant_without_a_key_inherits_the_platforms(
     )
 
 
-async def test_an_admin_set_model_without_the_tenants_key_is_ignored(
-    engine: AsyncEngine,
+@pytest.mark.parametrize(
+    ("model", "key"),
+    [("litellm:openai/gpt-6.1-sol", None), (None, "sk-tenant"), (None, None)],
+    ids=["model-only", "key-only", "neither"],
+)
+async def test_an_admin_set_llm_missing_a_half_never_runs_on_the_platforms(
+    engine: AsyncEngine, model: str | None, key: str | None
 ) -> None:
-    # Otherwise the tenant's admin could bill any model to the platform's key.
+    # Otherwise the tenant would run, and be billed, on the platform's LLM.
     await _configure(
         engine,
         system=("gemini-3.8-flash", "sk-system"),
-        tenant=(LlmMode.tenant_admin, "litellm:openai/gpt-6.1-sol", None),
+        tenant=(LlmMode.tenant_admin, model, key),
     )
 
-    assert await _resolve(engine) == ResolvedLlm("gemini-3.8-flash", "sk-system")
-
-
-async def test_an_admin_set_key_without_a_model_runs_the_platforms_model(
-    engine: AsyncEngine,
-) -> None:
-    await _configure(
-        engine,
-        system=("gemini-3.8-flash", "sk-system"),
-        tenant=(LlmMode.tenant_admin, None, "sk-tenant"),
-    )
-
-    assert await _resolve(engine) == ResolvedLlm("gemini-3.8-flash", "sk-tenant")
+    with pytest.raises(LlmNotConfiguredError):
+        await _resolve(engine)
 
 
 async def test_a_tenant_without_a_model_inherits_the_platforms(
@@ -181,18 +175,6 @@ async def test_a_tenant_without_a_model_inherits_the_platforms(
     )
 
 
-async def test_a_tenant_handed_over_but_not_yet_configured_runs_on_the_platform(
-    engine: AsyncEngine,
-) -> None:
-    await _configure(
-        engine,
-        system=("gemini-3.8-flash", "sk-system"),
-        tenant=(LlmMode.tenant_admin, None, None),
-    )
-
-    assert await _resolve(engine) == ResolvedLlm("gemini-3.8-flash", "sk-system")
-
-
 async def test_an_unknown_tenant_gets_the_platforms_llm(engine: AsyncEngine) -> None:
     await _configure(engine, system=("gemini-3.8-flash", "sk-system"))
 
@@ -202,11 +184,12 @@ async def test_an_unknown_tenant_gets_the_platforms_llm(engine: AsyncEngine) -> 
 
 
 async def _reference_key(engine: AsyncEngine, mode: LlmMode, ref: str) -> None:
-    """Point the default tenant's LLM key at ``ref``, under ``mode``."""
+    """Point the default tenant's LLM key at ``ref``, under ``mode``, with a model."""
     async with AsyncSession(engine) as session:
         tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)
         assert tenant is not None
         tenant.llm_mode, tenant.llm_api_key_ref = mode, ref
+        tenant.llm_model = "litellm:openai/gpt-6.1-sol"
         session.add(tenant)
         await session.commit()
 
@@ -218,7 +201,9 @@ async def test_a_referenced_key_is_read_from_the_tenants_secret(
     await seed_local_secret(engine, "llm", {"key": "sk-from-secret"})
     await _reference_key(engine, LlmMode.tenant_admin, "llm/key")
 
-    assert await _resolve(engine) == ResolvedLlm("gemini-3.8-flash", "sk-from-secret")
+    assert await _resolve(engine) == ResolvedLlm(
+        "litellm:openai/gpt-6.1-sol", "sk-from-secret"
+    )
 
 
 async def test_an_unresolvable_referenced_key_is_an_error_not_a_fallback(
@@ -240,6 +225,7 @@ async def test_a_key_that_no_longer_decrypts_is_an_error_not_a_fallback(
         tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)
         assert tenant is not None
         tenant.llm_mode = LlmMode.tenant_admin
+        tenant.llm_model = "litellm:openai/gpt-6.1-sol"
         tenant.llm_api_key = "not-a-fernet-token"
         session.add(tenant)
         await session.commit()

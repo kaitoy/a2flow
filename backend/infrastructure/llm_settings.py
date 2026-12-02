@@ -11,11 +11,11 @@ There are two layers of stored settings:
 
 How the two layers combine depends on who set the tenant's values. A
 ``super_admin`` may override the model or the key alone and inherit the other.
-The tenant's own ``admin`` (``tenant_admin`` mode) may not lean on the
-platform's key: without a key of the tenant's own, its model is ignored too and
-the tenant runs on the platform's LLM unchanged -- otherwise an admin could
-pick any model and bill it to the platform, or send the platform's key to
-another provider.
+A tenant whose own ``admin`` sets its LLM (``tenant_admin`` mode) never uses
+the platform's model or key: until the admin has entered both, its agents do
+not run at all -- otherwise an admin could pick any model and bill it to the
+platform, send the platform's key to another provider, or run the tenant on
+the platform's account without anyone noticing.
 
 The tenant's key is either stored encrypted with the tenant's data key
 (``llm_api_key``, see :mod:`infrastructure.secret_cipher`) or referenced
@@ -40,7 +40,7 @@ from infrastructure.secret_cipher import SecretCipher, data_key_cipher
 from infrastructure.secret_resolver import split_secret_ref, tenant_secret_resolver
 from models.system_settings import SYSTEM_SETTINGS_ID, SystemSettings
 from models.tenant import LlmMode, Tenant
-from repositories.exceptions import SecretResolutionError
+from repositories.exceptions import LlmNotConfiguredError, SecretResolutionError
 
 #: The model used when neither the tenant nor the platform names one.
 DEFAULT_LLM_MODEL = "gemini-3.8-flash"
@@ -65,6 +65,22 @@ class ResolvedLlm:
     api_key: str | None = field(default=None, repr=False)
 
 
+def _require_configured(tenant: Tenant) -> None:
+    """Refuse a ``tenant_admin`` tenant that lacks its own model or key.
+
+    Args:
+        tenant: The tenant whose stored LLM settings are checked.
+
+    Raises:
+        LlmNotConfiguredError: If the tenant's admin sets its LLM and has not
+            entered both a model and a key.
+    """
+    if tenant.llm_mode == LlmMode.tenant_admin and not (
+        tenant.llm_model and (tenant.llm_api_key or tenant.llm_api_key_ref)
+    ):
+        raise LlmNotConfiguredError()
+
+
 class LlmSettingsResolver:
     """Resolves the LLM a tenant runs on from the stored settings."""
 
@@ -79,15 +95,31 @@ class LlmSettingsResolver:
         self._db = session
         self._cipher = cipher
 
+    async def ensure_configured(self, tenant_id: str) -> None:
+        """Fail fast when ``tenant_id``'s agents could not run on any LLM.
+
+        The cheap half of :meth:`resolve`: it reads the tenant row only, with
+        no decryption and no secret lookup, for a request that queues agent
+        work and wants to refuse at once rather than fail in the background.
+
+        Args:
+            tenant_id: The tenant the agent would run for.
+
+        Raises:
+            LlmNotConfiguredError: If the tenant's admin sets its LLM and has
+                not entered both a model and a key.
+        """
+        tenant = await self._db.get(Tenant, tenant_id)
+        if tenant is not None:
+            _require_configured(tenant)
+
     async def resolve(self, tenant_id: str) -> ResolvedLlm:
         """Return the LLM ``tenant_id``'s agents run on.
 
         In ``super_admin`` mode a field the tenant leaves empty falls back to
-        the platform-wide one. In ``tenant_admin`` mode the tenant's values
-        apply only when it has a key of its own (its model may still be empty,
-        falling back to the platform's); without one, the platform's model and
-        key are used as they are. An empty platform-wide model falls back to
-        :data:`DEFAULT_LLM_MODEL`.
+        the platform-wide one. In ``tenant_admin`` mode only the tenant's own
+        model and key are used, and both are required. An empty platform-wide
+        model falls back to :data:`DEFAULT_LLM_MODEL`.
 
         Args:
             tenant_id: The tenant the agent runs for.
@@ -104,18 +136,17 @@ class LlmSettingsResolver:
             SecretResolutionError: If the tenant's key is referenced from a
                 secret that cannot be resolved, or resolves to an empty or
                 blank value -- not swallowed either, for the same reason.
+            LlmNotConfiguredError: If the tenant's admin sets its LLM and has
+                not entered both a model and a key.
         """
         system = await self._db.get(SystemSettings, SYSTEM_SETTINGS_ID)
         model = system.llm_model if system else None
         api_key = system.llm_api_key if system else None
         tenant = await self._db.get(Tenant, tenant_id)
-        if tenant is not None and (
-            tenant.llm_mode == LlmMode.super_admin
-            or (
-                tenant.llm_mode == LlmMode.tenant_admin
-                and (tenant.llm_api_key or tenant.llm_api_key_ref)
-            )
-        ):
+        if tenant is not None and tenant.llm_mode != LlmMode.system_default:
+            # With both halves present, a tenant_admin tenant gets its own below
+            # and never the platform's.
+            _require_configured(tenant)
             model = tenant.llm_model or model
             # An empty tenant key would reach the provider as "no key", which
             # litellm and google-genai answer with the deployment's own

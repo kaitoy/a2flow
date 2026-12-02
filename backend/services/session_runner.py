@@ -51,6 +51,7 @@ from models.workflow_execution import WorkflowExecution
 from repositories.agent_skill import SqlAgentSkillRepository
 from repositories.approval import SqlApprovalRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
+from repositories.exceptions import LlmNotConfiguredError
 from repositories.execution_session import SqlExecutionSessionRepository
 from repositories.execution_session_queue import due_sessions
 from repositories.mcp_server import SqlMCPServerRepository
@@ -203,9 +204,16 @@ class SessionRunner:
         service = self._execution_service(db, tenant_id)
         try:
             agent = await service.agent_for(execution)
-        except Exception:
+        except Exception as exc:
             # Left ``running``, the session would be retried on every poll.
             logger.exception("cannot resolve the agent for session %s", session_id)
+            if isinstance(exc, LlmNotConfiguredError):
+                # The one cause its viewers can act on: tell them, as a turn
+                # that ended in an error.
+                writer = StreamWriter(db, session_id, str(uuid.uuid4()))
+                await writer.start()
+                await writer.write(RunErrorEvent(message=str(exc), code=exc.code))
+                await writer.flush()
             await sessions.set_state(
                 session_id,
                 status=ExecutionSessionStatus.error,

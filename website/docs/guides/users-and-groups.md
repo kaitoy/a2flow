@@ -100,14 +100,14 @@ Open the tenant under **Tenants** and choose **Who sets the LLM**:
 |---|---|
 | **System default** | The tenant uses the system's LLM. A new tenant starts here unless a Super Admin has [chosen another default](./system-settings.md#llm) in System Settings. |
 | **Set by a Super Admin** | The **Model** and **API key** fields appear on the tenant's page, and the Super Admin fills them in. |
-| **Set by the tenant's Admin** | The tenant's Admins enter them under **Admin Settings**, in an **LLM** section that appears only for a tenant set to this option. |
+| **Set by the tenant's Admin** | The tenant's Admins enter them under **Admin Settings**, in an **LLM** section that appears only for a tenant set to this option. Until they do, the tenant's agents do not run. |
 
 Both fields work as they do in [System Settings](./system-settings.md#llm), and the API key is **write-only**. What an empty field means depends on who fills them in:
 
 | Who sets the LLM | An empty field |
 |---|---|
 | **Set by a Super Admin** | Uses the system's value, so a tenant can change only the model and keep the system's key, or the reverse. |
-| **Set by the tenant's Admin** | A model needs the tenant's own API key: saving a model without one is rejected with an error. With no key the tenant runs on the system's LLM, model and key alike, so its usage is never billed to the system's key. A key alone runs the system's model on the tenant's key. |
+| **Set by the tenant's Admin** | Nothing falls back to the system's LLM: the model and the tenant's own API key are both required, and saving one without the other is rejected with an error. Until both are set, the tenant's agents stop with an error, so the tenant's usage is never billed to the system's key. |
 
 Under **Admin Settings**, the tenant's Admins choose how the **API key** is provided: **Enter value**, or **Use a secret** to pick one entry of the tenant's [secrets](./secrets.md), such as one kept in HashiCorp Vault. A secret is read each time an agent runs, so a key rotated there takes effect without saving again. If it cannot be read, the agent stops with an error rather than falling back to the system's key. A Super Admin always enters the key directly: a key the system pays for never goes into a tenant's secrets, which the tenant's own MCP servers could use.
 

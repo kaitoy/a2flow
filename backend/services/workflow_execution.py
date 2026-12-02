@@ -623,9 +623,11 @@ class WorkflowExecutionService:
                 session waits on an approval.
             SessionRunInProgressError: If the session already has a turn queued
                 or running.
+            LlmNotConfiguredError: If the tenant has no LLM to run the turn on.
         """
         execution = await self._get(execution_id)
         await self._access.assert_access(execution_id, execution.initiator_id, caller)
+        await self._llms.ensure_configured(execution.tenant_id)
         row = await self._session_of(execution_id, session_id)
         if row.parent_id is not None and row.status is ExecutionSessionStatus.done:
             raise SessionInputValidationError("this session has finished")
@@ -700,9 +702,11 @@ class WorkflowExecutionService:
                 session is not waiting on an approval.
             SessionRunInProgressError: If the consultation already has a turn
                 queued or running.
+            LlmNotConfiguredError: If the tenant has no LLM to answer with.
         """
         execution = await self._get(execution_id)
         await self._access.assert_access(execution_id, execution.initiator_id, caller)
+        await self._llms.ensure_configured(execution.tenant_id)
         parent = await self._session_of(execution_id, session_id)
         if parent.status is not ExecutionSessionStatus.waiting_for_approval:
             raise SessionInputValidationError(

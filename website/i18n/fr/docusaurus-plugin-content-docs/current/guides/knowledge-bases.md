@@ -55,6 +55,8 @@ Un long document est lu par parties, l'une après l'autre : un gros manuel pren
 
 Les pages web sont récupérées depuis le serveur A2Flow : une page protégée par une connexion, ou située à une adresse de réseau privé, ne peut donc pas être ajoutée.
 
+Lorsque le LLM d'un tenant est réglé sur **Configuré par l'administrateur du tenant** et qu'aucun modèle ni clé d'API n'a encore été saisi, ajouter une source, la relire ou retirer une source citée par des pages est refusé avec une erreur. Si le LLM cesse d'être disponible pendant qu'une source attend son tour, elle passe en **Échec** avec la raison affichée dessous. Demandez d'abord à l'administrateur du tenant de configurer le LLM : voir [Le LLM du tenant](./users-and-groups.md#tenant-llm).
+
 ### Relire une source {#reading-a-source-again}
 
 Cliquez sur **Relire** sur une source pour retirer du wiki ce qu'elle y a apporté et la lire de nouveau. Utilisez cette action quand une page web a changé, ou pour réessayer une source en échec. Une source bloquée à l'état **Lecture** après un redémarrage du serveur se récupère de la même façon.
