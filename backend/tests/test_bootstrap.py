@@ -521,6 +521,8 @@ def _blank_system_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SMTP_FROM_NAME",
         "SYSTEM_DEFAULT_LLM_MODEL",
         "SYSTEM_DEFAULT_LLM_API_KEY",
+        "DEFAULT_TENANT_LLM_MODE",
+        "MAX_TENANTS",
     ):
         monkeypatch.setenv(name, "")
 
@@ -752,6 +754,68 @@ async def test_a_bad_smtp_variable_does_not_hold_back_the_llm(
     row = await _settings_row(settings_engine)
     assert row.smtp_host is None
     assert row.llm_model == "gemini-3.8-flash"
+
+
+# ---------- apply_system_settings_env_overrides: DEFAULT_TENANT_LLM_MODE / MAX_TENANTS ----------
+
+
+async def test_default_tenant_llm_mode_and_max_tenants_env_apply_and_overwrite(
+    settings_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEFAULT_TENANT_LLM_MODE", "tenant_admin")
+    monkeypatch.setenv("MAX_TENANTS", "50")
+
+    await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.default_tenant_llm_mode == "tenant_admin"
+    assert row.max_tenants == 50
+    assert row.updated_by == SYSTEM_USER_ID
+
+    # Blank / unset on a later restart leaves the stored values untouched.
+    monkeypatch.setenv("DEFAULT_TENANT_LLM_MODE", "")
+    monkeypatch.setenv("MAX_TENANTS", "")
+    await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.default_tenant_llm_mode == "tenant_admin"
+    assert row.max_tenants == 50
+
+
+async def test_invalid_default_tenant_llm_mode_logs_warning_without_holding_back_max_tenants(
+    settings_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("DEFAULT_TENANT_LLM_MODE", "not_a_mode")
+    monkeypatch.setenv("MAX_TENANTS", "25")
+
+    with caplog.at_level(logging.WARNING, logger=_BOOTSTRAP_LOGGER):
+        await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.default_tenant_llm_mode == "system_default"
+    assert row.max_tenants == 25
+    assert "DEFAULT_TENANT_LLM_MODE" in caplog.text
+    assert "default_tenant_llm_mode" in caplog.text
+
+
+async def test_invalid_max_tenants_logs_warning_without_holding_back_llm_mode(
+    settings_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("MAX_TENANTS", "0")
+    monkeypatch.setenv("DEFAULT_TENANT_LLM_MODE", "tenant_admin")
+
+    with caplog.at_level(logging.WARNING, logger=_BOOTSTRAP_LOGGER):
+        await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.max_tenants is None
+    assert row.default_tenant_llm_mode == "tenant_admin"
+    assert "MAX_TENANTS" in caplog.text
+    assert "max_tenants" in caplog.text
 
 
 # ---------- master key rotation ----------

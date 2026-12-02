@@ -62,6 +62,7 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 | 변수 | 기본값 | 역할 |
 |---|---|---|
 | `SIGNUP_ENABLED` | `false` | 방문자가 로그인 화면에서 자신의 테넌트를 만들고 그 관리자가 될 수 있게 합니다. [가입하기](../getting-started/sign-up.md)를 참조하세요. 링크는 기본 주소에만 표시되고 테넌트 전용 주소에는 표시되지 않습니다 |
+| `MAX_TENANTS` | — | 배포가 보유할 수 있는 최대 테넌트 수(`>= 1`). 시작할 때마다 [시스템 설정](../guides/system-settings.md#tenant-limit)에 적용되어 화면에 저장된 값을 덮어씁니다. 화면에서 관리하려면 설정하지 않거나 비워 둡니다 |
 
 가입은 방문자마다 확인 링크를 이메일로 보내므로 `APP_BASE_URL`(링크를 여기서 만듭니다)과 이메일 전송 활성화도 필요합니다. 이메일 전송은 [시스템 설정](../guides/system-settings.md)의 **이메일로 알림 보내기**나 [알림 이메일](#notification-email) 변수로 켭니다. 세 가지가 모두 갖춰지기 전까지 로그인 화면에 가입이 나타나지 않습니다.
 
@@ -214,6 +215,7 @@ HashiCorp Vault용 환경 변수는 없습니다. 테넌트 전용 Vault는 해�
 |---|---|---|
 | `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini 모델 이름, 또는 다른 제공자라면 `litellm:<제공자>/<모델>`. 이 변수도 화면도 지정하지 않으면 기본 제공 기본값 `gemini-3.8-flash`를 사용합니다 |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | 해당 제공자의 API 키. 암호화하여 저장되며 로그에 기록되지 않고 어떤 API 응답에도 반환되지 않습니다 |
+| `DEFAULT_TENANT_LLM_MODE` | — | 새로 만드는 테넌트의 기본 LLM 모드(`system_default`, `super_admin`, `tenant_admin`). 시작할 때마다 [시스템 설정](../guides/system-settings.md#llm)에 적용됩니다. 화면에서 관리하려면 설정하지 않거나 비워 둡니다 |
 
 아래의 알림 이메일 설정과 마찬가지로 이 변수들은 **시작할 때마다 다시 적용됩니다**.
 

@@ -62,6 +62,7 @@ Si alguna no está definida (o está vacía), se genera una contraseña aleatori
 | Variable | Valor predeterminado | Qué hace |
 |---|---|---|
 | `SIGNUP_ENABLED` | `false` | Permite que los visitantes creen su propio tenant desde la pantalla de inicio de sesión y se conviertan en su Administrador; consulta [Registrarse](../getting-started/sign-up.md). El enlace solo aparece en la dirección principal, no en la dirección propia de un tenant |
+| `MAX_TENANTS` | — | Número máximo de tenants que puede albergar el despliegue (`>= 1`). Se aplica a [Configuración del sistema](../guides/system-settings.md#tenant-limit) en cada arranque, sobrescribiendo lo guardado en la pantalla; déjala sin definir o vacía para gestionarlo en la pantalla |
 
 El registro envía a cada visitante un enlace de confirmación, así que también necesita `APP_BASE_URL` (el enlace se construye a partir de ella) y el envío de correo activado con **Enviar notificaciones por correo electrónico** en [Configuración del sistema](../guides/system-settings.md) o con las variables de [correo de notificaciones](#notification-email). Hasta que las tres cosas estén listas, la pantalla de inicio de sesión no ofrece el registro.
 
@@ -214,6 +215,7 @@ El LLM predeterminado del sistema —el modelo con el que se ejecutan los agente
 |---|---|---|
 | `SYSTEM_DEFAULT_LLM_MODEL` | — | Un nombre de modelo de Gemini o, para cualquier otro proveedor, `litellm:<proveedor>/<modelo>`. Si ni esta variable ni la pantalla definen uno, se usa el predeterminado integrado `gemini-3.8-flash` |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | La clave de API de ese proveedor. Se guarda cifrada, nunca se registra en el log y ninguna respuesta de la API la devuelve |
+| `DEFAULT_TENANT_LLM_MODE` | — | Modo de LLM inicial para los tenants nuevos: `system_default`, `super_admin` o `tenant_admin`. Se aplica a [Configuración del sistema](../guides/system-settings.md#llm) en cada arranque; déjala sin definir o vacía para gestionarlo en la pantalla |
 
 Igual que los ajustes de correo de abajo, estas **se vuelven a aplicar en cada arranque**:
 

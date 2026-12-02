@@ -62,6 +62,7 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 | 变量 | 默认值 | 作用 |
 |---|---|---|
 | `SIGNUP_ENABLED` | `false` | 允许访问者在登录页面创建自己的租户并成为其管理员，请参阅[注册](../getting-started/sign-up.md)。该链接只出现在主地址，不出现在租户的专属地址 |
+| `MAX_TENANTS` | — | 部署可容纳的租户数量上限（`>= 1`）。每次启动时应用到[系统设置](../guides/system-settings.md#tenant-limit)，覆盖界面中保存的值；未设置或留空则由界面管理 |
 
 注册会向每位访问者发送确认链接，因此还需要 `APP_BASE_URL`（链接由它生成），并开启邮件发送：在[系统设置](../guides/system-settings.md)中开启**通过电子邮件发送通知**，或使用[通知邮件](#notification-email)的变量。在三者都就绪之前，登录页面不会提供注册。
 
@@ -214,6 +215,7 @@ HashiCorp Vault 没有对应的环境变量：租户自己的 Vault 由其管理
 |---|---|---|
 | `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini 模型名称，其他提供商则用 `litellm:<提供商>/<模型>`。这个变量和界面都没有设置时，使用内置的默认值 `gemini-3.8-flash` |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | 该提供商的 API 密钥。加密存储，不会写入日志，也不会出现在任何 API 响应中 |
+| `DEFAULT_TENANT_LLM_MODE` | — | 新建租户的初始 LLM 模式：`system_default`、`super_admin` 或 `tenant_admin`。每次启动时应用到[系统设置](../guides/system-settings.md#llm)；未设置或留空则由界面管理 |
 
 与下面的邮件设置一样，这些变量**在每次启动时重新应用**：
 

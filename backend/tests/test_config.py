@@ -12,6 +12,8 @@ def test_defaults_with_no_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
         "DB_URL",
         "SYSTEM_DEFAULT_LLM_MODEL",
         "SYSTEM_DEFAULT_LLM_API_KEY",
+        "DEFAULT_TENANT_LLM_MODE",
+        "MAX_TENANTS",
         "ROLE_DESCRIPTION",
         "SESSION_COOKIE_SECURE",
         "SESSION_IDLE_TIMEOUT_SECONDS",
@@ -25,6 +27,8 @@ def test_defaults_with_no_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.db_url == "sqlite:///a2flow.db"
     assert settings.system_default_llm_model is None
     assert settings.system_default_llm_api_key is None
+    assert settings.default_tenant_llm_mode is None
+    assert settings.max_tenants is None
     assert settings.session_cookie_secure is False
     assert settings.session_idle_timeout_seconds == 28800
     assert settings.mcp_registry_url == "https://registry.modelcontextprotocol.io"
@@ -88,7 +92,15 @@ def test_get_settings_is_cached_until_cleared() -> None:
 
 @pytest.mark.parametrize(
     "field",
-    ["app_base_url", "smtp_enabled", "smtp_port", "smtp_host", "smtp_from_email"],
+    [
+        "app_base_url",
+        "smtp_enabled",
+        "smtp_port",
+        "smtp_host",
+        "smtp_from_email",
+        "default_tenant_llm_mode",
+        "max_tenants",
+    ],
 )
 def test_blank_system_settings_env_var_is_treated_as_unset(field: str) -> None:
     settings = Settings(_env_file=None, **{field: ""})  # type: ignore[call-arg,arg-type]

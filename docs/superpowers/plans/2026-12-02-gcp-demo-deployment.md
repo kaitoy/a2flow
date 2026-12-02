@@ -23,7 +23,7 @@
 
 ## タスク一覧
 
-### [ ] Task 1: バックエンド — System Settings の環境変数オーバーライド追加（`DEFAULT_TENANT_LLM_MODE` / `MAX_TENANTS`）
+### [x] Task 1: バックエンド — System Settings の環境変数オーバーライド追加（`DEFAULT_TENANT_LLM_MODE` / `MAX_TENANTS`）
 
 **背景・問題**
 - `SystemSettings.default_tenant_llm_mode` の初期値は `system_default`（`backend/models/system_settings.py`）。
