@@ -23,7 +23,7 @@
 #
 #      COMPOSE_FILE=compose.yml:compose.https.yml:compose.demo.yml
 #      DOCKERHUB_USER=<your Docker Hub user>
-#      APP_BASE_URL=https://demo.example.com   # DNS must point at the VM
+#      APP_BASE_URL=https://a2flow-demo.example  # a zone of its own, see below
 #      CLOUDFLARE_API_TOKEN=...                # Zone:DNS:Edit on that zone only
 #      ROOT_PASSWORD=<12+ chars>
 #      ADMIN_PASSWORD=<12+ chars>
@@ -41,8 +41,16 @@
 # certificate for the host and a wildcard one for *.<host> through a DNS-01
 # challenge, writing the TXT record with CLOUDFLARE_API_TOKEN (create it under
 # My Profile > API Tokens with the "Edit zone DNS" template, scoped to the one
-# zone). Whether the two records may be proxied (orange cloud) depends on the
-# host:
+# zone).
+#
+# Give the demo a domain of its own, a zone holding nothing else. A Cloudflare
+# token narrows to a zone, never to a record, so this one can rewrite every
+# record in its zone -- and this VM, with open sign-up and visitors' MCP
+# servers running on it, is the likeliest place for it to leak from. In the
+# example.com zone, a leaked token could repoint the main site and take over
+# its mail (MX). In a zone of its own, the damage stays inside the demo.
+#
+# Whether the two records may be proxied (orange cloud) depends on the host:
 #
 #   - The zone apex itself (APP_BASE_URL=https://a2flow-demo.example): the free
 #     Universal SSL certificate covers *.<host>, so the records can be proxied,

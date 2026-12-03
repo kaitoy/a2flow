@@ -124,9 +124,10 @@ cat <<EOF
 
 Created. External IP: $ip
 
-1. In Cloudflare, add two A records at $ip: your host (demo.example.com)
-   and its wildcard (*.demo.example.com), for the tenant addresses. Whether
-   they may be proxied is explained at the top of compose.demo.yml.
+1. In Cloudflare, add two A records at $ip: your host (a2flow-demo.example)
+   and its wildcard (*.a2flow-demo.example), for the tenant addresses. Use a
+   zone that holds nothing else, and see the top of compose.demo.yml for why
+   and for whether the records may be proxied.
 2. Wait a few minutes for the startup script to install Docker, then:
 
      gcloud compute ssh $NAME --project $PROJECT --zone $ZONE
