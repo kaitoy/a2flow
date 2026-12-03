@@ -5,10 +5,10 @@
 # 1. Build and push the images on your own machine (the VM never builds --
 #    a Next.js build does not fit in its memory):
 #
-#      docker build --target backend   -t $DOCKERHUB_USER/a2flow-backend   backend
-#      docker build --target mcp-proxy -t $DOCKERHUB_USER/a2flow-mcp-proxy backend
-#      docker build -f frontend/Dockerfile -t $DOCKERHUB_USER/a2flow-frontend .
-#      docker build -t $DOCKERHUB_USER/a2flow-caddy caddy
+#      docker build --platform linux/amd64 --target backend   -t $DOCKERHUB_USER/a2flow-backend   backend
+#      docker build --platform linux/amd64 --target mcp-proxy -t $DOCKERHUB_USER/a2flow-mcp-proxy backend
+#      docker build --platform linux/amd64 -f frontend/Dockerfile -t $DOCKERHUB_USER/a2flow-frontend .
+#      docker build --platform linux/amd64 -t $DOCKERHUB_USER/a2flow-caddy caddy
 #      docker push $DOCKERHUB_USER/a2flow-backend
 #      docker push $DOCKERHUB_USER/a2flow-mcp-proxy
 #      docker push $DOCKERHUB_USER/a2flow-frontend
@@ -16,7 +16,8 @@
 #
 #    Plain `docker build`, not `docker compose build`: this file requires the
 #    deployment's variables below, which a build machine does not have. The
-#    frontend bakes in no address, so one image serves any domain.
+#    frontend bakes in no address, so one image serves any domain. The
+#    platform matters when the build machine is an ARM Mac: the VM is x86.
 #
 # 2. On the VM, in the clone at /opt/a2flow, write .env:
 #
@@ -26,12 +27,13 @@
 #      CLOUDFLARE_API_TOKEN=...                # Zone:DNS:Edit on that zone only
 #      ROOT_PASSWORD=<12+ chars>
 #      ADMIN_PASSWORD=<12+ chars>
-#      SMTP_ENABLED=true                       # sign-up mails a confirmation link
 #      SMTP_HOST=...  SMTP_PORT=587  SMTP_USERNAME=...  SMTP_PASSWORD=...
 #      SMTP_FROM_EMAIL=...  SMTP_FROM_NAME=A2Flow Demo
 #
-#    then `docker compose up -d`. Google Cloud blocks outbound port 25, so use
-#    a relay on 587 or 465.
+#    then `sudo chmod 600 .env` and `docker compose up -d`. SMTP is required:
+#    sign-up mails a confirmation link, and without mail the sign-up button
+#    would simply not show. Google Cloud blocks outbound port 25, so use a relay
+#    on 587 or 465. MAX_TENANTS (default 50) caps the tenants between resets.
 #
 # Every tenant also has its own address, https://<tenant>.<host>: sign-up and
 # notification mails link there. Its DNS lives on Cloudflare, with two A records
@@ -54,13 +56,19 @@
 # The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills and
 # mcp-home every day and pulls the images again, so a newly pushed image goes
 # live at the next reset. caddy-data is kept: re-issuing the certificate daily
-# would run into Let's Encrypt's rate limits. The root and admin passwords come
-# from .env, so they survive the reset; the tenant limit in System Settings
-# does not, and is left empty on purpose -- the daily wipe bounds the tenants.
+# would run into Let's Encrypt's rate limits. Everything set below from .env
+# -- passwords, SMTP, the tenant limit -- is applied again on every start, so
+# it survives the reset.
+#
+# Sized for an e2-small (2 GB): no separate email worker, small connection
+# pools, two concurrent agent runs, small uploads, and a memory cap on every
+# container -- mcp-proxy, which runs whatever MCP server a visitor registers,
+# also gets a CPU and process cap.
 
 services:
   db:
     restart: unless-stopped
+    mem_limit: 384m
 
   backend:
     image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-backend:${IMAGE_TAG:-latest}
@@ -72,16 +80,20 @@ services:
       ROOT_PASSWORD: ${ROOT_PASSWORD:?set ROOT_PASSWORD in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       SIGNUP_ENABLED: "true"
-      SMTP_ENABLED: ${SMTP_ENABLED:-false}
-      SMTP_HOST: ${SMTP_HOST:-}
+      # New tenants register their own LLM key; none runs on the platform's.
+      DEFAULT_TENANT_LLM_MODE: tenant_admin
+      MAX_TENANTS: ${MAX_TENANTS:-50}
+      SMTP_ENABLED: "true"
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env -- sign-up needs mail}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?set SMTP_FROM_EMAIL in .env}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
-      # No system LLM key, whatever .env says: a tenant runs on the key its
-      # admin registers, never on the operator's bill.
+      # No system LLM, whatever .env says: a tenant runs on the key its admin
+      # registers, never on the operator's bill.
+      SYSTEM_DEFAULT_LLM_MODEL: ""
       SYSTEM_DEFAULT_LLM_API_KEY: ""
       GOOGLE_API_KEY: ""
       OPENAI_API_KEY: ""
@@ -95,28 +107,46 @@ services:
       DEMO_AZURE_TENANT_ID: ""
       DEMO_AZURE_CLIENT_ID: ""
       DEMO_AZURE_CLIENT_SECRET: ""
+      # compose.yml lets SSO reach its local Keycloak; nothing private here.
+      OIDC_ALLOWED_PRIVATE_HOSTS: ""
+      # The API process sends the mail itself; the worker below stays off.
+      EMAIL_WORKER_IN_PROCESS: "true"
+      DB_POOL_SIZE: "2"
+      DB_MAX_OVERFLOW: "3"
+      SESSION_RUNNER_CONCURRENCY: "2"
+      EXECUTION_MAX_PARALLEL_SESSIONS: "2"
+      SESSION_FILE_MAX_BYTES: "5242880" # 5 MiB
+      SESSION_FILES_MAX_TOTAL_BYTES: "20971520" # 20 MiB
+      KNOWLEDGE_SOURCE_MAX_BYTES: "5242880" # 5 MiB
+    mem_limit: 768m
+    pids_limit: 512
 
+  # Off: its memory is worth more than keeping SMTP out of the API process.
   worker:
-    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-backend:${IMAGE_TAG:-latest}
-    build: !reset null
-    restart: unless-stopped
+    profiles: ["disabled"]
 
   mcp-proxy:
     image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-mcp-proxy:${IMAGE_TAG:-latest}
     build: !reset null
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
 
   frontend:
     image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-frontend:${IMAGE_TAG:-latest}
     build: !reset null
     restart: unless-stopped
+    mem_limit: 384m
 
   ingress:
     restart: unless-stopped
+    mem_limit: 128m
 
   caddy:
     image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-caddy:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    mem_limit: 128m
     environment:
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
