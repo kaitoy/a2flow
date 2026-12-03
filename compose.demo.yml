@@ -8,9 +8,11 @@
 #      docker build --target backend   -t $DOCKERHUB_USER/a2flow-backend   backend
 #      docker build --target mcp-proxy -t $DOCKERHUB_USER/a2flow-mcp-proxy backend
 #      docker build -f frontend/Dockerfile -t $DOCKERHUB_USER/a2flow-frontend .
+#      docker build -t $DOCKERHUB_USER/a2flow-caddy caddy
 #      docker push $DOCKERHUB_USER/a2flow-backend
 #      docker push $DOCKERHUB_USER/a2flow-mcp-proxy
 #      docker push $DOCKERHUB_USER/a2flow-frontend
+#      docker push $DOCKERHUB_USER/a2flow-caddy
 #
 #    Plain `docker build`, not `docker compose build`: this file requires the
 #    deployment's variables below, which a build machine does not have. The
@@ -21,6 +23,7 @@
 #      COMPOSE_FILE=compose.yml:compose.https.yml:compose.demo.yml
 #      DOCKERHUB_USER=<your Docker Hub user>
 #      APP_BASE_URL=https://demo.example.com   # DNS must point at the VM
+#      CLOUDFLARE_API_TOKEN=...                # Zone:DNS:Edit on that zone only
 #      ROOT_PASSWORD=<12+ chars>
 #      ADMIN_PASSWORD=<12+ chars>
 #      SMTP_ENABLED=true                       # sign-up mails a confirmation link
@@ -29,6 +32,24 @@
 #
 #    then `docker compose up -d`. Google Cloud blocks outbound port 25, so use
 #    a relay on 587 or 465.
+#
+# Every tenant also has its own address, https://<tenant>.<host>: sign-up and
+# notification mails link there. Its DNS lives on Cloudflare, with two A records
+# at the VM: the host itself and the wildcard *.<host>. Caddy gets one
+# certificate for the host and a wildcard one for *.<host> through a DNS-01
+# challenge, writing the TXT record with CLOUDFLARE_API_TOKEN (create it under
+# My Profile > API Tokens with the "Edit zone DNS" template, scoped to the one
+# zone). Whether the two records may be proxied (orange cloud) depends on the
+# host:
+#
+#   - The zone apex itself (APP_BASE_URL=https://a2flow-demo.example): the free
+#     Universal SSL certificate covers *.<host>, so the records can be proxied,
+#     with SSL/TLS mode Full (strict), which also puts the free WAF in front. An
+#     agent's reply streams over SSE, and Cloudflare drops a proxied response
+#     that stays idle for 100 s -- check long runs before relying on it.
+#   - A subdomain (demo.example.com in the example.com zone): Universal SSL
+#     covers only one level, not *.demo.example.com, so a proxied tenant
+#     address fails its TLS handshake. Leave both records DNS only (grey cloud).
 #
 # The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills and
 # mcp-home every day and pulls the images again, so a newly pushed image goes
@@ -94,6 +115,21 @@ services:
     restart: unless-stopped
 
   caddy:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-caddy:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
+
+# Replaces compose.https.yml's Caddyfile: the host and every tenant subdomain,
+# both through the Cloudflare DNS-01 challenge. Caddy keeps the Host header and
+# sets X-Forwarded-Proto on its own, and the ingress routes by path alone.
+configs:
+  caddyfile:
+    content: |
+      {$$APP_HOST}, *.{$$APP_HOST} {
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy ingress:8080
+      }

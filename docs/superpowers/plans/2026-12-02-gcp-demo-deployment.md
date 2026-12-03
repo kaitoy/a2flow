@@ -50,7 +50,7 @@
 
 ---
 
-### [ ] Task 3: テナント専用サブドメイン URL（`*.<domain>`）の HTTPS / TLS 終端対応（Cloudflare DNS-01）
+### [x] Task 3: テナント専用サブドメイン URL（`*.<domain>`）の HTTPS / TLS 終端対応（Cloudflare DNS-01）
 
 **背景・問題**
 - サインアップ完了画面（`backend/routers/auth.py` の `tenant_url`）および通知メール内リンク（`backend/services/notification_dispatch.py`）は `https://<tenant>.<host>` を返す。
