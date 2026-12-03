@@ -154,12 +154,37 @@ services:
 # Replaces compose.https.yml's Caddyfile: the host and every tenant subdomain,
 # both through the Cloudflare DNS-01 challenge. Caddy keeps the Host header and
 # sets X-Forwarded-Proto on its own, and the ingress routes by path alone.
+#
+# Sign-up is open to anyone, and the backend only throttles per email address,
+# so Caddy also caps sign-up requests per client address. The client address is
+# the connection's, except on a connection from Cloudflare's own ranges (a
+# proxied record), where it is the CF-Connecting-IP header Cloudflare sets --
+# trusted from nowhere else, so a visitor cannot forge it.
 configs:
   caddyfile:
     content: |
+      {
+        order rate_limit before reverse_proxy
+        servers {
+          trusted_proxies cloudflare
+          client_ip_headers CF-Connecting-IP
+        }
+      }
+
       {$$APP_HOST}, *.{$$APP_HOST} {
         tls {
           dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        rate_limit {
+          zone signup {
+            match {
+              method POST
+              path /api/v1/auth/signup /api/v1/auth/signup/complete
+            }
+            key {client_ip}
+            events 5
+            window 10m
+          }
         }
         reverse_proxy ingress:8080
       }

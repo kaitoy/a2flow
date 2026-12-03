@@ -25,10 +25,16 @@
 #   BILLING_ACCOUNT  unset          (set it to add a budget alert)
 #   BUDGET           15             (USD per month, for that alert)
 #
+# The budget alert only sends mail: it never stops the VM or caps the bill. If
+# it fires, look at egress first, and stop the VM with
+# `gcloud compute instances stop $NAME --zone $ZONE` until you know why.
+#
 # The VM gets no service account. Registered MCP servers are third-party code
 # that shares the VM's network (backend/infrastructure/mcp_sandbox.py), so the
 # metadata server must have no token to hand them. For the same reason the
 # startup script below holds no secret: anything in it is readable from there.
+# And give the demo a project of its own: the default network's
+# default-allow-internal rule would let that code reach every other VM in it.
 set -euo pipefail
 
 : "${PROJECT:?set PROJECT to the Google Cloud project id}"
