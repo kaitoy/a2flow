@@ -87,7 +87,7 @@
 
 ---
 
-### [ ] Task 5: `scripts/create-demo-vm.sh` の見直し（コスト最適化・日次リセット堅牢化）
+### [x] Task 5: `scripts/create-demo-vm.sh` の見直し（コスト最適化・日次リセット堅牢化）
 
 **やること**
 - コスト最適化：

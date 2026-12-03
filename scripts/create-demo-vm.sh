@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Creates the Google Cloud VM that compose.demo.yml runs on: a static IP, a
-# firewall rule for ports 80 and 443, and a Debian VM whose startup script
+# firewall rule for ports 80 and 443 (443/udp for HTTP/3), and a Debian VM
+# with a 30 GB standard disk -- inside the Always Free allowance in us-west1,
+# us-central1 and us-east1 -- on the Standard network tier, whose startup script
 # installs Docker, adds 2 GB of swap, caps container logs, and wipes the demo's
 # database every day at 18:00 UTC (03:00 JST). Safe to run again: anything that
 # already exists is left alone.
@@ -13,7 +15,9 @@
 #
 #   ZONE             us-central1-a
 #   NAME             a2flow-demo    (VM, IP, firewall tag and budget name)
-#   MACHINE          e2-small       (runs pulled images only; never builds)
+#   MACHINE          e2-small       (2 GB, what compose.demo.yml is sized
+#                                    for; the Always Free e2-micro's 1 GB is
+#                                    too little for the stack)
 #   SPOT             true           (a Spot VM may be stopped at any time;
 #                                    bring it back with `gcloud compute
 #                                    instances start`, and the containers
@@ -46,7 +50,7 @@ cat >"$startup" <<'STARTUP'
 set -eu
 if ! command -v docker >/dev/null; then
   curl -fsSL https://get.docker.com | sh
-  apt-get install -y git
+  apt-get install -y --no-install-recommends git cron
 fi
 if [ ! -f /swapfile ]; then
   fallocate -l 2G /swapfile
@@ -60,9 +64,12 @@ if [ ! -f /etc/docker/daemon.json ]; then
   systemctl restart docker
 fi
 # The daily reset. Keeps caddy-data (the certificate) and secret-key; drops
-# everything a visitor can have written, and picks up newly pushed images.
+# everything a visitor can have written, and picks up newly pushed images. The
+# pull goes first and may fail (a Docker Hub hiccup) without stopping the rest;
+# the prune then drops the images it replaced, so the disk does not fill up.
 cat >/etc/cron.d/a2flow-reset <<'CRON'
-0 18 * * * root cd /opt/a2flow && { docker compose down && docker volume rm -f a2flow_pgdata a2flow_skills a2flow_mcp-home && docker compose pull -q && docker compose up -d; } >/var/log/a2flow-reset.log 2>&1
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 18 * * * root cd /opt/a2flow && { docker compose pull -q; docker compose down && docker volume rm -f a2flow_pgdata a2flow_skills a2flow_mcp-home a2flow_mcp-tls && docker compose up -d && docker image prune -f; } >/var/log/a2flow-reset.log 2>&1
 CRON
 STARTUP
 
@@ -71,12 +78,12 @@ startup_arg=$startup
 if command -v cygpath >/dev/null; then startup_arg=$(cygpath -w "$startup"); fi
 
 if ! exists compute addresses describe "$NAME" --region "$REGION"; then
-  g compute addresses create "$NAME" --region "$REGION"
+  g compute addresses create "$NAME" --region "$REGION" --network-tier=STANDARD
 fi
 
 if ! exists compute firewall-rules describe "$NAME-web"; then
   g compute firewall-rules create "$NAME-web" \
-    --allow tcp:80,tcp:443 --target-tags "$NAME"
+    --allow tcp:80,tcp:443,udp:443 --target-tags "$NAME"
 fi
 
 spot=()
@@ -88,8 +95,8 @@ if ! exists compute instances describe "$NAME" --zone "$ZONE"; then
   g compute instances create "$NAME" \
     --zone "$ZONE" --machine-type "$MACHINE" \
     --image-family debian-13 --image-project debian-cloud \
-    --boot-disk-size 20GB --boot-disk-type pd-balanced \
-    --address "$NAME" --tags "$NAME" \
+    --boot-disk-size 30GB --boot-disk-type pd-standard \
+    --address "$NAME" --network-tier=STANDARD --tags "$NAME" \
     --no-service-account --no-scopes \
     --metadata-from-file startup-script="$startup_arg" \
     "${spot[@]}"
@@ -111,12 +118,15 @@ cat <<EOF
 
 Created. External IP: $ip
 
-1. Point your domain's A record at $ip.
+1. In Cloudflare, add two A records at $ip: your host (demo.example.com)
+   and its wildcard (*.demo.example.com), for the tenant addresses. Whether
+   they may be proxied is explained at the top of compose.demo.yml.
 2. Wait a few minutes for the startup script to install Docker, then:
 
      gcloud compute ssh $NAME --project $PROJECT --zone $ZONE
      sudo git clone --depth 1 https://github.com/kaitoy/a2flow.git /opt/a2flow
      cd /opt/a2flow
      sudo nano .env      # the keys are listed at the top of compose.demo.yml
+     sudo chmod 600 .env
      sudo docker compose up -d
 EOF

@@ -53,8 +53,8 @@
 #     covers only one level, not *.demo.example.com, so a proxied tenant
 #     address fails its TLS handshake. Leave both records DNS only (grey cloud).
 #
-# The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills and
-# mcp-home every day and pulls the images again, so a newly pushed image goes
+# The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills, mcp-home
+# and mcp-tls every day and pulls the images again, so a newly pushed image goes
 # live at the next reset. caddy-data is kept: re-issuing the certificate daily
 # would run into Let's Encrypt's rate limits. Everything set below from .env
 # -- passwords, SMTP, the tenant limit -- is applied again on every start, so
