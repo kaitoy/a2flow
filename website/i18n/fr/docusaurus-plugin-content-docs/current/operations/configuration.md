@@ -22,7 +22,6 @@ Tous les paramètres ci-dessous sont des variables d'environnement. Le backend l
 | Variable | Valeur par défaut | Rôle |
 |---|---|---|
 | `BACKEND_BASE_URL` | `http://localhost:8000` | Destination vers laquelle le frontend transmet `/api/*` lorsqu'aucun proxy inverse ne l'achemine d'abord vers le backend (exécution sans conteneurs), et adresse à laquelle la page de documentation de l'API vérifie la session connectée. Lue une seule fois au démarrage du processus. Dans la pile Docker Compose, il s'agit de l'adresse du backend sur le réseau interne, et non d'une adresse publique |
-| `APP_PORT` | `3000` | Docker Compose uniquement : le port de l'hôte sur lequel l'application est publiée, c'est-à-dire le port du service `ingress`, qui sert à la fois les écrans et l'API. Sauf si `.env` définit `APP_BASE_URL`, la pile transmet comme URL de base `http://localhost:` suivi de ce port |
 | `OPENBAO_PORT` | `8200` | Docker Compose uniquement, avec `--profile openbao` : le port de l'hôte sur lequel l'interface d'OpenBao est publiée ; consultez [Essayer les secrets Vault avec OpenBao](../getting-started/docker-compose.md#openbao). A2Flow y accède dans tous les cas par le réseau interne |
 
 ## Base de données de l'application {#application-database}

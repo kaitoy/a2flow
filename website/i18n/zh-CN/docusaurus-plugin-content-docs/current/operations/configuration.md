@@ -22,7 +22,6 @@ sidebar_position: 2
 | 变量 | 默认值 | 作用 |
 |---|---|---|
 | `BACKEND_BASE_URL` | `http://localhost:8000` | 没有反向代理先把 `/api/*` 路由到后端时（不使用容器运行），前端转发 `/api/*` 的目标地址；API 文档页面也通过它检查已登录的会话。仅在进程启动时读取一次。在 Docker Compose 部署中，这是后端在内部网络上的地址，而不是公开地址 |
-| `APP_PORT` | `3000` | 仅限 Docker Compose：应用发布到主机上的端口，即同时提供界面和 API 的 `ingress` 服务的端口。除非在 `.env` 中设置了 `APP_BASE_URL`，否则会把 `http://localhost:` 加上此端口作为基础 URL 传入 |
 | `OPENBAO_PORT` | `8200` | 仅限 Docker Compose 且使用 `--profile openbao` 时：OpenBao 界面发布到主机上的端口，请参阅[使用 OpenBao 试用 Vault 密钥](../getting-started/docker-compose.md#openbao)。无论此值如何，A2Flow 都通过内部网络访问它 |
 
 ## 应用数据库 {#application-database}

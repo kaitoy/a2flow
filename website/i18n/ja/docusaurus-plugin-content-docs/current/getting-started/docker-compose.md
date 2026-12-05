@@ -12,9 +12,9 @@ echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env
 docker compose up --build
 ```
 
-[http://localhost:3000](http://localhost:3000) を開きます。データベースの中身は `pgdata` ボリュームに残るので、再起動しても消えません。
+[https://localhost](https://localhost) を開きます。証明書を発行した認証局を信頼するまで、ブラウザが証明書の警告を出します([HTTPS と証明書](#https)を参照)。データベースの中身は `pgdata` ボリュームに残るので、再起動しても消えません。
 
-`.env` の `APP_PORT` を設定すると、アプリを別のホスト側ポートで公開します。アプリのベース URL も自動でそれに合わせられます。ホスト名など別のアドレスでアプリを開かせたいときは、代わりに `.env` の `APP_BASE_URL` にそのアドレス(例 `http://a2flow.internal:3000`)を設定します。アプリが公開されるのは引き続き `APP_PORT` なので、アドレスにポートを書くときは `APP_PORT` も同じ値にしてください。
+アプリはポート 80 と 443 で公開されるので、マシン上のほかのものがこの 2 つを使っていてはいけません。テナントごとのアドレス(例 `https://acme.localhost`)でも開けます。
 
 ## 起動するコンテナ {#what-comes-up}
 
@@ -24,36 +24,36 @@ docker compose up --build
 | **backend** | エージェントと API |
 | **worker** | バックエンドが積んだ[通知メール](../guides/notifications.md#the-delivery-queue)を送ります |
 | **mcp-proxy** | 登録した [MCP サーバー](../guides/mcp-servers.md)を実行します。分けている理由は[登録したサーバーが動く場所](../architecture/mcp-gateway-and-proxy.md#the-sandbox)を参照してください |
-| **ingress** | ブラウザが話す入口。画面のリクエストはフロントエンドへ、API のリクエストはバックエンドへ直接送ります |
+| **caddy** | ブラウザが話す入口。アプリを HTTPS で公開します。[HTTPS と証明書](#https)を参照してください |
+| **ingress** | 画面のリクエストはフロントエンドへ、API のリクエストはバックエンドへ直接送ります |
 | **frontend** | 実際に操作する画面 |
-| **caddy** | `compose.https.yml` を使ったときだけ起動します。[HTTPS で公開する](#https)を参照してください |
 | **openbao** | `--profile openbao` を付けたときだけ起動します。[OpenBao で Vault 型シークレットを試す](#openbao)を参照してください |
 | **keycloak** | `--profile keycloak` を付けたときだけ起動します。[Keycloak でシングルサインオンを試す](#keycloak)を参照してください |
 
-外から到達できるのは ingress(`compose.https.yml` を使うときは代わりに Caddy、プロファイル指定時は OpenBao の UI と Keycloak も)だけで、残りは Docker の内部ネットワークでやり取りします。
+外から到達できるのは Caddy(プロファイル指定時は OpenBao の UI と Keycloak も)だけで、残りは Docker の内部ネットワークでやり取りします。
 
 初回の起動は 2 回目以降より時間がかかります。イメージのビルド、データベースのスキーマ作成に加えて、MCP プロキシがバックエンドから必要な証明書を受け取るまで待ってから受付を始めるためです。
 
-## HTTPS で公開する {#https}
+## HTTPS と証明書 {#https}
 
-`compose.https.yml` を追加すると、ingress の前に [Caddy](https://caddyserver.com/) が置かれます。Caddy がポート 80 と 443 で唯一の入口になり、`APP_BASE_URL` のアドレスの証明書を取得して、平文の HTTP を HTTPS にリダイレクトします。アドレスが `https://` なら、サインインの Cookie も Secure になり、[シングルサインオン](../guides/single-sign-on.md)の **リダイレクト URI** もこのアドレスから作られます。
+[Caddy](https://caddyserver.com/) が `APP_BASE_URL` のアドレス(未設定なら `https://localhost`)でアプリを公開し、その証明書を取得して、平文の HTTP を HTTPS にリダイレクトします。サインインの Cookie もこのアドレスによって Secure になり、[シングルサインオン](../guides/single-sign-on.md)の **リダイレクト URI** もこのアドレスから作られます。公開ホスト名で動かすときは `.env` に設定します。
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
-docker compose -f compose.yml -f compose.https.yml up --build
+docker compose up --build
 ```
 
-設定したアドレスを開きます。アドレスにポートは書けません。公開されるのは 80 と 443 だけで、ポート付きのアドレスでは Caddy が起動しません。その後の動きはホスト名によって変わります。
+アドレスにポートは書けません。公開されるのは 80 と 443 だけで、ポート付きのアドレスでは Caddy が起動しません。証明書の出どころはホスト名によって変わります。
 
 | `APP_BASE_URL` | 証明書 | 始める前に |
 |---|---|---|
 | 公開されたホスト名(例 `https://a2flow.example.com`) | Let's Encrypt から取得し、自動で更新します | そのホスト名の DNS をこのホストに向け、ポート 80 と 443 にインターネットから到達できるようにします |
-| 未設定(`https://localhost`) | Caddy が自分で作る認証局が発行します | 不要です。ただし、その認証局を信頼するまでブラウザが証明書の警告を出します(下記) |
+| 未設定(`https://localhost`) | Caddy が自分で作る認証局が発行します。`localhost` の下のテナントごとのアドレスの分も発行します | 不要です。ただし、その認証局を信頼するまでブラウザが証明書の警告を出します(下記) |
 
 ブラウザに `https://localhost` を信頼させるには、認証局のルート証明書を取り出して、OS かブラウザの信頼されたルート証明書に追加します。
 
 ```bash
-docker compose -f compose.yml -f compose.https.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 ```
 
 証明書とローカルの認証局は `caddy-data` ボリュームに保存されます。このボリュームは消さないでください。消すと証明書が発行し直され、信頼済みのルート証明書とも合わなくなります。
@@ -126,7 +126,7 @@ Keycloak は [http://keycloak.localhost:8180](http://keycloak.localhost:8180) �
 | 発行者 URL | `http://keycloak.localhost:8180/realms/a2flow` |
 | クライアント ID | `a2flow` |
 | クライアントシークレット | `a2flow-dev-secret` |
-| リダイレクト URI | `http://localhost:3000`(または `APP_BASE_URL`)と `https://localhost`。それぞれに A2Flow のコールバックのパスが続きます |
+| リダイレクト URI | `https://localhost`(または `APP_BASE_URL`)と `https://default.localhost`。それぞれに A2Flow のコールバックのパスが続きます |
 | グループクレーム | `groups` |
 | ユーザー | `alice` はグループ `a2flow-admins`、`bob` はグループ `a2flow-users` に所属します。どちらもパスワードは `password` です |
 

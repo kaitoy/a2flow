@@ -1,6 +1,6 @@
 # Public demo on one small VM: sign-up open, every visitor brings their own LLM
-# API key, and the database is wiped daily. Layered on top of compose.yml and
-# compose.https.yml; scripts/create-demo-vm.sh creates the VM it runs on.
+# API key, and the database is wiped daily. Layered on top of compose.yml;
+# scripts/create-demo-vm.sh creates the VM it runs on.
 #
 # 1. Build and push the images on your own machine (the VM never builds --
 #    a Next.js build does not fit in its memory):
@@ -21,7 +21,7 @@
 #
 # 2. On the VM, in the clone at /opt/a2flow, write .env:
 #
-#      COMPOSE_FILE=compose.yml:compose.https.yml:compose.demo.yml
+#      COMPOSE_FILE=compose.yml:compose.demo.yml
 #      DOCKERHUB_USER=<your Docker Hub user>
 #      APP_BASE_URL=https://a2flow-demo.example  # a zone of its own, see below
 #      CLOUDFLARE_API_TOKEN=...                # Zone:DNS:Edit on that zone only
@@ -159,7 +159,7 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
 
-# Replaces compose.https.yml's Caddyfile: the host and every tenant subdomain,
+# Replaces compose.yml's Caddyfile: the host and every tenant subdomain,
 # both through the Cloudflare DNS-01 challenge. Caddy keeps the Host header and
 # sets X-Forwarded-Proto on its own, and the ingress routes by path alone.
 #

@@ -38,7 +38,7 @@ HTTPS の背後に置くデプロイで必要な設定は 1 つです。`APP_BAS
 | API の呼び出しを許可する origin | その origin | `http://localhost:3000` だけ |
 | 通知メールとシングルサインオン | メールにアプリへのリンクが付き、シングルサインオンが使えます | メールはリンクなしで送られ、シングルサインオンは使えません |
 
-最初の 2 つは、`SESSION_COOKIE_SECURE` と `CORS_ORIGINS` で上書きもできます([設定リファレンス](./configuration.md#server-settings)を参照)。Docker Compose 構成には動作例があります。[HTTPS で公開する](../getting-started/docker-compose.md#https)の手順では、`ingress` サービスの前に TLS を終端するプロキシを置き、アドレスをバックエンドに渡します。
+最初の 2 つは、`SESSION_COOKIE_SECURE` と `CORS_ORIGINS` で上書きもできます([設定リファレンス](./configuration.md#server-settings)を参照)。Docker Compose 構成には動作例があります。`ingress` サービスの前で Caddy が TLS を終端し、アドレスをバックエンドに渡しています([HTTPS と証明書](../getting-started/docker-compose.md#https)を参照)。
 
 ## プロセス構成 {#process-layout}
 

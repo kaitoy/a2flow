@@ -16,17 +16,20 @@
 #   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:bedrock/global.anthropic.claude-sonnet-5-5\nSYSTEM_DEFAULT_LLM_API_KEY=<token>\n' > .env
 #   docker compose up --build
 #
-# The app is served at http://localhost:3000 by default. The browser talks
-# only to the `ingress` service (Envoy), which routes /api/* and
-# /openapi.json to the backend and everything else to the frontend -- one
-# origin, so the auth cookies stay same-origin, and the SSE streams never pass
-# through Node.js. Set APP_PORT in .env to publish the app on a different host
-# port. APP_BASE_URL below -- the address users open the app at, from which
-# the backend builds email links and the SSO redirect URI and derives its CORS
-# origin -- follows it unless .env sets APP_BASE_URL itself; Compose cannot
-# take the port back out of a URL, so a URL with another port needs APP_PORT
-# changed to match. To serve it over HTTPS instead, add the Caddy front in
-# compose.https.yml (see that file).
+# The app is served at https://localhost, and each tenant at
+# https://<tenant>.localhost. The browser talks only to the `caddy` service,
+# which terminates TLS and hands everything to the `ingress` service (Envoy);
+# that routes /api/* and /openapi.json to the backend and everything else to
+# the frontend -- one origin, so the auth cookies stay same-origin, and the SSE
+# streams never pass through Node.js. Ports 80 and 443 must be free on the
+# host.
+#
+# On localhost the certificate comes from Caddy's own local CA, so the browser
+# warns about it until that CA's root certificate is trusted -- see the
+# manual's "Run with Docker Compose" page. To serve a public host name instead,
+# set APP_BASE_URL in .env (e.g. https://a2flow.example.com, no port): Caddy
+# fetches a Let's Encrypt certificate for it, and the backend builds email
+# links, the SSO redirect URI, its CORS origin and Secure cookies from it.
 #
 # Optional OpenBao (a Vault-compatible secret store) to try the Vault
 # integration against, its data kept in the `db` service below:
@@ -90,7 +93,7 @@ services:
       DEMO_AZURE_TENANT_ID: ${DEMO_AZURE_TENANT_ID:-}
       DEMO_AZURE_CLIENT_ID: ${DEMO_AZURE_CLIENT_ID:-}
       DEMO_AZURE_CLIENT_SECRET: ${DEMO_AZURE_CLIENT_SECRET:-}
-      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:${APP_PORT:-3000}}
+      APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
       # Store of cloned skill repositories, one directory per published
       # revision. Durable state, not a cache: a workflow execution pins the
       # revision it started with. Scaling the backend past one replica requires
@@ -247,9 +250,9 @@ services:
       dockerfile: frontend/Dockerfile
     environment:
       # Internal Docker network address of the backend service above, on its
-      # Dockerfile-hardcoded port 8000. Unlike APP_PORT this never varies by
-      # deployment, so it's a plain literal rather than a ${VAR:-default} host
-      # override -- same style as DB_URL. Browser /api/* requests never get
+      # Dockerfile-hardcoded port 8000. This never varies by deployment, so
+      # it's a plain literal rather than a ${VAR:-default} host override --
+      # same style as DB_URL. Browser /api/* requests never get
       # here (`ingress` sends them to the backend); this is for the frontend's
       # own server-side calls, such as the API doc page's session check.
       BACKEND_BASE_URL: http://backend:8000
@@ -258,22 +261,65 @@ services:
       backend:
         condition: service_healthy
 
-  # The one published entry point. Routes by path on a single origin: /api/*
-  # and /openapi.json to the backend, everything else to the frontend. Keeping
-  # the long-lived SSE streams off the frontend is the point -- otherwise every
-  # open chat would hold a socket on the Node.js server. A production ingress
-  # or load balancer should route the same way; see the manual's Deployment
-  # page. No admin interface: nothing here needs it, and it must not be public.
+  # Routes by path on a single origin: /api/* and /openapi.json to the
+  # backend, everything else to the frontend. Keeping the long-lived SSE
+  # streams off the frontend is the point -- otherwise every open chat would
+  # hold a socket on the Node.js server. A production ingress or load balancer
+  # should route the same way; see the manual's Deployment page. No admin
+  # interface: nothing here needs it, and it must not be public. No published
+  # port either: the browser reaches it through `caddy`.
   ingress:
     image: envoyproxy/envoy:distroless-v1.40.2
     configs:
       - source: envoy
         target: /etc/envoy/envoy.yaml
-    ports:
-      - "${APP_PORT:-3000}:8080"
     depends_on:
       - backend
       - frontend
+
+  # The one published entry point: terminates TLS for APP_BASE_URL and forwards
+  # everything to `ingress`. SSE needs nothing extra here: reverse_proxy
+  # flushes text/event-stream immediately, compresses nothing without an
+  # `encode` directive, and has no read timeout by default.
+  caddy:
+    image: caddy:2.11.9
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
+    # The URL must carry no port: only 80 and 443 are published, and Compose
+    # cannot take a port back out of a URL to publish it. Caddy refuses to
+    # start on one rather than listening where nothing can reach it.
+    command:
+      - sh
+      - -c
+      - |
+        export APP_BASE_URL="$${APP_BASE_URL%/}"
+        # The bare host, for a Caddyfile that also serves *.<host> (compose.demo.yml).
+        export APP_HOST="$${APP_BASE_URL#*://}"
+        case "$$APP_HOST" in
+          *:*) echo "APP_BASE_URL must carry no port: $$APP_BASE_URL" >&2; exit 1 ;;
+        esac
+        # On localhost, Caddy's local CA also covers every tenant's address,
+        # <tenant>.localhost. A public host gets one Let's Encrypt certificate
+        # for itself only: a wildcard needs a DNS challenge (compose.demo.yml).
+        case "$$APP_HOST" in
+          localhost) export APP_SITES="localhost, *.localhost" ;;
+          *) export APP_SITES="$$APP_BASE_URL" ;;
+        esac
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "80:80" # ACME HTTP challenge, and the redirect to https
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      # Certificates and the local CA. Keep it: losing it re-issues every
+      # certificate and invalidates a local CA root already trusted.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - ingress
 
   # Creates the `openbao` database in `db` for the OpenBao service below, then
   # exits. A job rather than an init script because postgres runs those only on
@@ -412,6 +458,11 @@ configs:
                     - endpoint:
                         address:
                           socket_address: { address: frontend, port_value: 3000 }
+  caddyfile:
+    content: |
+      {$$APP_SITES} {
+        reverse_proxy ingress:8080
+      }
   openbao:
     content: |
       ui = true
@@ -429,8 +480,8 @@ configs:
       }
   # The `a2flow` realm for the `keycloak` service: a confidential client whose
   # ID tokens carry a `groups` claim (A2Flow's default groups claim), two groups,
-  # and one user in each. The first redirect URI follows APP_BASE_URL; the
-  # second is compose.https.yml's default address.
+  # and one user in each. The redirect URIs are APP_BASE_URL and the Default
+  # tenant's own address on localhost.
   keycloak-realm:
     content: |
       {
@@ -447,9 +498,8 @@ configs:
             "standardFlowEnabled": true,
             "directAccessGrantsEnabled": false,
             "redirectUris": [
-              "${APP_BASE_URL:-http://localhost:${APP_PORT:-3000}}/api/v1/auth/oidc/callback",
-              "http://default.localhost:${APP_PORT:-3000}/api/v1/auth/oidc/callback",
-              "https://localhost/api/v1/auth/oidc/callback"
+              "${APP_BASE_URL:-https://localhost}/api/v1/auth/oidc/callback",
+              "https://default.localhost/api/v1/auth/oidc/callback"
             ],
             "protocolMappers": [
               {
@@ -505,3 +555,5 @@ volumes:
   mcp-home:
   secret-key:
   openbao-unseal:
+  caddy-data:
+  caddy-config:

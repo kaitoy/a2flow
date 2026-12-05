@@ -38,7 +38,7 @@ HTTPS 뒤에 두는 배포에 필요한 설정은 하나입니다. `APP_BASE_URL
 | API 호출을 허용하는 오리진 | 그 오리진 | `http://localhost:3000`만 |
 | 알림 이메일과 싱글 사인온 | 이메일에 앱으로 돌아가는 링크가 붙고 싱글 사인온을 사용할 수 있습니다 | 이메일이 링크 없이 전송되고 싱글 사인온을 사용할 수 없습니다 |
 
-앞의 두 가지는 `SESSION_COOKIE_SECURE`와 `CORS_ORIGINS`로 덮어쓸 수도 있습니다. [구성 참조](./configuration.md#server-settings)를 참조하세요. Docker Compose 스택에 동작하는 예가 있습니다. [HTTPS로 제공하기](../getting-started/docker-compose.md#https)는 `ingress` 서비스 앞에 TLS를 종료하는 프록시를 두고 주소를 백엔드에 전달합니다.
+앞의 두 가지는 `SESSION_COOKIE_SECURE`와 `CORS_ORIGINS`로 덮어쓸 수도 있습니다. [구성 참조](./configuration.md#server-settings)를 참조하세요. Docker Compose 스택에 동작하는 예가 있습니다. `ingress` 서비스 앞에서 Caddy가 TLS를 종료하고 주소를 백엔드에 전달합니다. [HTTPS와 인증서](../getting-started/docker-compose.md#https)를 참조하세요.
 
 ## 프로세스 구성 {#process-layout}
 

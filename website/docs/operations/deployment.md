@@ -38,7 +38,7 @@ One setting decides what a deployment behind HTTPS needs: set `APP_BASE_URL` to 
 | Origins allowed to call the API | That origin | Only `http://localhost:3000` |
 | Notification email and single sign-on | Email links back into the app, and single sign-on can be used | Email is sent without links, and single sign-on is unavailable |
 
-`SESSION_COOKIE_SECURE` and `CORS_ORIGINS` can still override the first two — see [Configuration reference](./configuration.md#server-settings). The Docker Compose stack has a working example: [Serve over HTTPS](../getting-started/docker-compose.md#https) puts a TLS-terminating proxy in front of the `ingress` service and passes the address to the backend.
+`SESSION_COOKIE_SECURE` and `CORS_ORIGINS` can still override the first two — see [Configuration reference](./configuration.md#server-settings). The Docker Compose stack has a working example: Caddy terminates TLS in front of the `ingress` service and the address is passed to the backend — see [HTTPS and certificates](../getting-started/docker-compose.md#https).
 
 ## Process layout
 

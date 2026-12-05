@@ -22,7 +22,6 @@ Todos los ajustes siguientes son variables de entorno. El backend las lee de `ba
 | Variable | Valor predeterminado | Qué hace |
 |---|---|---|
 | `BACKEND_BASE_URL` | `http://localhost:8000` | Adónde reenvía el frontend `/api/*` cuando ningún proxy inverso lo dirige antes al backend (al trabajar sin contenedores), y dónde comprueba la sesión iniciada la página de documentación de la API. Se lee una vez al iniciar el proceso. En la pila de Docker Compose es la dirección del backend en la red interna, no una pública |
-| `APP_PORT` | `3000` | Solo para Docker Compose: el puerto del host en el que se publica la aplicación, es decir, el del servicio `ingress`, que sirve tanto las pantallas como la API. Salvo que `.env` defina `APP_BASE_URL`, la pila pasa como URL base `http://localhost:` seguido de este puerto |
 | `OPENBAO_PORT` | `8200` | Solo para Docker Compose, con `--profile openbao`: el puerto del host en el que se publica la interfaz de OpenBao; consulta [Probar secretos de Vault con OpenBao](../getting-started/docker-compose.md#openbao). A2Flow accede a él por la red interna en cualquier caso |
 
 ## Base de datos de la aplicación {#application-database}

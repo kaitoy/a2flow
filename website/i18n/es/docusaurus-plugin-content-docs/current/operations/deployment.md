@@ -38,7 +38,7 @@ Un solo ajuste decide lo que necesita un despliegue detrás de HTTPS: define `AP
 | Orígenes autorizados a llamar a la API | Ese origen | Solo `http://localhost:3000` |
 | Correo de notificación e inicio de sesión único | Los correos enlazan a la aplicación y el inicio de sesión único se puede usar | Los correos se envían sin enlaces y el inicio de sesión único no está disponible |
 
-`SESSION_COOKIE_SECURE` y `CORS_ORIGINS` aún pueden sustituir los dos primeros; consulta [Referencia de configuración](./configuration.md#server-settings). La pila de Docker Compose incluye un ejemplo funcional: [Servir por HTTPS](../getting-started/docker-compose.md#https) coloca un proxy que termina TLS delante del servicio `ingress` y pasa la dirección al backend.
+`SESSION_COOKIE_SECURE` y `CORS_ORIGINS` aún pueden sustituir los dos primeros; consulta [Referencia de configuración](./configuration.md#server-settings). La pila de Docker Compose incluye un ejemplo funcional: Caddy termina TLS delante del servicio `ingress` y la dirección se pasa al backend; consulta [HTTPS y certificados](../getting-started/docker-compose.md#https).
 
 ## Disposición de procesos {#process-layout}
 

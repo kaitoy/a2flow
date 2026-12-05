@@ -12,9 +12,9 @@ echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env
 docker compose up --build
 ```
 
-Ouvrez [http://localhost:3000](http://localhost:3000). Les données de la base sont conservées dans le volume `pgdata` d'un redémarrage à l'autre.
+Ouvrez [https://localhost](https://localhost). Le navigateur affiche un avertissement de certificat tant que vous ne faites pas confiance à l'autorité qui l'a émis — voir [HTTPS et certificats](#https). Les données de la base sont conservées dans le volume `pgdata` d'un redémarrage à l'autre.
 
-Définissez `APP_PORT` dans `.env` pour publier l'application sur un autre port de l'hôte ; l'URL de base de l'application le suit automatiquement. Pour que l'application s'ouvre à une autre adresse — un nom d'hôte, par exemple —, définissez plutôt `APP_BASE_URL` dans `.env` avec cette adresse, comme `http://a2flow.internal:3000`. L'application reste publiée sur `APP_PORT` : si cette adresse comporte un port, alignez `APP_PORT` dessus.
+L'application est servie sur les ports 80 et 443 : aucun autre programme de la machine ne doit les utiliser. Chaque tenant s'ouvre aussi à sa propre adresse, comme `https://acme.localhost`.
 
 ## Ce qui démarre {#what-comes-up}
 
@@ -24,36 +24,36 @@ Définissez `APP_PORT` dans `.env` pour publier l'application sur un autre port 
 | **backend** | L'agent et l'API |
 | **worker** | Envoie les [e-mails de notification](../guides/notifications.md#the-delivery-queue) mis en file d'attente par le backend |
 | **mcp-proxy** | Exécute les [serveurs MCP](../guides/mcp-servers.md) que vous enregistrez — voir [pourquoi il est séparé](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **ingress** | Le point d'entrée auquel s'adresse votre navigateur. Il transmet les requêtes des écrans au frontend et les requêtes d'API directement au backend |
+| **caddy** | Le point d'entrée auquel s'adresse votre navigateur. Il sert l'application en HTTPS — voir [HTTPS et certificats](#https) |
+| **ingress** | Il transmet les requêtes des écrans au frontend et les requêtes d'API directement au backend |
 | **frontend** | Les écrans que vous utilisez |
-| **caddy** | Uniquement avec `compose.https.yml` — voir [Servir en HTTPS](#https) |
 | **openbao** | Uniquement avec `--profile openbao` — voir [Essayer les secrets Vault avec OpenBao](#openbao) |
 | **keycloak** | Uniquement avec `--profile keycloak` — voir [Essayer l'authentification unique avec Keycloak](#keycloak) |
 
-Seul l'ingress — ou Caddy à sa place, avec `compose.https.yml` — (et, avec leurs profils, l'interface d'OpenBao et Keycloak) est accessible depuis l'extérieur ; les autres conteneurs communiquent entre eux sur le réseau interne de Docker.
+Seul Caddy (et, avec leurs profils, l'interface d'OpenBao et Keycloak) est accessible depuis l'extérieur ; les autres conteneurs communiquent entre eux sur le réseau interne de Docker.
 
 Le premier démarrage prend plus de temps que les suivants : les images sont construites, le schéma de la base de données est créé et le proxy MCP attend que le backend lui remette le certificat dont il a besoin avant d'accepter quoi que ce soit.
 
-## Servir en HTTPS {#https}
+## HTTPS et certificats {#https}
 
-Ajouter `compose.https.yml` place [Caddy](https://caddyserver.com/) devant l'ingress. Il devient le seul point d'entrée, sur les ports 80 et 443, obtient un certificat pour l'adresse de `APP_BASE_URL` et redirige le HTTP en clair vers HTTPS. Une adresse `https://` rend aussi les cookies de connexion sécurisés, et l'[authentification unique](../guides/single-sign-on.md) en dérive son **URI de redirection**.
+[Caddy](https://caddyserver.com/) sert l'application à l'adresse de `APP_BASE_URL` — `https://localhost` si elle n'est pas définie —, obtient un certificat pour elle et redirige le HTTP en clair vers HTTPS. Cette adresse rend aussi les cookies de connexion sécurisés, et l'[authentification unique](../guides/single-sign-on.md) en dérive son **URI de redirection**. Pour servir un nom d'hôte public, définissez-le dans `.env` :
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
-docker compose -f compose.yml -f compose.https.yml up --build
+docker compose up --build
 ```
 
-Ouvrez l'adresse que vous avez définie. Elle ne doit comporter aucun port : seuls 80 et 443 sont publiés, et Caddy refuse de démarrer sur une adresse qui en comporte un. La suite dépend du nom d'hôte :
+L'adresse ne doit comporter aucun port : seuls 80 et 443 sont publiés, et Caddy refuse de démarrer sur une adresse qui en comporte un. L'origine du certificat dépend du nom d'hôte :
 
 | `APP_BASE_URL` | Certificat | Avant de commencer |
 |---|---|---|
 | Un nom d'hôte public, comme `https://a2flow.example.com` | Obtenu auprès de Let's Encrypt et renouvelé automatiquement | Faites pointer le DNS du nom vers cet hôte et rendez les ports 80 et 443 accessibles depuis Internet |
-| Non défini (`https://localhost`) | Émis par une autorité de certification que Caddy crée pour lui-même | Rien, mais le navigateur affiche un avertissement de certificat tant que vous ne faites pas confiance à cette autorité (ci-dessous) |
+| Non défini (`https://localhost`) | Émis par une autorité de certification que Caddy crée pour lui-même, y compris pour l'adresse de chaque tenant sous `localhost` | Rien, mais le navigateur affiche un avertissement de certificat tant que vous ne faites pas confiance à cette autorité (ci-dessous) |
 
 Pour que le navigateur fasse confiance à `https://localhost`, copiez le certificat racine de l'autorité et ajoutez-le aux certificats racines de confiance de votre système d'exploitation ou de votre navigateur :
 
 ```bash
-docker compose -f compose.yml -f compose.https.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 ```
 
 Les certificats et l'autorité locale sont conservés dans le volume `caddy-data`. Gardez-le : le supprimer fait émettre de nouveaux certificats, et un certificat racine auquel vous faisiez déjà confiance ne correspond plus.
@@ -126,7 +126,7 @@ Il démarre avec ceci déjà en place :
 | URL de l'émetteur | `http://keycloak.localhost:8180/realms/a2flow` |
 | ID client | `a2flow` |
 | Secret client | `a2flow-dev-secret` |
-| URI de redirection | `http://localhost:3000` (ou votre `APP_BASE_URL`) et `https://localhost`, chacune suivie du chemin de retour d'A2Flow |
+| URI de redirection | `https://localhost` (ou votre `APP_BASE_URL`) et `https://default.localhost`, chacune suivie du chemin de retour d'A2Flow |
 | Claim de groupes | `groups` |
 | Utilisateurs | `alice` dans le groupe `a2flow-admins`, `bob` dans le groupe `a2flow-users`. Tous deux ont le mot de passe `password` |
 

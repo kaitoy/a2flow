@@ -9,7 +9,7 @@
 #
 #   docker build -t $DOCKERHUB_USER/a2flow-caddy caddy
 #
-# Keep the version in step with the caddy image in compose.https.yml.
+# Keep the version in step with the caddy image in compose.yml.
 FROM caddy:2.11.9-builder AS builder
 RUN xcaddy build \
     --with github.com/caddy-dns/cloudflare \

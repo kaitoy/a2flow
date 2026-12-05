@@ -58,8 +58,8 @@ the full picture.
 ## Quick start
 
 The whole stack — PostgreSQL, the backend, the outgoing-email worker, the MCP proxy, the
-frontend, and an Envoy ingress that routes `/api` straight to the backend — comes up with
-[compose.yml](compose.yml):
+frontend, an Envoy ingress that routes `/api` straight to the backend, and Caddy in front
+of it all for HTTPS — comes up with [compose.yml](compose.yml):
 
 ```bash
 echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env
@@ -67,7 +67,9 @@ docker compose up --build
 ```
 
 The first start takes longer than later ones: the images are built and the database
-schema is created. When it settles, open **<http://localhost:3000>**.
+schema is created. When it settles, open **<https://localhost>**. The browser warns about
+the certificate, issued by Caddy's own local authority, until you trust that authority — see
+[Run with Docker Compose](https://kaitoy.github.io/a2flow/docs/getting-started/docker-compose#https).
 
 Sign in as the seeded `admin` user. Its password comes from `ADMIN_PASSWORD` in `.env`;
 leave that unset and one is generated and printed to `docker compose logs backend` on

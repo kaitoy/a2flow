@@ -12,9 +12,9 @@ echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env
 docker compose up --build
 ```
 
-打开 [http://localhost:3000](http://localhost:3000)。数据库数据保存在 `pgdata` 卷中，重启后依然存在。
+打开 [https://localhost](https://localhost)。在信任签发证书的颁发机构之前，浏览器会显示证书警告，参阅 [HTTPS 与证书](#https)。数据库数据保存在 `pgdata` 卷中，重启后依然存在。
 
-在 `.env` 中设置 `APP_PORT`，即可把应用发布到主机上的其他端口；应用的基础 URL 会自动跟随此值。若要让应用以其他地址（例如某个主机名）打开，请改为在 `.env` 中把 `APP_BASE_URL` 设为该地址，例如 `http://a2flow.internal:3000`。应用仍发布在 `APP_PORT` 上，因此地址中带有端口时，请把 `APP_PORT` 设为相同的值。
+应用发布在 80 和 443 端口上，因此本机上不能有其他程序占用这两个端口。每个租户也可以通过自己的地址打开，例如 `https://acme.localhost`。
 
 ## 启动的容器 {#what-comes-up}
 
@@ -24,36 +24,36 @@ docker compose up --build
 | **backend** | 代理和 API |
 | **worker** | 发送后端排队的[通知邮件](../guides/notifications.md#the-delivery-queue) |
 | **mcp-proxy** | 运行您注册的 [MCP 服务器](../guides/mcp-servers.md)，参阅[为什么要单独运行](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **ingress** | 浏览器访问的入口。把界面请求发送给前端，把 API 请求直接发送给后端 |
+| **caddy** | 浏览器访问的入口。通过 HTTPS 提供应用，参阅 [HTTPS 与证书](#https) |
+| **ingress** | 把界面请求发送给前端，把 API 请求直接发送给后端 |
 | **frontend** | 您所操作的界面 |
-| **caddy** | 仅在使用 `compose.https.yml` 时启动，参阅[通过 HTTPS 提供服务](#https) |
 | **openbao** | 仅在使用 `--profile openbao` 时启动，参阅[使用 OpenBao 试用 Vault 密钥](#openbao) |
 | **keycloak** | 仅在使用 `--profile keycloak` 时启动，参阅[使用 Keycloak 试用单点登录](#keycloak) |
 
-只有 ingress（使用 `compose.https.yml` 时改为 Caddy；启用相应 profile 时还有 OpenBao 的 UI 和 Keycloak）可以从外部访问；其余容器通过 Docker 内部网络相互通信。
+只有 Caddy（启用相应 profile 时还有 OpenBao 的 UI 和 Keycloak）可以从外部访问；其余容器通过 Docker 内部网络相互通信。
 
 首次启动比之后的启动耗时更长：需要构建镜像、创建数据库架构，而且 MCP 代理服务器要等后端发给它所需的证书之后才会开始接受请求。
 
-## 通过 HTTPS 提供服务 {#https}
+## HTTPS 与证书 {#https}
 
-加上 `compose.https.yml` 后，[Caddy](https://caddyserver.com/) 会放在 ingress 前面。它成为唯一的入口，监听 80 和 443 端口，为 `APP_BASE_URL` 中的地址获取证书，并把明文 HTTP 重定向到 HTTPS。地址为 `https://` 时，登录用的 Cookie 也会带上 Secure，[单点登录](../guides/single-sign-on.md)的**重定向 URI** 也由它生成。
+[Caddy](https://caddyserver.com/) 在 `APP_BASE_URL` 中的地址（未设置时为 `https://localhost`）上提供应用，为其获取证书，并把明文 HTTP 重定向到 HTTPS。登录用的 Cookie 也因这个地址而带上 Secure，[单点登录](../guides/single-sign-on.md)的**重定向 URI** 也由它生成。若要以公网主机名提供服务，请在 `.env` 中设置：
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
-docker compose -f compose.yml -f compose.https.yml up --build
+docker compose up --build
 ```
 
-打开你设置的地址。地址中不能带端口：只发布了 80 和 443，地址带端口时 Caddy 不会启动。之后的行为取决于主机名：
+地址中不能带端口：只发布了 80 和 443，地址带端口时 Caddy 不会启动。证书的来源取决于主机名：
 
 | `APP_BASE_URL` | 证书 | 开始之前 |
 |---|---|---|
 | 公网主机名，例如 `https://a2flow.example.com` | 从 Let's Encrypt 获取并自动续期 | 将该名称的 DNS 指向本主机，并确保 80 和 443 端口可从互联网访问 |
-| 未设置（`https://localhost`） | 由 Caddy 自行创建的证书颁发机构签发 | 无需准备，但在信任该颁发机构之前，浏览器会显示证书警告（见下文） |
+| 未设置（`https://localhost`） | 由 Caddy 自行创建的证书颁发机构签发，`localhost` 下各租户的地址也一并签发 | 无需准备，但在信任该颁发机构之前，浏览器会显示证书警告（见下文） |
 
 要让浏览器信任 `https://localhost`，请取出该颁发机构的根证书，并添加到操作系统或浏览器的受信任根证书中：
 
 ```bash
-docker compose -f compose.yml -f compose.https.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 ```
 
 证书和本地颁发机构保存在 `caddy-data` 卷中。请保留它：删除后会重新签发证书，已经信任的根证书也将不再匹配。
@@ -126,7 +126,7 @@ Keycloak 发布在 [http://keycloak.localhost:8180](http://keycloak.localhost:81
 | 颁发者 URL | `http://keycloak.localhost:8180/realms/a2flow` |
 | 客户端 ID | `a2flow` |
 | 客户端密钥 | `a2flow-dev-secret` |
-| 重定向 URI | `http://localhost:3000`（或你的 `APP_BASE_URL`）和 `https://localhost`，后面各自接 A2Flow 的回调路径 |
+| 重定向 URI | `https://localhost`（或你的 `APP_BASE_URL`）和 `https://default.localhost`，后面各自接 A2Flow 的回调路径 |
 | 组声明 | `groups` |
 | 用户 | `alice` 属于组 `a2flow-admins`，`bob` 属于组 `a2flow-users`。两人的密码都是 `password` |
 

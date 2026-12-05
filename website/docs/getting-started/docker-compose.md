@@ -12,9 +12,9 @@ echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Database data persists in the `pgdata` volume across restarts.
+Open [https://localhost](https://localhost). The browser warns about the certificate until you trust the authority that issued it — see [HTTPS and certificates](#https). Database data persists in the `pgdata` volume across restarts.
 
-Set `APP_PORT` in `.env` to publish the app on a different host port; the app's base URL follows it automatically. To have the app address itself differently — by a host name, say — set `APP_BASE_URL` in `.env` to that address instead, such as `http://a2flow.internal:3000`. The app is still published on `APP_PORT`, so when that address carries a port, set `APP_PORT` to match.
+The app is served on ports 80 and 443, so nothing else on the machine may be using them. Each tenant can also be opened at its own address, such as `https://acme.localhost`.
 
 ## What comes up
 
@@ -24,36 +24,36 @@ Set `APP_PORT` in `.env` to publish the app on a different host port; the app's 
 | **backend** | The agent and the API |
 | **worker** | Sends the [notification email](../guides/notifications.md#the-delivery-queue) the backend queues |
 | **mcp-proxy** | Runs the [MCP servers](../guides/mcp-servers.md) you register — see [why it is separate](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **ingress** | The entry point your browser talks to. Sends the screens' requests to the frontend and API requests straight to the backend |
+| **caddy** | The entry point your browser talks to. Serves the app over HTTPS — see [HTTPS and certificates](#https) |
+| **ingress** | Sends the screens' requests to the frontend and API requests straight to the backend |
 | **frontend** | The screens you use |
-| **caddy** | Only with `compose.https.yml` — see [Serve over HTTPS](#https) |
 | **openbao** | Only with `--profile openbao` — see [Try Vault secrets with OpenBao](#openbao) |
 | **keycloak** | Only with `--profile keycloak` — see [Try single sign-on with Keycloak](#keycloak) |
 
-Only the ingress — or Caddy in its place, with `compose.https.yml` — (and, with their profiles, OpenBao's UI and Keycloak) is reachable from outside; the rest talk to each other on Docker's internal network.
+Only Caddy (and, with their profiles, OpenBao's UI and Keycloak) is reachable from outside; the rest talk to each other on Docker's internal network.
 
 The first start takes longer than later ones: the images are built, the database schema is created, and the MCP proxy waits for the backend to hand it the certificate it needs before it will accept anything.
 
-## Serve over HTTPS {#https}
+## HTTPS and certificates {#https}
 
-Adding `compose.https.yml` puts [Caddy](https://caddyserver.com/) in front of the ingress. It takes over as the only entry point, on ports 80 and 443, obtains a certificate for the address in `APP_BASE_URL`, and redirects plain HTTP to HTTPS. An `https://` address also makes the sign-in cookies secure, and [single sign-on](../guides/single-sign-on.md) builds its **Redirect URI** from it.
+[Caddy](https://caddyserver.com/) serves the app at the address in `APP_BASE_URL` — `https://localhost` when it is not set — obtains a certificate for it, and redirects plain HTTP to HTTPS. The address also makes the sign-in cookies secure, and [single sign-on](../guides/single-sign-on.md) builds its **Redirect URI** from it. To serve a public host name, set it in `.env`:
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
-docker compose -f compose.yml -f compose.https.yml up --build
+docker compose up --build
 ```
 
-Open the address you set. It must carry no port — only 80 and 443 are published, and Caddy refuses to start on an address with one. What happens next depends on the host name:
+The address must carry no port — only 80 and 443 are published, and Caddy refuses to start on an address with one. Where the certificate comes from depends on the host name:
 
 | `APP_BASE_URL` | Certificate | Before you start |
 |---|---|---|
 | A public host name, such as `https://a2flow.example.com` | Obtained from Let's Encrypt and renewed automatically | Point the name's DNS at this host and make ports 80 and 443 reachable from the internet |
-| Not set (`https://localhost`) | Issued by a certificate authority Caddy creates for itself | Nothing — but the browser warns about the certificate until you trust that authority (below) |
+| Not set (`https://localhost`) | Issued by a certificate authority Caddy creates for itself, also for every tenant's address under `localhost` | Nothing — but the browser warns about the certificate until you trust that authority (below) |
 
 To make the browser trust `https://localhost`, copy out the authority's root certificate and add it to your operating system's or browser's trusted root certificates:
 
 ```bash
-docker compose -f compose.yml -f compose.https.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 ```
 
 Certificates and the local authority live in the `caddy-data` volume. Keep it: deleting it issues new certificates, and a root certificate you already trusted stops matching.
@@ -126,7 +126,7 @@ It comes up with this already in place:
 | Issuer URL | `http://keycloak.localhost:8180/realms/a2flow` |
 | Client ID | `a2flow` |
 | Client secret | `a2flow-dev-secret` |
-| Redirect URIs | `http://localhost:3000` (or your `APP_BASE_URL`) and `https://localhost`, each followed by A2Flow's callback path |
+| Redirect URIs | `https://localhost` (or your `APP_BASE_URL`) and `https://default.localhost`, each followed by A2Flow's callback path |
 | Groups claim | `groups` |
 | Users | `alice` in group `a2flow-admins`, `bob` in group `a2flow-users`. Both have the password `password` |
 

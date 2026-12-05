@@ -38,7 +38,7 @@ SSE 代理路由（`POST /api/v1/workflow-executions/{id}/agent` 和 `POST /api/
 | 允许调用 API 的源 | 该源 | 仅 `http://localhost:3000` |
 | 通知邮件和单点登录 | 邮件带有返回应用的链接，可以使用单点登录 | 邮件不带链接，单点登录无法使用 |
 
-前两项仍可用 `SESSION_COOKIE_SECURE` 和 `CORS_ORIGINS` 覆盖，请参阅[配置参考](./configuration.md#server-settings)。Docker Compose 栈中有一个可用的示例：[通过 HTTPS 提供服务](../getting-started/docker-compose.md#https)在 `ingress` 服务前放置一个终止 TLS 的代理，并把地址传给后端。
+前两项仍可用 `SESSION_COOKIE_SECURE` 和 `CORS_ORIGINS` 覆盖，请参阅[配置参考](./configuration.md#server-settings)。Docker Compose 栈中有一个可用的示例：Caddy 在 `ingress` 服务前终止 TLS，并把地址传给后端，参阅 [HTTPS 与证书](../getting-started/docker-compose.md#https)。
 
 ## 进程布局 {#process-layout}
 

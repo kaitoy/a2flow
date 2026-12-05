@@ -12,9 +12,9 @@ echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env
 docker compose up --build
 ```
 
-[http://localhost:3000](http://localhost:3000)을 엽니다. 데이터베이스의 데이터는 `pgdata` 볼륨에 저장되므로 다시 시작해도 유지됩니다.
+[https://localhost](https://localhost)를 엽니다. 인증서를 발급한 인증 기관을 신뢰하기 전까지 브라우저가 인증서 경고를 표시합니다([HTTPS와 인증서](#https) 참조). 데이터베이스의 데이터는 `pgdata` 볼륨에 저장되므로 다시 시작해도 유지됩니다.
 
-`.env`에 `APP_PORT`를 설정하면 앱을 다른 호스트 포트로 공개합니다. 앱의 기본 URL도 자동으로 이를 따릅니다. 호스트 이름 등 다른 주소로 앱을 열게 하려면, 대신 `.env`의 `APP_BASE_URL`에 그 주소(예: `http://a2flow.internal:3000`)를 설정합니다. 앱은 계속 `APP_PORT`로 공개되므로, 주소에 포트를 쓸 때는 `APP_PORT`도 같은 값으로 맞추세요.
+앱은 포트 80과 443으로 공개되므로, 머신의 다른 프로그램이 이 두 포트를 쓰고 있으면 안 됩니다. 테넌트마다 자체 주소(예: `https://acme.localhost`)로도 열 수 있습니다.
 
 ## 시작되는 컨테이너 {#what-comes-up}
 
@@ -24,36 +24,36 @@ docker compose up --build
 | **backend** | 에이전트와 API |
 | **worker** | 백엔드가 대기열에 넣은 [알림 이메일](../guides/notifications.md#the-delivery-queue)을 보냅니다 |
 | **mcp-proxy** | 등록한 [MCP 서버](../guides/mcp-servers.md)를 실행합니다. [분리된 이유](../architecture/mcp-gateway-and-proxy.md#the-sandbox)를 참조하세요 |
-| **ingress** | 브라우저가 통신하는 진입점입니다. 화면 요청은 프런트엔드로, API 요청은 백엔드로 바로 보냅니다 |
+| **caddy** | 브라우저가 통신하는 진입점입니다. 앱을 HTTPS로 제공합니다. [HTTPS와 인증서](#https)를 참조하세요 |
+| **ingress** | 화면 요청은 프런트엔드로, API 요청은 백엔드로 바로 보냅니다 |
 | **frontend** | 사용자가 보는 화면 |
-| **caddy** | `compose.https.yml`을 사용할 때만 시작됩니다. [HTTPS로 제공하기](#https)를 참조하세요 |
 | **openbao** | `--profile openbao`를 지정한 경우에만 시작됩니다. [OpenBao로 Vault 시크릿 사용해 보기](#openbao)를 참조하세요 |
 | **keycloak** | `--profile keycloak`를 지정한 경우에만 시작됩니다. [Keycloak으로 싱글 사인온 사용해 보기](#keycloak)를 참조하세요 |
 
-외부에서 접근할 수 있는 것은 ingress(`compose.https.yml`을 사용하면 대신 Caddy, 프로필을 지정한 경우 OpenBao UI와 Keycloak도)뿐이며, 나머지는 Docker 내부 네트워크에서 서로 통신합니다.
+외부에서 접근할 수 있는 것은 Caddy(프로필을 지정한 경우 OpenBao UI와 Keycloak도)뿐이며, 나머지는 Docker 내부 네트워크에서 서로 통신합니다.
 
 처음 시작할 때는 이후보다 시간이 더 걸립니다. 이미지를 빌드하고 데이터베이스 스키마를 만들어야 하며, MCP 프록시는 필요한 인증서를 백엔드에서 받을 때까지 기다린 뒤에야 요청을 받기 때문입니다.
 
-## HTTPS로 제공하기 {#https}
+## HTTPS와 인증서 {#https}
 
-`compose.https.yml`을 추가하면 ingress 앞에 [Caddy](https://caddyserver.com/)가 놓입니다. Caddy가 포트 80과 443에서 유일한 진입점이 되어 `APP_BASE_URL` 주소의 인증서를 받고, 평문 HTTP를 HTTPS로 리디렉션합니다. 주소가 `https://`이면 로그인 쿠키에도 Secure가 붙고, [싱글 사인온](../guides/single-sign-on.md)의 **리디렉션 URI**도 이 주소로 만들어집니다.
+[Caddy](https://caddyserver.com/)가 `APP_BASE_URL` 주소(설정하지 않으면 `https://localhost`)로 앱을 제공하고, 그 인증서를 받으며, 평문 HTTP를 HTTPS로 리디렉션합니다. 이 주소로 로그인 쿠키에도 Secure가 붙고, [싱글 사인온](../guides/single-sign-on.md)의 **리디렉션 URI**도 이 주소로 만들어집니다. 공개 호스트 이름으로 제공하려면 `.env`에 설정합니다.
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
-docker compose -f compose.yml -f compose.https.yml up --build
+docker compose up --build
 ```
 
-설정한 주소를 엽니다. 주소에 포트는 쓸 수 없습니다. 공개되는 포트는 80과 443뿐이며, 포트가 붙은 주소로는 Caddy가 시작되지 않습니다. 그다음 동작은 호스트 이름에 따라 달라집니다.
+주소에 포트는 쓸 수 없습니다. 공개되는 포트는 80과 443뿐이며, 포트가 붙은 주소로는 Caddy가 시작되지 않습니다. 인증서를 어디서 받는지는 호스트 이름에 따라 달라집니다.
 
 | `APP_BASE_URL` | 인증서 | 시작하기 전에 |
 |---|---|---|
 | 공개 호스트 이름(예: `https://a2flow.example.com`) | Let's Encrypt에서 받고 자동으로 갱신합니다 | 이름의 DNS가 이 호스트를 가리키게 하고, 인터넷에서 포트 80과 443에 접근할 수 있게 합니다 |
-| 설정하지 않음(`https://localhost`) | Caddy가 직접 만든 인증 기관이 발급합니다 | 필요 없습니다. 다만 그 인증 기관을 신뢰하기 전까지 브라우저가 인증서 경고를 표시합니다(아래 참조) |
+| 설정하지 않음(`https://localhost`) | Caddy가 직접 만든 인증 기관이 발급합니다. `localhost` 아래 테넌트별 주소의 인증서도 발급합니다 | 필요 없습니다. 다만 그 인증 기관을 신뢰하기 전까지 브라우저가 인증서 경고를 표시합니다(아래 참조) |
 
 브라우저가 `https://localhost`를 신뢰하게 하려면 인증 기관의 루트 인증서를 꺼내 운영 체제나 브라우저의 신뢰할 수 있는 루트 인증서에 추가합니다.
 
 ```bash
-docker compose -f compose.yml -f compose.https.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
 ```
 
 인증서와 로컬 인증 기관은 `caddy-data` 볼륨에 저장됩니다. 이 볼륨은 지우지 마세요. 지우면 인증서가 새로 발급되고, 이미 신뢰한 루트 인증서와 더 이상 맞지 않게 됩니다.
@@ -126,7 +126,7 @@ Keycloak은 [http://keycloak.localhost:8180](http://keycloak.localhost:8180)에 
 | 발급자 URL | `http://keycloak.localhost:8180/realms/a2flow` |
 | 클라이언트 ID | `a2flow` |
 | 클라이언트 시크릿 | `a2flow-dev-secret` |
-| 리디렉션 URI | `http://localhost:3000`(또는 `APP_BASE_URL`)과 `https://localhost`. 각각 뒤에 A2Flow의 콜백 경로가 붙습니다 |
+| 리디렉션 URI | `https://localhost`(또는 `APP_BASE_URL`)와 `https://default.localhost`. 각각 뒤에 A2Flow의 콜백 경로가 붙습니다 |
 | 그룹 클레임 | `groups` |
 | 사용자 | `alice`는 그룹 `a2flow-admins`, `bob`은 그룹 `a2flow-users`에 속합니다. 두 사람 모두 비밀번호는 `password`입니다 |
 
