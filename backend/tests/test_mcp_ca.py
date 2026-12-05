@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from sqlalchemy.exc import IntegrityError
@@ -78,6 +79,8 @@ async def test_load_or_create_generates_the_root_on_first_use(
 
     assert await _count_authorities(engine) == 1
     assert isinstance(ca.private_key, ec.EllipticCurvePrivateKey)
+    assert isinstance(ca.private_key.curve, ec.SECP384R1)
+    assert isinstance(ca.certificate.signature_hash_algorithm, hashes.SHA384)
     assert ca.certificate.subject == ca.certificate.issuer
 
 

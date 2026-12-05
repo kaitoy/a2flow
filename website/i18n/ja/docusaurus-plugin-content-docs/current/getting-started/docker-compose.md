@@ -52,7 +52,7 @@ docker compose up --build
 ブラウザに `https://localhost` を信頼させるには、認証局のルート証明書を取り出して、OS かブラウザの信頼されたルート証明書に追加します。
 
 ```bash
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/a2flow-ca/root.crt .
 ```
 
 証明書とローカルの認証局は `caddy-data` ボリュームに保存されます。このボリュームは消さないでください。消すと証明書が発行し直され、信頼済みのルート証明書とも合わなくなります。

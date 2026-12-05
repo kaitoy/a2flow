@@ -52,7 +52,7 @@ docker compose up --build
 要让浏览器信任 `https://localhost`，请取出该颁发机构的根证书，并添加到操作系统或浏览器的受信任根证书中：
 
 ```bash
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/a2flow-ca/root.crt .
 ```
 
 证书和本地颁发机构保存在 `caddy-data` 卷中。请保留它：删除后会重新签发证书，已经信任的根证书也将不再匹配。

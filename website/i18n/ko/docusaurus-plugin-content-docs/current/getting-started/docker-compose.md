@@ -52,7 +52,7 @@ docker compose up --build
 브라우저가 `https://localhost`를 신뢰하게 하려면 인증 기관의 루트 인증서를 꺼내 운영 체제나 브라우저의 신뢰할 수 있는 루트 인증서에 추가합니다.
 
 ```bash
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/a2flow-ca/root.crt .
 ```
 
 인증서와 로컬 인증 기관은 `caddy-data` 볼륨에 저장됩니다. 이 볼륨은 지우지 마세요. 지우면 인증서가 새로 발급되고, 이미 신뢰한 루트 인증서와 더 이상 맞지 않게 됩니다.

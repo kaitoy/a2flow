@@ -52,7 +52,7 @@ The address must carry no port — only 80 and 443 are published, and Caddy refu
 To make the browser trust `https://localhost`, copy out the authority's root certificate and add it to your operating system's or browser's trusted root certificates:
 
 ```bash
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/a2flow-ca/root.crt .
 ```
 
 Certificates and the local authority live in the `caddy-data` volume. Keep it: deleting it issues new certificates, and a root certificate you already trusted stops matching.

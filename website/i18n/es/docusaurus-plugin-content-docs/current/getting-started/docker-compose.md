@@ -52,7 +52,7 @@ La dirección no puede llevar puerto: solo se publican el 80 y el 443, y Caddy n
 Para que el navegador confíe en `https://localhost`, copia el certificado raíz de la autoridad y añádelo a los certificados raíz de confianza de tu sistema operativo o navegador:
 
 ```bash
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
+docker compose cp caddy:/data/a2flow-ca/root.crt .
 ```
 
 Los certificados y la autoridad local se guardan en el volumen `caddy-data`. Consérvalo: si lo eliminas, se emiten certificados nuevos y el certificado raíz en el que ya confiabas deja de coincidir.

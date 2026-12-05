@@ -293,6 +293,39 @@ services:
           localhost) export APP_SITES="localhost, *.localhost" ;;
           *) export APP_SITES="$$APP_BASE_URL" ;;
         esac
+        # The local CA's root and intermediate, made once on ECDSA P-384:
+        # Caddy has no setting for the key type of the CA it generates itself,
+        # which is P-256 -- the curve Chrome stops trusting in a CA key in 2027.
+        # The Caddyfile's `pki` block points Caddy at these instead. Caddy does
+        # not renew an intermediate it was handed, so both last ten years.
+        # intermediate.crt is moved into place last, so its presence means a
+        # finished CA.
+        ca=/data/a2flow-ca
+        if [ ! -f "$$ca/intermediate.crt" ]; then
+          (
+            set -e
+            apk add --no-cache openssl >/dev/null
+            mkdir -p "$$ca"
+            cd "$$ca"
+            openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out root.key
+            openssl req -x509 -new -key root.key -sha384 -days 3650 \
+              -subj "/CN=A2Flow Local CA Root" \
+              -addext "basicConstraints=critical,CA:TRUE" \
+              -addext "keyUsage=critical,keyCertSign,cRLSign" \
+              -out root.crt
+            openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out intermediate.key
+            printf '%s\n' \
+              "basicConstraints=critical,CA:TRUE,pathlen:0" \
+              "keyUsage=critical,digitalSignature,keyCertSign,cRLSign" \
+              "subjectKeyIdentifier=hash" \
+              "authorityKeyIdentifier=keyid:always" > intermediate.ext
+            openssl req -new -key intermediate.key -subj "/CN=A2Flow Local CA Intermediate" \
+              | openssl x509 -req -CA root.crt -CAkey root.key -sha384 -days 3650 \
+                  -extfile intermediate.ext -out intermediate.tmp
+            rm intermediate.ext
+            mv intermediate.tmp intermediate.crt
+          ) || exit 1
+        fi
         exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     ports:
       - "80:80" # ACME HTTP challenge, and the redirect to https
@@ -396,8 +429,26 @@ configs:
   # read timeout by default, so an agent run is never cut off mid-turn.
   # /api-doc does not match /api/* and goes to the frontend, which serves that
   # page.
+  # Every key on ECDSA P-384, not Caddy's default P-256: the certificates'
+  # (`key_type`) and the local CA's, which the caddy service's command makes.
   caddyfile:
     content: |
+      {
+        key_type p384
+        pki {
+          ca local {
+            root {
+              cert /data/a2flow-ca/root.crt
+              key /data/a2flow-ca/root.key
+            }
+            intermediate {
+              cert /data/a2flow-ca/intermediate.crt
+              key /data/a2flow-ca/intermediate.key
+            }
+          }
+        }
+      }
+
       {$$APP_SITES} {
         @backend path /api/* /openapi.json
         reverse_proxy @backend backend:8000

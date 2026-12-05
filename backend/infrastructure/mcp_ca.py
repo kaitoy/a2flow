@@ -16,7 +16,7 @@ generates one.
 **No process-wide cache.** The active root is read from the database on every
 use rather than memoized. Multi-replica deployments on PostgreSQL are
 explicitly supported (see ``backend/README.md``), so a cached root would go
-stale the moment rotation is implemented, and loading a P-256 key is cheap
+stale the moment rotation is implemented, and loading a P-384 key is cheap
 enough that the query dominates either way.
 
 **Living where it does.** This module sits in ``infrastructure`` next to
@@ -45,14 +45,17 @@ from repositories.mcp_ca import McpCertificateAuthorityRepository
 
 logger = logging.getLogger(__name__)
 
-#: Curve used for both the root and every leaf. P-256 is the curve every current
-#: TLS stack accepts, which matters because leaves carry the ``clientAuth``
+#: Curve used for both the root and every leaf. P-384 rather than P-256: Chrome
+#: stops trusting P-256 CA keys in 2027 and Mozilla is moving off it, so the
+#: root starts on the curve that outlasts that. Every current TLS stack still
+#: accepts P-384, which matters because leaves carry the ``clientAuth``
 #: extended key usage so they can be presented over mTLS unchanged once the
 #: gateway is lifted to an HTTP endpoint.
-CURVE = ec.SECP256R1()
+CURVE = ec.SECP384R1()
 
-#: Hash used for every signature this module produces or verifies.
-HASH_ALGORITHM = hashes.SHA256()
+#: Hash used for every signature this module produces or verifies, matched to
+#: :data:`CURVE`'s strength.
+HASH_ALGORITHM = hashes.SHA384()
 
 
 class McpCaError(Exception):
@@ -82,7 +85,7 @@ class RootCertificateAuthority:
 
 
 def generate_key() -> ec.EllipticCurvePrivateKey:
-    """Generate a fresh P-256 private key.
+    """Generate a fresh P-384 private key.
 
     Returns:
         A new elliptic-curve private key on :data:`CURVE`.
