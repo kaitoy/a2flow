@@ -147,10 +147,6 @@ services:
     restart: unless-stopped
     mem_limit: 384m
 
-  ingress:
-    restart: unless-stopped
-    mem_limit: 128m
-
   caddy:
     image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-caddy:${IMAGE_TAG:-latest}
     restart: unless-stopped
@@ -161,7 +157,7 @@ services:
 
 # Replaces compose.yml's Caddyfile: the host and every tenant subdomain,
 # both through the Cloudflare DNS-01 challenge. Caddy keeps the Host header and
-# sets X-Forwarded-Proto on its own, and the ingress routes by path alone.
+# sets X-Forwarded-Proto on its own, and routes by path as compose.yml's does.
 #
 # Sign-up is open to anyone, and the backend only throttles per email address,
 # so Caddy also caps sign-up requests per client address. The client address is
@@ -194,5 +190,7 @@ configs:
             window 10m
           }
         }
-        reverse_proxy ingress:8080
+        @backend path /api/* /openapi.json
+        reverse_proxy @backend backend:8000
+        reverse_proxy frontend:3000
       }

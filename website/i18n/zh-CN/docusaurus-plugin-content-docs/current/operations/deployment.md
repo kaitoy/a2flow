@@ -10,7 +10,7 @@ sidebar_position: 1
 ![架构图：浏览器访问反向代理，反向代理将 API 请求（/api/*）直接路由到后端 API，将页面请求路由到前端；后端 API 同时运行邮件工作进程，并访问持久状态（数据库、技能存储库、加密密钥）、外部服务（LLM 提供商、MCP 服务器）和 SMTP 中继。](./img/deployment-topology.svg#gh-light-mode-only)
 ![架构图：浏览器访问反向代理，反向代理将 API 请求（/api/*）直接路由到后端 API，将页面请求路由到前端；后端 API 同时运行邮件工作进程，并访问持久状态（数据库、技能存储库、加密密钥）、外部服务（LLM 提供商、MCP 服务器）和 SMTP 中继。](./img/deployment-topology-dark.svg#gh-dark-mode-only)
 
-浏览器只与一个源通信，由反向代理按路径进行路由：`/api/*` 和 `/openapi.json` 路由到后端，其余全部路由到前端。两者位于同一域名下，因此认证 Cookie 仍是第一方 Cookie，而且每个打开的聊天的长连接流都会直接到达后端，不经过前端。`compose.yml` 中的 `ingress` 服务（Envoy）就是这种路由方式的可用示例。
+浏览器只与一个源通信，由反向代理按路径进行路由：`/api/*` 和 `/openapi.json` 路由到后端，其余全部路由到前端。两者位于同一域名下，因此认证 Cookie 仍是第一方 Cookie，而且每个打开的聊天的长连接流都会直接到达后端，不经过前端。`compose.yml` 中的 `caddy` 服务就是这种路由方式的可用示例。
 
 如果没有这条路由，则由前端自行把 `/api/*` 转发到后端，不使用容器运行时就是这样。行为相同，但每个打开的聊天都还会占用前端的一个连接，因此前端也必须随并发聊天数量进行扩展。这里提到的每个变量都在[配置参考](./configuration.md)中有说明。
 
@@ -38,7 +38,7 @@ SSE 代理路由（`POST /api/v1/workflow-executions/{id}/agent` 和 `POST /api/
 | 允许调用 API 的源 | 该源 | 仅 `http://localhost:3000` |
 | 通知邮件和单点登录 | 邮件带有返回应用的链接，可以使用单点登录 | 邮件不带链接，单点登录无法使用 |
 
-前两项仍可用 `SESSION_COOKIE_SECURE` 和 `CORS_ORIGINS` 覆盖，请参阅[配置参考](./configuration.md#server-settings)。Docker Compose 栈中有一个可用的示例：Caddy 在 `ingress` 服务前终止 TLS，并把地址传给后端，参阅 [HTTPS 与证书](../getting-started/docker-compose.md#https)。
+前两项仍可用 `SESSION_COOKIE_SECURE` 和 `CORS_ORIGINS` 覆盖，请参阅[配置参考](./configuration.md#server-settings)。Docker Compose 栈中有一个可用的示例：Caddy 终止 TLS，并把地址传给后端，参阅 [HTTPS 与证书](../getting-started/docker-compose.md#https)。
 
 ## 进程布局 {#process-layout}
 

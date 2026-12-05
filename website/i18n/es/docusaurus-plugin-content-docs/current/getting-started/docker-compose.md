@@ -24,8 +24,7 @@ La aplicación se sirve en los puertos 80 y 443, así que ningún otro programa 
 | **backend** | El agente y la API |
 | **worker** | Envía los [correos de notificación](../guides/notifications.md#the-delivery-queue) que el backend pone en cola |
 | **mcp-proxy** | Ejecuta los [servidores MCP](../guides/mcp-servers.md) que registras; consulta [por qué está separado](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **caddy** | El punto de entrada con el que se comunica tu navegador. Sirve la aplicación por HTTPS; consulta [HTTPS y certificados](#https) |
-| **ingress** | Envía las solicitudes de las pantallas al frontend y las solicitudes de la API directamente al backend |
+| **caddy** | El punto de entrada con el que se comunica tu navegador. Sirve la aplicación por HTTPS y envía las solicitudes de las pantallas al frontend y las solicitudes de la API directamente al backend; consulta [HTTPS y certificados](#https) |
 | **frontend** | Las pantallas que utilizas |
 | **openbao** | Solo con `--profile openbao`; consulta [Probar secretos de Vault con OpenBao](#openbao) |
 | **keycloak** | Solo con `--profile keycloak`; consulta [Probar el inicio de sesión único con Keycloak](#keycloak) |

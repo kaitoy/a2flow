@@ -10,7 +10,7 @@ Un despliegue consta del frontend, el backend y una base de datos relacional; [E
 ![Diagrama de arquitectura que muestra el navegador llegando a un proxy inverso que dirige las solicitudes de API (/api/*) directamente a la API del backend y las solicitudes de páginas al frontend, y a la API del backend, que también ejecuta el worker de correo, accediendo al estado duradero (base de datos, almacén de skills, clave secreta), a los servicios externos (proveedor de LLM, servidores MCP) y a un relé SMTP.](./img/deployment-topology.svg#gh-light-mode-only)
 ![Diagrama de arquitectura que muestra el navegador llegando a un proxy inverso que dirige las solicitudes de API (/api/*) directamente a la API del backend y las solicitudes de páginas al frontend, y a la API del backend, que también ejecuta el worker de correo, accediendo al estado duradero (base de datos, almacén de skills, clave secreta), a los servicios externos (proveedor de LLM, servidores MCP) y a un relé SMTP.](./img/deployment-topology-dark.svg#gh-dark-mode-only)
 
-El navegador se comunica con un único origen, y el proxy inverso lo dirige por ruta: `/api/*` y `/openapi.json` al backend, todo lo demás al frontend. Ambos están en el mismo dominio, así que las cookies de autenticación siguen siendo de origen propio, y los streams de larga duración de cada chat abierto van directamente al backend en lugar de pasar por el frontend. El servicio `ingress` de `compose.yml` (Envoy) es un ejemplo funcional de este enrutamiento.
+El navegador se comunica con un único origen, y el proxy inverso lo dirige por ruta: `/api/*` y `/openapi.json` al backend, todo lo demás al frontend. Ambos están en el mismo dominio, así que las cookies de autenticación siguen siendo de origen propio, y los streams de larga duración de cada chat abierto van directamente al backend en lugar de pasar por el frontend. El servicio `caddy` de `compose.yml` es un ejemplo funcional de este enrutamiento.
 
 Sin esa ruta, el frontend reenvía `/api/*` al backend por sí mismo, que es como funciona un arranque sin contenedores. El comportamiento es el mismo, pero cada chat abierto mantiene además una conexión en el frontend, así que también hay que escalar el frontend según el número de chats simultáneos. Todas las variables que se mencionan aquí se describen en [Referencia de configuración](./configuration.md).
 
@@ -38,7 +38,7 @@ Un solo ajuste decide lo que necesita un despliegue detrás de HTTPS: define `AP
 | Orígenes autorizados a llamar a la API | Ese origen | Solo `http://localhost:3000` |
 | Correo de notificación e inicio de sesión único | Los correos enlazan a la aplicación y el inicio de sesión único se puede usar | Los correos se envían sin enlaces y el inicio de sesión único no está disponible |
 
-`SESSION_COOKIE_SECURE` y `CORS_ORIGINS` aún pueden sustituir los dos primeros; consulta [Referencia de configuración](./configuration.md#server-settings). La pila de Docker Compose incluye un ejemplo funcional: Caddy termina TLS delante del servicio `ingress` y la dirección se pasa al backend; consulta [HTTPS y certificados](../getting-started/docker-compose.md#https).
+`SESSION_COOKIE_SECURE` y `CORS_ORIGINS` aún pueden sustituir los dos primeros; consulta [Referencia de configuración](./configuration.md#server-settings). La pila de Docker Compose incluye un ejemplo funcional: Caddy termina TLS y la dirección se pasa al backend; consulta [HTTPS y certificados](../getting-started/docker-compose.md#https).
 
 ## Disposición de procesos {#process-layout}
 

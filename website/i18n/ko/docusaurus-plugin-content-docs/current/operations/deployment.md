@@ -10,7 +10,7 @@ sidebar_position: 1
 ![브라우저가 리버스 프록시에 접속하고, 리버스 프록시가 API 요청(/api/*)은 백엔드 API로 바로, 페이지 요청은 프런트엔드로 라우팅하며, 이메일 워커도 함께 실행하는 백엔드 API가 지속 상태(데이터베이스, 스킬 스토어, 시크릿 키), 외부 서비스(LLM 제공자, MCP 서버), SMTP 릴레이에 접근하는 구조를 보여 주는 아키텍처 다이어그램.](./img/deployment-topology.svg#gh-light-mode-only)
 ![브라우저가 리버스 프록시에 접속하고, 리버스 프록시가 API 요청(/api/*)은 백엔드 API로 바로, 페이지 요청은 프런트엔드로 라우팅하며, 이메일 워커도 함께 실행하는 백엔드 API가 지속 상태(데이터베이스, 스킬 스토어, 시크릿 키), 외부 서비스(LLM 제공자, MCP 서버), SMTP 릴레이에 접근하는 구조를 보여 주는 아키텍처 다이어그램.](./img/deployment-topology-dark.svg#gh-dark-mode-only)
 
-브라우저는 하나의 오리진과 통신하고, 리버스 프록시가 경로에 따라 라우팅합니다. `/api/*`와 `/openapi.json`은 백엔드로, 나머지는 모두 프런트엔드로 보냅니다. 둘 다 같은 도메인에 있으므로 인증 쿠키는 퍼스트 파티로 유지되며, 열려 있는 모든 채팅의 장시간 스트림은 프런트엔드를 거치지 않고 백엔드로 바로 갑니다. `compose.yml`의 `ingress` 서비스(Envoy)가 이 라우팅의 실제 동작 예입니다.
+브라우저는 하나의 오리진과 통신하고, 리버스 프록시가 경로에 따라 라우팅합니다. `/api/*`와 `/openapi.json`은 백엔드로, 나머지는 모두 프런트엔드로 보냅니다. 둘 다 같은 도메인에 있으므로 인증 쿠키는 퍼스트 파티로 유지되며, 열려 있는 모든 채팅의 장시간 스트림은 프런트엔드를 거치지 않고 백엔드로 바로 갑니다. `compose.yml`의 `caddy` 서비스가 이 라우팅의 실제 동작 예입니다.
 
 이 라우트가 없으면 프런트엔드가 `/api/*`를 직접 백엔드로 전달하며, 컨테이너 없이 실행할 때가 이 방식입니다. 동작은 같지만 열려 있는 채팅마다 프런트엔드의 연결도 하나씩 점유하므로, 동시 채팅 수에 맞춰 프런트엔드도 확장해야 합니다. 여기에 나오는 모든 변수는 [구성 참조](./configuration.md)에 설명되어 있습니다.
 
@@ -38,7 +38,7 @@ HTTPS 뒤에 두는 배포에 필요한 설정은 하나입니다. `APP_BASE_URL
 | API 호출을 허용하는 오리진 | 그 오리진 | `http://localhost:3000`만 |
 | 알림 이메일과 싱글 사인온 | 이메일에 앱으로 돌아가는 링크가 붙고 싱글 사인온을 사용할 수 있습니다 | 이메일이 링크 없이 전송되고 싱글 사인온을 사용할 수 없습니다 |
 
-앞의 두 가지는 `SESSION_COOKIE_SECURE`와 `CORS_ORIGINS`로 덮어쓸 수도 있습니다. [구성 참조](./configuration.md#server-settings)를 참조하세요. Docker Compose 스택에 동작하는 예가 있습니다. `ingress` 서비스 앞에서 Caddy가 TLS를 종료하고 주소를 백엔드에 전달합니다. [HTTPS와 인증서](../getting-started/docker-compose.md#https)를 참조하세요.
+앞의 두 가지는 `SESSION_COOKIE_SECURE`와 `CORS_ORIGINS`로 덮어쓸 수도 있습니다. [구성 참조](./configuration.md#server-settings)를 참조하세요. Docker Compose 스택에 동작하는 예가 있습니다. Caddy가 TLS를 종료하고 주소를 백엔드에 전달합니다. [HTTPS와 인증서](../getting-started/docker-compose.md#https)를 참조하세요.
 
 ## 프로세스 구성 {#process-layout}
 

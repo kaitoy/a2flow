@@ -10,7 +10,7 @@ A deployment is the frontend, the backend, and one relational database; [Run wit
 ![Architecture diagram showing the browser reaching a reverse proxy that routes API requests (/api/*) straight to the backend API and page requests to the frontend, and the backend API — which also runs the email worker — reaching durable state (database, skill store, secret key), external services (LLM provider, MCP servers), and an SMTP relay.](./img/deployment-topology.svg#gh-light-mode-only)
 ![Architecture diagram showing the browser reaching a reverse proxy that routes API requests (/api/*) straight to the backend API and page requests to the frontend, and the backend API — which also runs the email worker — reaching durable state (database, skill store, secret key), external services (LLM provider, MCP servers), and an SMTP relay.](./img/deployment-topology-dark.svg#gh-dark-mode-only)
 
-The browser talks to one origin, and the reverse proxy routes it by path: `/api/*` and `/openapi.json` to the backend, everything else to the frontend. Both sit on the same domain, so the auth cookies stay first-party — and the long-lived streams of every open chat go straight to the backend instead of through the frontend. The `ingress` service in `compose.yml` (Envoy) is a working example of this routing.
+The browser talks to one origin, and the reverse proxy routes it by path: `/api/*` and `/openapi.json` to the backend, everything else to the frontend. Both sit on the same domain, so the auth cookies stay first-party — and the long-lived streams of every open chat go straight to the backend instead of through the frontend. The `caddy` service in `compose.yml` is a working example of this routing.
 
 Without that route the frontend forwards `/api/*` to the backend itself, which is how a run without containers works. It behaves the same, but every open chat then also holds a connection on the frontend, so the frontend has to be scaled with the number of concurrent chats as well. Every variable named here is described under [Configuration reference](./configuration.md).
 
@@ -38,7 +38,7 @@ One setting decides what a deployment behind HTTPS needs: set `APP_BASE_URL` to 
 | Origins allowed to call the API | That origin | Only `http://localhost:3000` |
 | Notification email and single sign-on | Email links back into the app, and single sign-on can be used | Email is sent without links, and single sign-on is unavailable |
 
-`SESSION_COOKIE_SECURE` and `CORS_ORIGINS` can still override the first two — see [Configuration reference](./configuration.md#server-settings). The Docker Compose stack has a working example: Caddy terminates TLS in front of the `ingress` service and the address is passed to the backend — see [HTTPS and certificates](../getting-started/docker-compose.md#https).
+`SESSION_COOKIE_SECURE` and `CORS_ORIGINS` can still override the first two — see [Configuration reference](./configuration.md#server-settings). The Docker Compose stack has a working example: Caddy terminates TLS and the address is passed to the backend — see [HTTPS and certificates](../getting-started/docker-compose.md#https).
 
 ## Process layout
 

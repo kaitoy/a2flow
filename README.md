@@ -58,8 +58,8 @@ the full picture.
 ## Quick start
 
 The whole stack — PostgreSQL, the backend, the outgoing-email worker, the MCP proxy, the
-frontend, an Envoy ingress that routes `/api` straight to the backend, and Caddy in front
-of it all for HTTPS — comes up with [compose.yml](compose.yml):
+frontend, and Caddy in front of it all, serving HTTPS and routing `/api` straight to the
+backend — comes up with [compose.yml](compose.yml):
 
 ```bash
 echo SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here > .env

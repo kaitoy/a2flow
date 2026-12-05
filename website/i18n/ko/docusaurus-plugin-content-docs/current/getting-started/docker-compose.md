@@ -24,8 +24,7 @@ docker compose up --build
 | **backend** | 에이전트와 API |
 | **worker** | 백엔드가 대기열에 넣은 [알림 이메일](../guides/notifications.md#the-delivery-queue)을 보냅니다 |
 | **mcp-proxy** | 등록한 [MCP 서버](../guides/mcp-servers.md)를 실행합니다. [분리된 이유](../architecture/mcp-gateway-and-proxy.md#the-sandbox)를 참조하세요 |
-| **caddy** | 브라우저가 통신하는 진입점입니다. 앱을 HTTPS로 제공합니다. [HTTPS와 인증서](#https)를 참조하세요 |
-| **ingress** | 화면 요청은 프런트엔드로, API 요청은 백엔드로 바로 보냅니다 |
+| **caddy** | 브라우저가 통신하는 진입점입니다. 앱을 HTTPS로 제공하고, 화면 요청은 프런트엔드로, API 요청은 백엔드로 바로 보냅니다. [HTTPS와 인증서](#https)를 참조하세요 |
 | **frontend** | 사용자가 보는 화면 |
 | **openbao** | `--profile openbao`를 지정한 경우에만 시작됩니다. [OpenBao로 Vault 시크릿 사용해 보기](#openbao)를 참조하세요 |
 | **keycloak** | `--profile keycloak`를 지정한 경우에만 시작됩니다. [Keycloak으로 싱글 사인온 사용해 보기](#keycloak)를 참조하세요 |

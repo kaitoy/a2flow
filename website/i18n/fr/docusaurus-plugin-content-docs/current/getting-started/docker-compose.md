@@ -24,8 +24,7 @@ L'application est servie sur les ports 80 et 443 : aucun autre programme de la m
 | **backend** | L'agent et l'API |
 | **worker** | Envoie les [e-mails de notification](../guides/notifications.md#the-delivery-queue) mis en file d'attente par le backend |
 | **mcp-proxy** | Exécute les [serveurs MCP](../guides/mcp-servers.md) que vous enregistrez — voir [pourquoi il est séparé](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **caddy** | Le point d'entrée auquel s'adresse votre navigateur. Il sert l'application en HTTPS — voir [HTTPS et certificats](#https) |
-| **ingress** | Il transmet les requêtes des écrans au frontend et les requêtes d'API directement au backend |
+| **caddy** | Le point d'entrée auquel s'adresse votre navigateur. Il sert l'application en HTTPS et transmet les requêtes des écrans au frontend et les requêtes d'API directement au backend — voir [HTTPS et certificats](#https) |
 | **frontend** | Les écrans que vous utilisez |
 | **openbao** | Uniquement avec `--profile openbao` — voir [Essayer les secrets Vault avec OpenBao](#openbao) |
 | **keycloak** | Uniquement avec `--profile keycloak` — voir [Essayer l'authentification unique avec Keycloak](#keycloak) |

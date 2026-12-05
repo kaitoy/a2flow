@@ -24,8 +24,7 @@ docker compose up --build
 | **backend** | エージェントと API |
 | **worker** | バックエンドが積んだ[通知メール](../guides/notifications.md#the-delivery-queue)を送ります |
 | **mcp-proxy** | 登録した [MCP サーバー](../guides/mcp-servers.md)を実行します。分けている理由は[登録したサーバーが動く場所](../architecture/mcp-gateway-and-proxy.md#the-sandbox)を参照してください |
-| **caddy** | ブラウザが話す入口。アプリを HTTPS で公開します。[HTTPS と証明書](#https)を参照してください |
-| **ingress** | 画面のリクエストはフロントエンドへ、API のリクエストはバックエンドへ直接送ります |
+| **caddy** | ブラウザが話す入口。アプリを HTTPS で公開し、画面のリクエストはフロントエンドへ、API のリクエストはバックエンドへ直接送ります。[HTTPS と証明書](#https)を参照してください |
 | **frontend** | 実際に操作する画面 |
 | **openbao** | `--profile openbao` を付けたときだけ起動します。[OpenBao で Vault 型シークレットを試す](#openbao)を参照してください |
 | **keycloak** | `--profile keycloak` を付けたときだけ起動します。[Keycloak でシングルサインオンを試す](#keycloak)を参照してください |

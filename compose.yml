@@ -18,11 +18,10 @@
 #
 # The app is served at https://localhost, and each tenant at
 # https://<tenant>.localhost. The browser talks only to the `caddy` service,
-# which terminates TLS and hands everything to the `ingress` service (Envoy);
-# that routes /api/* and /openapi.json to the backend and everything else to
-# the frontend -- one origin, so the auth cookies stay same-origin, and the SSE
-# streams never pass through Node.js. Ports 80 and 443 must be free on the
-# host.
+# which terminates TLS and routes /api/* and /openapi.json to the backend and
+# everything else to the frontend -- one origin, so the auth cookies stay
+# same-origin, and the SSE streams never pass through Node.js. Ports 80 and 443
+# must be free on the host.
 #
 # On localhost the certificate comes from Caddy's own local CA, so the browser
 # warns about it until that CA's root certificate is trusted -- see the
@@ -253,34 +252,20 @@ services:
       # Dockerfile-hardcoded port 8000. This never varies by deployment, so
       # it's a plain literal rather than a ${VAR:-default} host override --
       # same style as DB_URL. Browser /api/* requests never get
-      # here (`ingress` sends them to the backend); this is for the frontend's
+      # here (`caddy` sends them to the backend); this is for the frontend's
       # own server-side calls, such as the API doc page's session check.
       BACKEND_BASE_URL: http://backend:8000
-    # No published port: the browser reaches it through `ingress`.
+    # No published port: the browser reaches it through `caddy`.
     depends_on:
       backend:
         condition: service_healthy
 
-  # Routes by path on a single origin: /api/* and /openapi.json to the
-  # backend, everything else to the frontend. Keeping the long-lived SSE
-  # streams off the frontend is the point -- otherwise every open chat would
-  # hold a socket on the Node.js server. A production ingress or load balancer
-  # should route the same way; see the manual's Deployment page. No admin
-  # interface: nothing here needs it, and it must not be public. No published
-  # port either: the browser reaches it through `caddy`.
-  ingress:
-    image: envoyproxy/envoy:distroless-v1.40.2
-    configs:
-      - source: envoy
-        target: /etc/envoy/envoy.yaml
-    depends_on:
-      - backend
-      - frontend
-
-  # The one published entry point: terminates TLS for APP_BASE_URL and forwards
-  # everything to `ingress`. SSE needs nothing extra here: reverse_proxy
-  # flushes text/event-stream immediately, compresses nothing without an
-  # `encode` directive, and has no read timeout by default.
+  # The one published entry point: terminates TLS for APP_BASE_URL and routes
+  # by path on that single origin -- /api/* and /openapi.json to the backend,
+  # everything else to the frontend. Keeping the long-lived SSE streams off the
+  # frontend is the point: otherwise every open chat would hold a socket on the
+  # Node.js server. A production ingress or load balancer should route the
+  # same way; see the manual's Deployment page.
   caddy:
     image: caddy:2.11.9
     configs:
@@ -319,7 +304,8 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - ingress
+      - backend
+      - frontend
 
   # Creates the `openbao` database in `db` for the OpenBao service below, then
   # exits. A job rather than an init script because postgres runs those only on
@@ -405,63 +391,17 @@ services:
           - keycloak.localhost
 
 configs:
-  # Routes are matched in order. The /api/ route disables both the route
-  # timeout (15 s by default) and the stream idle timeout (5 min by default):
-  # an agent run has no server-side time limit, and either default would cut
-  # an SSE stream off mid-turn. Envoy neither buffers nor compresses responses
-  # unless told to, so the streams need nothing else. /api-doc does not match
-  # the /api/ prefix and goes to the frontend, which serves that page.
-  envoy:
-    content: |
-      static_resources:
-        listeners:
-          - name: ingress
-            address:
-              socket_address: { address: 0.0.0.0, port_value: 8080 }
-            filter_chains:
-              - filters:
-                  - name: envoy.filters.network.http_connection_manager
-                    typed_config:
-                      "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
-                      stat_prefix: ingress
-                      route_config:
-                        virtual_hosts:
-                          - name: a2flow
-                            domains: ["*"]
-                            routes:
-                              - match: { prefix: "/api/" }
-                                route: { cluster: backend, timeout: 0s, idle_timeout: 0s }
-                              - match: { path: "/openapi.json" }
-                                route: { cluster: backend }
-                              - match: { prefix: "/" }
-                                route: { cluster: frontend }
-                      http_filters:
-                        - name: envoy.filters.http.router
-                          typed_config:
-                            "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
-        clusters:
-          - name: backend
-            type: STRICT_DNS
-            load_assignment:
-              cluster_name: backend
-              endpoints:
-                - lb_endpoints:
-                    - endpoint:
-                        address:
-                          socket_address: { address: backend, port_value: 8000 }
-          - name: frontend
-            type: STRICT_DNS
-            load_assignment:
-              cluster_name: frontend
-              endpoints:
-                - lb_endpoints:
-                    - endpoint:
-                        address:
-                          socket_address: { address: frontend, port_value: 3000 }
+  # SSE needs nothing extra: reverse_proxy flushes text/event-stream
+  # immediately, compresses nothing without an `encode` directive, and has no
+  # read timeout by default, so an agent run is never cut off mid-turn.
+  # /api-doc does not match /api/* and goes to the frontend, which serves that
+  # page.
   caddyfile:
     content: |
       {$$APP_SITES} {
-        reverse_proxy ingress:8080
+        @backend path /api/* /openapi.json
+        reverse_proxy @backend backend:8000
+        reverse_proxy frontend:3000
       }
   openbao:
     content: |

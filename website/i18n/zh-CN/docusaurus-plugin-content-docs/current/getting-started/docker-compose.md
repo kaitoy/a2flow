@@ -24,8 +24,7 @@ docker compose up --build
 | **backend** | 代理和 API |
 | **worker** | 发送后端排队的[通知邮件](../guides/notifications.md#the-delivery-queue) |
 | **mcp-proxy** | 运行您注册的 [MCP 服务器](../guides/mcp-servers.md)，参阅[为什么要单独运行](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **caddy** | 浏览器访问的入口。通过 HTTPS 提供应用，参阅 [HTTPS 与证书](#https) |
-| **ingress** | 把界面请求发送给前端，把 API 请求直接发送给后端 |
+| **caddy** | 浏览器访问的入口。通过 HTTPS 提供应用，把界面请求发送给前端，把 API 请求直接发送给后端，参阅 [HTTPS 与证书](#https) |
 | **frontend** | 您所操作的界面 |
 | **openbao** | 仅在使用 `--profile openbao` 时启动，参阅[使用 OpenBao 试用 Vault 密钥](#openbao) |
 | **keycloak** | 仅在使用 `--profile keycloak` 时启动，参阅[使用 Keycloak 试用单点登录](#keycloak) |

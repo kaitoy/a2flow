@@ -24,8 +24,7 @@ The app is served on ports 80 and 443, so nothing else on the machine may be usi
 | **backend** | The agent and the API |
 | **worker** | Sends the [notification email](../guides/notifications.md#the-delivery-queue) the backend queues |
 | **mcp-proxy** | Runs the [MCP servers](../guides/mcp-servers.md) you register — see [why it is separate](../architecture/mcp-gateway-and-proxy.md#the-sandbox) |
-| **caddy** | The entry point your browser talks to. Serves the app over HTTPS — see [HTTPS and certificates](#https) |
-| **ingress** | Sends the screens' requests to the frontend and API requests straight to the backend |
+| **caddy** | The entry point your browser talks to. Serves the app over HTTPS, sending the screens' requests to the frontend and API requests straight to the backend — see [HTTPS and certificates](#https) |
 | **frontend** | The screens you use |
 | **openbao** | Only with `--profile openbao` — see [Try Vault secrets with OpenBao](#openbao) |
 | **keycloak** | Only with `--profile keycloak` — see [Try single sign-on with Keycloak](#keycloak) |

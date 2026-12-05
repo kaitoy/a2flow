@@ -3,7 +3,7 @@
  *
  * Renders an interactive OpenAPI reference at `/api-doc`. The spec is fetched
  * in-browser from `/openapi.json`, which reaches the FastAPI backend's live
- * spec through the ingress or, without one, `proxy.ts`'s rewrite. `proxy.ts` requires a session cookie to reach
+ * spec through the reverse proxy or, without one, `proxy.ts`'s rewrite. `proxy.ts` requires a session cookie to reach
  * this route at all; the `GET` handler below additionally requires the
  * `admin` or `super_admin` role, since this route has no read/write split to
  * fall back to like the admin section's other pages.
