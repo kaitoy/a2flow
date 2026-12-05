@@ -1,0 +1,198 @@
+# Public demo on one small VM: sign-up open, every visitor brings their own LLM
+# API key, and the database is wiped daily. Layered on top of compose.yml and
+# compose.https.yml; scripts/create-demo-vm.sh creates the VM it runs on.
+#
+# 1. Build and push the images on your own machine (the VM never builds --
+#    a Next.js build does not fit in its memory):
+#
+#      docker build --platform linux/amd64 --target backend   -t $DOCKERHUB_USER/a2flow-backend   backend
+#      docker build --platform linux/amd64 --target mcp-proxy -t $DOCKERHUB_USER/a2flow-mcp-proxy backend
+#      docker build --platform linux/amd64 -f frontend/Dockerfile -t $DOCKERHUB_USER/a2flow-frontend .
+#      docker build --platform linux/amd64 -t $DOCKERHUB_USER/a2flow-caddy caddy
+#      docker push $DOCKERHUB_USER/a2flow-backend
+#      docker push $DOCKERHUB_USER/a2flow-mcp-proxy
+#      docker push $DOCKERHUB_USER/a2flow-frontend
+#      docker push $DOCKERHUB_USER/a2flow-caddy
+#
+#    Plain `docker build`, not `docker compose build`: this file requires the
+#    deployment's variables below, which a build machine does not have. The
+#    frontend bakes in no address, so one image serves any domain. The
+#    platform matters when the build machine is an ARM Mac: the VM is x86.
+#
+# 2. On the VM, in the clone at /opt/a2flow, write .env:
+#
+#      COMPOSE_FILE=compose.yml:compose.https.yml:compose.demo.yml
+#      DOCKERHUB_USER=<your Docker Hub user>
+#      APP_BASE_URL=https://a2flow-demo.example  # a zone of its own, see below
+#      CLOUDFLARE_API_TOKEN=...                # Zone:DNS:Edit on that zone only
+#      ROOT_PASSWORD=<12+ chars>
+#      ADMIN_PASSWORD=<12+ chars>
+#      SMTP_HOST=...  SMTP_PORT=587  SMTP_USERNAME=...  SMTP_PASSWORD=...
+#      SMTP_FROM_EMAIL=...  SMTP_FROM_NAME=A2Flow Demo
+#
+#    then `sudo chmod 600 .env` and `docker compose up -d`. SMTP is required:
+#    sign-up mails a confirmation link, and without mail the sign-up button
+#    would simply not show. Google Cloud blocks outbound port 25, so use a relay
+#    on 587 or 465. MAX_TENANTS (default 50) caps the tenants between resets.
+#
+# Every tenant also has its own address, https://<tenant>.<host>: sign-up and
+# notification mails link there. Its DNS lives on Cloudflare, with two A records
+# at the VM: the host itself and the wildcard *.<host>. Caddy gets one
+# certificate for the host and a wildcard one for *.<host> through a DNS-01
+# challenge, writing the TXT record with CLOUDFLARE_API_TOKEN (create it under
+# My Profile > API Tokens with the "Edit zone DNS" template, scoped to the one
+# zone).
+#
+# Give the demo a domain of its own, a zone holding nothing else. A Cloudflare
+# token narrows to a zone, never to a record, so this one can rewrite every
+# record in its zone -- and this VM, with open sign-up and visitors' MCP
+# servers running on it, is the likeliest place for it to leak from. In the
+# example.com zone, a leaked token could repoint the main site and take over
+# its mail (MX). In a zone of its own, the damage stays inside the demo.
+#
+# Whether the two records may be proxied (orange cloud) depends on the host:
+#
+#   - The zone apex itself (APP_BASE_URL=https://a2flow-demo.example): the free
+#     Universal SSL certificate covers *.<host>, so the records can be proxied,
+#     with SSL/TLS mode Full (strict), which also puts the free WAF in front. An
+#     agent's reply streams over SSE, and Cloudflare drops a proxied response
+#     that stays idle for 100 s -- check long runs before relying on it.
+#   - A subdomain (demo.example.com in the example.com zone): Universal SSL
+#     covers only one level, not *.demo.example.com, so a proxied tenant
+#     address fails its TLS handshake. Leave both records DNS only (grey cloud).
+#
+# The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills, mcp-home
+# and mcp-tls every day and pulls the images again, so a newly pushed image goes
+# live at the next reset. caddy-data is kept: re-issuing the certificate daily
+# would run into Let's Encrypt's rate limits. Everything set below from .env
+# -- passwords, SMTP, the tenant limit -- is applied again on every start, so
+# it survives the reset.
+#
+# Sized for an e2-small (2 GB): no separate email worker, small connection
+# pools, two concurrent agent runs, small uploads, and a memory cap on every
+# container -- mcp-proxy, which runs whatever MCP server a visitor registers,
+# also gets a CPU and process cap.
+
+services:
+  db:
+    restart: unless-stopped
+    mem_limit: 384m
+
+  backend:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-backend:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
+      # Fixed here so a reset does not print a new random password to the log.
+      ROOT_PASSWORD: ${ROOT_PASSWORD:?set ROOT_PASSWORD in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      SIGNUP_ENABLED: "true"
+      # New tenants register their own LLM key; none runs on the platform's.
+      DEFAULT_TENANT_LLM_MODE: tenant_admin
+      MAX_TENANTS: ${MAX_TENANTS:-50}
+      SMTP_ENABLED: "true"
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env -- sign-up needs mail}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?set SMTP_FROM_EMAIL in .env}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
+      # No system LLM, whatever .env says: a tenant runs on the key its admin
+      # registers, never on the operator's bill.
+      SYSTEM_DEFAULT_LLM_MODEL: ""
+      SYSTEM_DEFAULT_LLM_API_KEY: ""
+      GOOGLE_API_KEY: ""
+      OPENAI_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+      AWS_BEARER_TOKEN_BEDROCK: ""
+      # The Default tenant's demo secrets stay placeholders too; visitors try
+      # the examples with the seeded tool mocks.
+      DEMO_AWS_ACCESS_KEY_ID: ""
+      DEMO_AWS_SECRET_ACCESS_KEY: ""
+      DEMO_GCP_CREDENTIALS_JSON: ""
+      DEMO_AZURE_TENANT_ID: ""
+      DEMO_AZURE_CLIENT_ID: ""
+      DEMO_AZURE_CLIENT_SECRET: ""
+      # compose.yml lets SSO reach its local Keycloak; nothing private here.
+      OIDC_ALLOWED_PRIVATE_HOSTS: ""
+      # The API process sends the mail itself; the worker below stays off.
+      EMAIL_WORKER_IN_PROCESS: "true"
+      DB_POOL_SIZE: "2"
+      DB_MAX_OVERFLOW: "3"
+      SESSION_RUNNER_CONCURRENCY: "2"
+      EXECUTION_MAX_PARALLEL_SESSIONS: "2"
+      SESSION_FILE_MAX_BYTES: "5242880" # 5 MiB
+      SESSION_FILES_MAX_TOTAL_BYTES: "20971520" # 20 MiB
+      KNOWLEDGE_SOURCE_MAX_BYTES: "5242880" # 5 MiB
+    mem_limit: 768m
+    pids_limit: 512
+
+  # Off: its memory is worth more than keeping SMTP out of the API process.
+  worker:
+    profiles: ["disabled"]
+
+  mcp-proxy:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-mcp-proxy:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+
+  frontend:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-frontend:${IMAGE_TAG:-latest}
+    build: !reset null
+    restart: unless-stopped
+    mem_limit: 384m
+
+  ingress:
+    restart: unless-stopped
+    mem_limit: 128m
+
+  caddy:
+    image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-caddy:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
+
+# Replaces compose.https.yml's Caddyfile: the host and every tenant subdomain,
+# both through the Cloudflare DNS-01 challenge. Caddy keeps the Host header and
+# sets X-Forwarded-Proto on its own, and the ingress routes by path alone.
+#
+# Sign-up is open to anyone, and the backend only throttles per email address,
+# so Caddy also caps sign-up requests per client address. The client address is
+# the connection's, except on a connection from Cloudflare's own ranges (a
+# proxied record), where it is the CF-Connecting-IP header Cloudflare sets --
+# trusted from nowhere else, so a visitor cannot forge it.
+configs:
+  caddyfile:
+    content: |
+      {
+        order rate_limit before reverse_proxy
+        servers {
+          trusted_proxies cloudflare
+          client_ip_headers CF-Connecting-IP
+        }
+      }
+
+      {$$APP_HOST}, *.{$$APP_HOST} {
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        rate_limit {
+          zone signup {
+            match {
+              method POST
+              path /api/v1/auth/signup /api/v1/auth/signup/complete
+            }
+            key {client_ip}
+            events 5
+            window 10m
+          }
+        }
+        reverse_proxy ingress:8080
+      }

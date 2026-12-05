@@ -62,6 +62,7 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 | 変数 | 既定値 | 役割 |
 |---|---|---|
 | `SIGNUP_ENABLED` | `false` | 訪問者がログイン画面から自分のテナントを作り、その管理者になれるようにします([サインアップ](../getting-started/sign-up.md)を参照)。リンクはメインのアドレスにだけ表示され、テナント専用のアドレスには出ません |
+| `MAX_TENANTS` | — | デプロイが保持できるテナント数の上限(`1` 以上)。起動のたびに[システム設定](../guides/system-settings.md#tenant-limit)へ適用され、画面で保存した値を上書きします。画面で管理する場合は未設定または空にします |
 
 確認リンクをメールで送るので、`APP_BASE_URL`(リンクはこれをもとに作られます)と、メール配信の有効化も必要です。メール配信は[システム設定](../guides/system-settings.md)の **通知をメールで送信** か、[通知メール](#notification-email)の変数で有効にします。3 つがそろうまで、ログイン画面にサインアップは出ません。
 
@@ -214,6 +215,7 @@ MCP ツールの呼び出しはどれも、そのタスク向けに発行され�
 |---|---|---|
 | `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini のモデル名、または他のプロバイダなら `litellm:<プロバイダ>/<モデル>`。この変数も画面も設定していない場合は、組み込みの既定値 `gemini-3.8-flash` を使います |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | そのプロバイダの API キー。暗号化して保存され、ログには出力されず、API のレスポンスにも含まれません |
+| `DEFAULT_TENANT_LLM_MODE` | — | 新規作成されるテナントの初期 LLM モード(`system_default`、`super_admin`、`tenant_admin`)。起動のたびに[システム設定](../guides/system-settings.md#llm)へ適用されます。画面で管理する場合は未設定または空にします |
 
 下の通知メールの設定と同じく、これらは**起動のたびに適用されます**。
 

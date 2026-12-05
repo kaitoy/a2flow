@@ -42,7 +42,9 @@ services:
       - -c
       - |
         export APP_BASE_URL="$${APP_BASE_URL%/}"
-        case "$${APP_BASE_URL#*://}" in
+        # The bare host, for a Caddyfile that also serves *.<host> (compose.demo.yml).
+        export APP_HOST="$${APP_BASE_URL#*://}"
+        case "$$APP_HOST" in
           *:*) echo "APP_BASE_URL must not carry a port with compose.https.yml: $$APP_BASE_URL" >&2; exit 1 ;;
         esac
         exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

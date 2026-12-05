@@ -62,6 +62,7 @@ Si l'une de ces variables n'est pas définie (ou est vide), un mot de passe alé
 | Variable | Valeur par défaut | Rôle |
 |---|---|---|
 | `SIGNUP_ENABLED` | `false` | Permet aux visiteurs de créer leur propre tenant depuis l'écran de connexion et d'en devenir l'Administrateur : voir [S'inscrire](../getting-started/sign-up.md). Le lien n'apparaît qu'à l'adresse principale, pas à l'adresse propre d'un tenant |
+| `MAX_TENANTS` | — | Nombre maximal de tenants que le déploiement peut contenir (`>= 1`). Appliqué aux [Paramètres système](../guides/system-settings.md#tenant-limit) à chaque démarrage, en écrasant ce qui a été enregistré à l'écran ; laissez la variable non définie ou vide pour le gérer depuis l'écran |
 
 L'inscription envoie à chaque visiteur un lien de confirmation : il faut donc aussi `APP_BASE_URL` (le lien est construit à partir de cette adresse) et l'envoi d'e-mails activé avec **Envoyer les notifications par e-mail** dans les [Paramètres système](../guides/system-settings.md) ou avec les variables d'[e-mail de notification](#notification-email). Tant que ces trois conditions ne sont pas réunies, l'écran de connexion ne propose pas l'inscription.
 
@@ -214,6 +215,7 @@ Le LLM par défaut du système — le modèle sur lequel s'exécutent les agents
 |---|---|---|
 | `SYSTEM_DEFAULT_LLM_MODEL` | — | Un nom de modèle Gemini ou, pour tout autre fournisseur, `litellm:<fournisseur>/<modèle>`. Si ni cette variable ni l'écran n'en définissent un, le modèle par défaut intégré `gemini-3.8-flash` est utilisé |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | La clé d'API de ce fournisseur. Stockée chiffrée, jamais écrite dans les journaux et jamais renvoyée par une réponse de l'API |
+| `DEFAULT_TENANT_LLM_MODE` | — | Mode LLM initial pour les nouveaux tenants : `system_default`, `super_admin` ou `tenant_admin`. Appliqué aux [Paramètres système](../guides/system-settings.md#llm) à chaque démarrage ; laissez la variable non définie ou vide pour le gérer depuis l'écran |
 
 Comme les paramètres d'e-mail ci-dessous, celles-ci sont **réappliquées à chaque démarrage** :
 

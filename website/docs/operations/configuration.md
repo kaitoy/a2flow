@@ -62,6 +62,7 @@ If either is unset (or empty), a random password is generated instead and logged
 | Variable | Default | What it does |
 |---|---|---|
 | `SIGNUP_ENABLED` | `false` | Lets visitors create a tenant of their own from the sign-in page and become its Admin — see [Signing up](../getting-started/sign-up.md). The link appears only at the main address, not at a tenant's own address |
+| `MAX_TENANTS` | — | Maximum number of tenants the deployment may hold (`>= 1`). Applied to [System Settings](../guides/system-settings.md#tenant-limit) on every startup, overwriting what was saved on the screen; leave unset or blank to manage it on the screen instead |
 
 Sign-up mails each visitor a confirmation link, so it also needs `APP_BASE_URL` (the link is built from it) and email delivery switched on with **Send notifications by email** in [System Settings](../guides/system-settings.md) or the [notification email](#notification-email) variables. Until all three are in place, the sign-in page offers no sign-up.
 
@@ -214,6 +215,7 @@ The system's default LLM — the model every tenant's agents run on, and the key
 |---|---|---|
 | `SYSTEM_DEFAULT_LLM_MODEL` | — | A Gemini model name, or `litellm:<provider>/<model>` for any other provider. When neither this nor the screen sets one, the built-in default `gemini-3.8-flash` is used |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | The API key for that provider. Stored encrypted, never logged, and never returned by any API response |
+| `DEFAULT_TENANT_LLM_MODE` | — | Starting LLM mode for newly created tenants: `system_default`, `super_admin`, or `tenant_admin`. Applied to [System Settings](../guides/system-settings.md#llm) on every startup; leave unset or blank to manage it on the screen instead |
 
 Like the mail settings below, these are **re-applied on every startup**:
 

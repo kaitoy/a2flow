@@ -57,6 +57,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from cryptography import x509
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -213,14 +214,18 @@ def _is_still_usable(
         now: The instant to judge the validity window against.
 
     Returns:
-        ``True`` when the pair is present, matched, issued by this root, and
-        not close to expiring.
+        ``True`` when the pair is present, matched, signed by this root's key,
+        and not close to expiring.
     """
     certificate = _read_certificate(certificate_path)
     key = _read_private_key(key_path)
     if certificate is None or key is None:
         return False
-    if certificate.issuer != ca.certificate.subject:
+    try:
+        # A signature check, not a name comparison: a root regenerated after
+        # its database row was wiped keeps the same subject under a new key.
+        certificate.verify_directly_issued_by(ca.certificate)
+    except (ValueError, TypeError, InvalidSignature):
         # The root rotated, or these files came from another deployment. Either
         # way the peer would refuse this leaf.
         return False

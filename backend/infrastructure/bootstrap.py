@@ -25,12 +25,12 @@ from services.system_settings import SystemSettingsService
 logger = logging.getLogger(__name__)
 
 #: The groups of variables apply_system_settings_env_overrides applies, keyed
-#: by the ``<PREFIX>_*`` its log lines name. Each maps a config.Settings
+#: by the env var label its log lines name. Each maps a config.Settings
 #: attribute to the SystemSettingsUpdate field it sets. A group is validated and
-#: applied on its own, so a bad ``SMTP_PORT`` does not hold back the LLM, nor the
-#: reverse.
+#: applied on its own, so a bad ``SMTP_PORT`` does not hold back the LLM, nor a
+#: bad ``MAX_TENANTS`` hold back ``DEFAULT_TENANT_LLM_MODE``.
 _SYSTEM_SETTINGS_ENV_GROUPS: dict[str, dict[str, str]] = {
-    "SMTP": {
+    "SMTP_*": {
         field: field
         for field in (
             "smtp_enabled",
@@ -43,9 +43,15 @@ _SYSTEM_SETTINGS_ENV_GROUPS: dict[str, dict[str, str]] = {
             "smtp_from_name",
         )
     },
-    "SYSTEM_DEFAULT_LLM": {
+    "SYSTEM_DEFAULT_LLM_*": {
         "system_default_llm_model": "llm_model",
         "system_default_llm_api_key": "llm_api_key",
+    },
+    "DEFAULT_TENANT_LLM_MODE": {
+        "default_tenant_llm_mode": "default_tenant_llm_mode",
+    },
+    "MAX_TENANTS": {
+        "max_tenants": "max_tenants",
     },
 }
 
@@ -78,13 +84,15 @@ async def seed_system_settings(session: AsyncSession) -> None:
 
 
 async def apply_system_settings_env_overrides(session: AsyncSession) -> None:
-    """Apply whichever ``SMTP_*`` and ``SYSTEM_DEFAULT_LLM_*`` env vars are set onto the settings row.
+    """Apply whichever system-settings env vars are set onto the settings row.
 
-    Runs on every startup, not just the first: an operator may add or rotate
-    a variable on a later deploy (e.g. changing ``SMTP_PASSWORD`` or
-    ``SYSTEM_DEFAULT_LLM_API_KEY``), and that should reach the database
-    without a manual admin-UI edit. The flip side is that a set variable wins
-    over what was saved on the System Settings screen, at the next restart.
+    Covers ``SMTP_*``, ``SYSTEM_DEFAULT_LLM_*``, ``DEFAULT_TENANT_LLM_MODE``,
+    and ``MAX_TENANTS``. Runs on every startup, not just the first: an operator
+    may add or rotate a variable on a later deploy (e.g. changing
+    ``SMTP_PASSWORD`` or ``SYSTEM_DEFAULT_LLM_API_KEY``), and that should reach
+    the database without a manual admin-UI edit. The flip side is that a set
+    variable wins over what was saved on the System Settings screen, at the next
+    restart.
     Only fields whose environment variable is actually set are touched — this
     is built by constructing a real
     :class:`~models.system_settings.SystemSettingsUpdate` from just those
@@ -134,7 +142,7 @@ async def apply_system_settings_env_overrides(session: AsyncSession) -> None:
     service = SystemSettingsService(
         SqlSystemSettingsRepository(session), get_secret_cipher()
     )
-    for prefix, fields in _SYSTEM_SETTINGS_ENV_GROUPS.items():
+    for label, fields in _SYSTEM_SETTINGS_ENV_GROUPS.items():
         set_fields = {
             target: getattr(settings, source)
             for source, target in fields.items()
@@ -153,10 +161,10 @@ async def apply_system_settings_env_overrides(session: AsyncSession) -> None:
                 )
             )
             logger.warning(
-                "Invalid %s_* environment configuration for "
+                "Invalid %s environment configuration for "
                 "field(s) %s; leaving the stored system settings unchanged. "
                 "(Values are never logged here, including passwords and keys.)",
-                prefix,
+                label,
                 bad_fields,
             )
             continue
@@ -165,9 +173,9 @@ async def apply_system_settings_env_overrides(session: AsyncSession) -> None:
             await service.update(update, user_id=SYSTEM_USER_ID)
         except SystemSettingsValidationError as exc:
             logger.warning(
-                "%s_* environment configuration would leave the system settings "
+                "%s environment configuration would leave the system settings "
                 "unusable (%s); leaving the stored system settings unchanged.",
-                prefix,
+                label,
                 exc.reason,
             )
 
