@@ -9,7 +9,7 @@
 # holding the skill store. What each stage adds is what only that stage uses.
 #
 # Python version matches backend/.python-version.
-FROM ghcr.io/astral-sh/uv:python3.14-bookworm-slim AS base
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS base
 
 WORKDIR /app
 
@@ -57,7 +57,7 @@ FROM base AS mcp-proxy
 
 # Node.js, so stdio MCP servers registered as npm packages can be launched with
 # `npx`. Copied from the official image rather than installed from apt because
-# bookworm still ships the end-of-life Node 18. (`uvx` needs nothing extra: the
+# trixie still ships the end-of-life Node 20. (`uvx` needs nothing extra: the
 # base image already provides uv.) Only this stage gets it -- this is the only
 # process that launches an MCP server.
 #
@@ -70,8 +70,8 @@ FROM base AS mcp-proxy
 # the script runners' package caches are kept per tenant, not shared in /app.
 # That directory is compose.yml's `mcp-home` volume mount point, pre-created
 # and chowned for the same reason as the backend stage's volumes.
-COPY --from=node:26-bookworm-slim /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:26-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node:26-trixie-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:26-trixie-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
     && apt-get update && apt-get install -y --no-install-recommends bubblewrap libatomic1 \
