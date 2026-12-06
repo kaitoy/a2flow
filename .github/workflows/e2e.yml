@@ -37,12 +37,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # mise.toml is the single source of truth for the Python, uv, Node.js,
       # and pnpm versions, here as much as on a developer's machine.
       - name: Install the pinned toolchain
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v5
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -59,7 +59,7 @@ jobs:
         run: pnpm build
 
       - name: Cache the browser
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/pnpm-lock.yaml') }}
@@ -78,7 +78,7 @@ jobs:
       # (.e2e/logs/app.log) for diagnosing a failure.
       - name: Upload the results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-results
           path: e2e/.e2e/

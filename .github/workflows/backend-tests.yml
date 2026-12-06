@@ -66,12 +66,12 @@ jobs:
     name: pytest (${{ matrix.backend }})
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # mise.toml is the single source of truth for the Python and uv versions,
       # here as much as on a developer's machine.
       - name: Install the pinned toolchain
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v5
 
       # Runs in parallel across the runner's cores via pytest-xdist (`-n auto`
       # in backend/pyproject.toml's addopts). Each worker takes a PostgreSQL

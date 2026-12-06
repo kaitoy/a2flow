@@ -1,6 +1,6 @@
 "use client";
 
-import { A2uiSurface, MarkdownContext, type ReactComponentImplementation } from "@a2ui/react/v0_9";
+import { A2uiSurface, MarkdownContext, type ReactCatalogComponent } from "@a2ui/react/v0_9";
 import type { SurfaceModel } from "@a2ui/web_core/v0_9";
 import { MessageProcessor } from "@a2ui/web_core/v0_9";
 import type { A2UIUserAction } from "@ag-ui/a2ui-middleware";
@@ -65,16 +65,16 @@ export function A2uiRenderer({
   // In payload order; `surface` is null for one over the node budget, which
   // renders as a banner in its place.
   const [slots, setSlots] = useState<
-    { id: string; surface: SurfaceModel<ReactComponentImplementation> | null }[]
+    { id: string; surface: SurfaceModel<ReactCatalogComponent> | null }[]
   >([]);
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
 
   useEffect(() => {
     if (payload == null) return;
-    const processor = new MessageProcessor<ReactComponentImplementation>([tailwindCatalog]);
+    const processor = new MessageProcessor<ReactCatalogComponent>([tailwindCatalog]);
     const actionSubs: { unsubscribe: () => void }[] = [];
-    const created: SurfaceModel<ReactComponentImplementation>[] = [];
+    const created: SurfaceModel<ReactCatalogComponent>[] = [];
 
     const sub = processor.onSurfaceCreated((surface) => {
       const actionSub = surface.onAction.subscribe((action: A2UIUserAction) => {

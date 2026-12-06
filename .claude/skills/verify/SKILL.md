@@ -10,29 +10,6 @@ the developer's `backend/a2flow.db` — it predates Alembic and has no
 `alembic_version` stamp, so `alembic upgrade head` fails on it with
 `table users already exists`.
 
-## TLS: the clone will fail without this
-
-This machine intercepts TLS, so anything that talks HTTPS from Python (notably
-the dulwich skill clone) dies with
-`CERTIFICATE_VERIFY_FAILED: Basic Constraints of CA cert not marked critical`.
-`uv run --native-tls` only fixes uv's own downloads, not the app's. The app
-needs the OS trust store injected before any import that touches `ssl`:
-
-```python
-# run_backend.py  (keep it outside the repo, e.g. in the scratchpad)
-import os
-import sys
-
-import truststore
-
-truststore.inject_into_ssl()
-sys.path.insert(0, os.getcwd())  # uvicorn must import `main` from backend/
-
-import uvicorn
-
-uvicorn.run("main:app", host="127.0.0.1", port=8099)
-```
-
 ## Launch
 
 ```powershell
@@ -43,7 +20,7 @@ $env:SKILLS_DIR = "$sp\st\sk"
 $env:ADMIN_PASSWORD = "verify-pass-123"
 $env:SECRET_KEY_FILE = "$sp\st\k.key"
 cd backend
-uv run --native-tls --with truststore python "$sp\run_backend.py"
+uv run uvicorn main:app --host 127.0.0.1 --port 8099
 ```
 
 Keep `SKILLS_DIR` **short**. A skill clone writes

@@ -100,6 +100,7 @@ function mockMe(roles: string[]) {
           updatedBy: "",
         },
         impersonatedBy: null,
+        totpRequiredByTenant: false,
       })
     )
   );

@@ -56,7 +56,11 @@ describe("AuthProvider", () => {
     window.history.replaceState(null, "", "/workflows");
     server.use(
       http.get(ME_URL, () =>
-        envelope({ user: { ...USER, mustChangePassword: true }, impersonatedBy: null })
+        envelope({
+          user: { ...USER, mustChangePassword: true },
+          impersonatedBy: null,
+          totpRequiredByTenant: false,
+        })
       )
     );
     render(
@@ -73,7 +77,11 @@ describe("AuthProvider", () => {
     vi.mocked(usePathname).mockReturnValue("/change-password");
     server.use(
       http.get(ME_URL, () =>
-        envelope({ user: { ...USER, mustChangePassword: true }, impersonatedBy: null })
+        envelope({
+          user: { ...USER, mustChangePassword: true },
+          impersonatedBy: null,
+          totpRequiredByTenant: false,
+        })
       )
     );
     render(
@@ -90,6 +98,7 @@ describe("AuthProvider", () => {
         envelope({
           user: { ...USER, mustChangePassword: true },
           impersonatedBy: { ...USER, id: "admin-1", mustChangePassword: false },
+          totpRequiredByTenant: false,
         })
       )
     );

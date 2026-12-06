@@ -2,7 +2,7 @@
  * @module nodeBudget — Counts how many nodes an A2UI surface expands into when
  * rendered, so a payload that would freeze the tab can be refused before it is.
  */
-import type { ReactComponentImplementation } from "@a2ui/react/v0_9";
+import type { ReactCatalogComponent } from "@a2ui/react/v0_9";
 import type { SurfaceModel } from "@a2ui/web_core/v0_9";
 
 /**
@@ -30,7 +30,7 @@ export const MAX_SURFACE_NODES = 2_000;
  * @param surface - A surface the `MessageProcessor` has finished processing.
  * @returns The node count, or an upper bound on it when the surface has templates.
  */
-export function expandedNodeCount(surface: SurfaceModel<ReactComponentImplementation>): number {
+export function expandedNodeCount(surface: SurfaceModel<ReactCatalogComponent>): number {
   const model = surface.componentsModel;
   const templateWeight = longestArray(surface.dataModel.get("/"));
   const sizes = new Map<string, number>();
