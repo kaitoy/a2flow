@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
@@ -120,20 +121,8 @@ async def test_each_tenant_converts_at_most_its_slots_at_once(
     assert sorted(started) == ["a1", "a2", "a3", "b1"]
 
 
-@pytest.mark.skipif(
-    sys.platform != "linux", reason="the memory cap is enforced on Linux only"
-)
-async def test_extract_stops_a_zip_bomb_at_the_memory_cap(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "infrastructure.knowledge_extract._CONVERT_MAX_MEMORY_BYTES", 512 << 20
-    )
-    # Under the same cap an ordinary document still converts, so the bomb below
-    # fails for inflating, not because the cap starves every conversion.
-    doc = await _extract(b"memo", max_chars=1000, file_name="memo.txt")
-    assert doc.markdown == "memo"
-
+async def test_extract_rejects_a_zip_bomb_before_inflating_it() -> None:
+    # MarkItDown bounds the ZIP members it reads itself, on every platform.
     bomb = io.BytesIO()
     with (
         zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive,
@@ -143,8 +132,61 @@ async def test_extract_stops_a_zip_bomb_at_the_memory_cap(
         for _ in range(1024):  # 1 GiB once inflated, about 1 MiB as uploaded
             entry.write(zeros)
 
-    with pytest.raises(KnowledgeExtractError, match="MemoryError"):
+    with pytest.raises(KnowledgeExtractError, match="limit exceeded"):
         await _extract(bomb.getvalue(), max_chars=1000, file_name="bomb.docx")
+
+
+def _pdf_with_one_page_of(inflated_bytes: int) -> bytes:
+    """Return a one-page PDF whose content stream inflates to ``inflated_bytes``.
+
+    The page holds only blanks, but a FlateDecode stream is inflated by the
+    PDF parser itself, outside the ZIP limits MarkItDown applies.
+    """
+    deflate = zlib.compressobj(9)
+    blanks = b" " * (1 << 20)
+    stream = (
+        b"".join(deflate.compress(blanks) for _ in range(inflated_bytes >> 20))
+        + deflate.flush()
+    )
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>",
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream)
+        + stream
+        + b"\nendstream",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    pdf += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    return bytes(pdf)
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="the memory cap is enforced on Linux only"
+)
+async def test_extract_stops_a_decompression_bomb_at_the_memory_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "infrastructure.knowledge_extract._CONVERT_MAX_MEMORY_BYTES", 512 << 20
+    )
+    # Under the same cap an ordinary PDF still converts, so the bomb below
+    # fails for inflating, not because the cap starves every conversion.
+    await _extract(_pdf_with_one_page_of(1 << 20), max_chars=1000, file_name="a.pdf")
+
+    bomb = _pdf_with_one_page_of(1 << 30)  # about 1 MiB as uploaded
+    with pytest.raises(KnowledgeExtractError, match="MemoryError"):
+        await _extract(bomb, max_chars=1000, file_name="bomb.pdf")
 
 
 def test_supported_file_types() -> None:
