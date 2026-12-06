@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Creates the Google Cloud VM that compose.demo.yml runs on: a static IP, a
 # firewall rule for ports 80 and 443 (443/udp for HTTP/3), firewall rules that
-# admit SSH only through IAP, and a Debian VM
+# admit SSH only through IAP, a service account Caddy writes Cloud DNS records
+# as, and a Debian VM
 # with a 30 GB standard disk -- inside the Always Free allowance in us-west1,
 # us-central1 and us-east1 -- on the Standard network tier, whose startup script
 # installs Docker, adds 2 GB of swap, caps container logs, and wipes the demo's
@@ -135,21 +136,40 @@ if [ -n "${BILLING_ACCOUNT:-}" ] &&
     --threshold-rule percent=1.0
 fi
 
+# Caddy's DNS-01 challenge writes its TXT record as this account, with a key
+# that is mounted into the caddy container alone (compose.demo.yml). The role is
+# on the project because the DNS plugin finds the zone by listing the project's
+# zones. The key is a secret and is left to the operator, below.
+sa="$NAME-dns@$PROJECT.iam.gserviceaccount.com"
+g services enable dns.googleapis.com iam.googleapis.com
+if ! exists iam service-accounts describe "$sa"; then
+  g iam service-accounts create "$NAME-dns" --display-name "$NAME Caddy DNS-01"
+fi
+g projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$sa"   --role roles/dns.admin --condition None >/dev/null
+
 ip=$(g compute addresses describe "$NAME" --region "$REGION" --format 'value(address)')
 cat <<EOF
 
 Created. External IP: $ip
 
-1. In Cloudflare, add two A records at $ip: your host (a2flow-demo.example)
-   and its wildcard (*.a2flow-demo.example), for the tenant addresses. Use a
-   zone that holds nothing else, and see the top of compose.demo.yml for why
-   and for whether the records may be proxied.
-2. Wait a few minutes for the startup script to install Docker, then:
+1. In Cloud DNS, in this project, make a public zone for your host
+   (a2flow-demo.example), delegate it from the parent domain, and add two A
+   records at $ip: the host and its wildcard (*.a2flow-demo.example), for the
+   tenant addresses. See the top of compose.demo.yml for why the project and
+   the zone should hold nothing else.
+2. Make the DNS account's key and copy it to the VM, then delete your copy:
+
+     gcloud iam service-accounts keys create gcp-dns-key.json --iam-account $sa --project $PROJECT
+     gcloud compute scp gcp-dns-key.json $NAME: --project $PROJECT --zone $ZONE --tunnel-through-iap
+     rm gcp-dns-key.json
+
+3. Wait a few minutes for the startup script to install Docker, then:
 
      gcloud compute ssh $NAME --project $PROJECT --zone $ZONE --tunnel-through-iap
      sudo git clone --depth 1 https://github.com/kaitoy/a2flow.git /opt/a2flow
      cd /opt/a2flow
+     sudo mv ~/gcp-dns-key.json .
      sudo nano .env      # the keys are listed at the top of compose.demo.yml
-     sudo chmod 600 .env
+     sudo chmod 600 .env gcp-dns-key.json
      sudo docker compose up -d
 EOF
