@@ -40,6 +40,9 @@ backend/.skills/
 backend/.mcp-tls/
 backend/.mcp-tls-backend/
 
+# The demo's Cloud DNS service account key (compose.demo.yml).
+gcp-dns-key.json
+
 # Next.js
 frontend/.next/
 frontend/out/

@@ -24,42 +24,35 @@
 #      COMPOSE_FILE=compose.yml:compose.demo.yml
 #      DOCKERHUB_USER=<your Docker Hub user>
 #      APP_BASE_URL=https://a2flow-demo.example  # a zone of its own, see below
-#      CLOUDFLARE_API_TOKEN=...                # Zone:DNS:Edit on that zone only
+#      GCP_PROJECT=<the project holding its Cloud DNS zone>
 #      ROOT_PASSWORD=<12+ chars>
 #      ADMIN_PASSWORD=<12+ chars>
 #      SMTP_HOST=...  SMTP_PORT=587  SMTP_USERNAME=...  SMTP_PASSWORD=...
 #      SMTP_FROM_EMAIL=...  SMTP_FROM_NAME=A2Flow Demo
 #
-#    then `sudo chmod 600 .env` and `docker compose up -d`. SMTP is required:
+#    put the DNS service account's key beside it as gcp-dns-key.json (see
+#    below), then `sudo chmod 600 .env gcp-dns-key.json` and
+#    `docker compose up -d`. SMTP is required:
 #    sign-up mails a confirmation link, and without mail the sign-up button
 #    would simply not show. Google Cloud blocks outbound port 25, so use a relay
 #    on 587 or 465. MAX_TENANTS (default 50) caps the tenants between resets.
 #
 # Every tenant also has its own address, https://<tenant>.<host>: sign-up and
-# notification mails link there. Its DNS lives on Cloudflare, with two A records
-# at the VM: the host itself and the wildcard *.<host>. Caddy gets one
-# certificate for the host and a wildcard one for *.<host> through a DNS-01
-# challenge, writing the TXT record with CLOUDFLARE_API_TOKEN (create it under
-# My Profile > API Tokens with the "Edit zone DNS" template, scoped to the one
-# zone).
+# notification mails link there. Its DNS lives in a Cloud DNS zone for the
+# host, with two A records at the VM: the host itself and the wildcard
+# *.<host>. Caddy gets one certificate for the host and a wildcard one for
+# *.<host> through a DNS-01 challenge, writing the TXT record as the service
+# account scripts/create-demo-vm.sh creates (<NAME>-dns, DNS Administrator on
+# the project), with the key in gcp-dns-key.json. The key is mounted into the
+# caddy container alone; the VM itself still has no service account.
 #
-# Give the demo a domain of its own, a zone holding nothing else. A Cloudflare
-# token narrows to a zone, never to a record, so this one can rewrite every
-# record in its zone -- and this VM, with open sign-up and visitors' MCP
-# servers running on it, is the likeliest place for it to leak from. In the
-# example.com zone, a leaked token could repoint the main site and take over
-# its mail (MX). In a zone of its own, the damage stays inside the demo.
-#
-# Whether the two records may be proxied (orange cloud) depends on the host:
-#
-#   - The zone apex itself (APP_BASE_URL=https://a2flow-demo.example): the free
-#     Universal SSL certificate covers *.<host>, so the records can be proxied,
-#     with SSL/TLS mode Full (strict), which also puts the free WAF in front. An
-#     agent's reply streams over SSE, and Cloudflare drops a proxied response
-#     that stays idle for 100 s -- check long runs before relying on it.
-#   - A subdomain (demo.example.com in the example.com zone): Universal SSL
-#     covers only one level, not *.demo.example.com, so a proxied tenant
-#     address fails its TLS handshake. Leave both records DNS only (grey cloud).
+# Give the demo a project and a zone of its own. The plugin finds the zone by
+# listing the project's zones, so the role is granted on the project, and the
+# key can rewrite every record in every zone there -- and this VM, with open
+# sign-up and visitors' MCP servers running on it, is the likeliest place for
+# it to leak from. In a project that holds only the demo's zone, the damage
+# stays inside the demo. A leaked key is revoked with
+# `gcloud iam service-accounts keys delete`.
 #
 # The VM's cron (see scripts/create-demo-vm.sh) drops pgdata, skills, mcp-home
 # and mcp-tls every day and pulls the images again, so a newly pushed image goes
@@ -153,17 +146,17 @@ services:
     mem_limit: 128m
     environment:
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
+      GCP_PROJECT: ${GCP_PROJECT:?set GCP_PROJECT in .env to the project of the Cloud DNS zone}
+    volumes:
+      - ./gcp-dns-key.json:/etc/caddy/gcp-dns-key.json:ro
 
 # Replaces compose.yml's Caddyfile: the host and every tenant subdomain,
-# both through the Cloudflare DNS-01 challenge. Caddy keeps the Host header and
+# both through the Cloud DNS DNS-01 challenge. Caddy keeps the Host header and
 # sets X-Forwarded-Proto on its own, and routes by path as compose.yml's does.
 #
 # Sign-up is open to anyone, and the backend only throttles per email address,
-# so Caddy also caps sign-up requests per client address. The client address is
-# the connection's, except on a connection from Cloudflare's own ranges (a
-# proxied record), where it is the CF-Connecting-IP header Cloudflare sets --
-# trusted from nowhere else, so a visitor cannot forge it.
+# so Caddy also caps sign-up requests per client address: the connection's, as
+# nothing proxies in front of Caddy.
 configs:
   caddyfile:
     content: |
@@ -172,15 +165,14 @@ configs:
         # certificate's own key match (Caddy's default is P-256).
         key_type p384
         order rate_limit before reverse_proxy
-        servers {
-          trusted_proxies cloudflare
-          client_ip_headers CF-Connecting-IP
-        }
       }
 
       {$$APP_HOST}, *.{$$APP_HOST} {
         tls {
-          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+          dns googleclouddns {
+            gcp_project {env.GCP_PROJECT}
+            gcp_application_default /etc/caddy/gcp-dns-key.json
+          }
         }
         rate_limit {
           zone signup {
