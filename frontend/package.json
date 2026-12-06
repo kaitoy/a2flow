@@ -3,7 +3,7 @@
   "version": "0.1.2",
   "private": true,
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
     "predev": "node scripts/generate-a2ui-catalog.mjs && node scripts/copy-scalar-bundle.mjs && pnpm generate:api",
     "prebuild": "node scripts/generate-a2ui-catalog.mjs && node scripts/copy-scalar-bundle.mjs && pnpm generate:api",

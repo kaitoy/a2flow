@@ -22,7 +22,7 @@ FROM node:26-slim AS build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml frontend/.pnpmfile.cjs ./
 # Node.js 25+ no longer bundles corepack, so install the pnpm that
-# package.json's `packageManager` pins (e.g. "pnpm@12.15.0") with npm.
+# package.json's `packageManager` pins (e.g. "pnpm@12.26.0") with npm.
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
     && pnpm install --frozen-lockfile
 

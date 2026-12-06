@@ -6,8 +6,8 @@
 #   - frontend/package.json        ("packageManager", used by corepack in Docker)
 #   - backend/Dockerfile, frontend/Dockerfile (base image tags)
 [tools]
-python = "3.14.9"
-node = "26.12.1"
-pnpm = "12.15.0"
-uv = "0.13.5"
-lefthook = "2.1.10"
+python = "3.14.10"
+node = "26.14.0"
+pnpm = "12.26.0"
+uv = "0.13.13"
+lefthook = "2.3.1"
