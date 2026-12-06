@@ -333,6 +333,39 @@ async def test_a_question_nobody_waits_on_any_more_expires(access_env: Env) -> N
     assert question.status is MCPElicitationStatus.expired
 
 
+async def test_a_question_cancelled_while_still_being_stored_expires(
+    access_env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cancelled after the row is committed but before ``create`` returns.
+
+    The committed row is already visible to the chat, so the broker has to know
+    its id by then -- otherwise nothing expires it and it stays answerable.
+    """
+    _, eng = access_env
+    execution_id = await _seed_session(eng)
+    stored = asyncio.Event()
+    real_refresh = AsyncSession.refresh
+
+    async def refresh_that_hangs_once(
+        self: AsyncSession, instance: Any, *args: Any, **kwargs: Any
+    ) -> None:
+        if isinstance(instance, MCPElicitation) and not stored.is_set():
+            stored.set()
+            await asyncio.Event().wait()  # until cancelled
+        await real_refresh(self, instance, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncSession, "refresh", refresh_that_hangs_once)
+    waiting = asyncio.create_task(_elicit(eng, execution_id))
+
+    await stored.wait()
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+
+    question = await _pending(eng)
+    assert question.status is MCPElicitationStatus.expired
+
+
 async def test_a_url_question_is_declined_without_asking(access_env: Env) -> None:
     _, eng = access_env
     execution_id = await _seed_session(eng)
