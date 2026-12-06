@@ -44,7 +44,7 @@ dependencies = [
     # (infrastructure/google_token.py). Already pulled in by google-adk; declared
     # here because it is imported directly.
     "google-auth>=2.63.3",
-    "cryptography>=50.0.2",
+    "cryptography>=51.0.1",
     # Verifies OIDC ID tokens (RS256/ES256 need the [crypto] extra).
     "pyjwt[crypto]>=2.15.1",
     "python-multipart>=0.0.34",
