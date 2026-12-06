@@ -21,3 +21,9 @@ overrides:
 peerDependencyRules:
   allowedVersions:
     "@a2ui/markdown-it>@a2ui/web_core": "0.15"
+
+# pnpm 12.26+ holds back the agent skills a package ships until approved.
+# @reduxjs/toolkit bundles some; nothing here uses them.
+permissions:
+  "@reduxjs/toolkit":
+    skills: false
