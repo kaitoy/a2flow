@@ -39,6 +39,7 @@ from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Literal
 
+import uuid_utils
 from ag_ui.core import ActivitySnapshotEvent
 from mcp import types
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -221,9 +222,9 @@ class SqlElicitationBroker:
         """Record the question and show it in the chat.
 
         Args:
-            asked: Receives the question's id the moment it is stored, so a
-                caller cancelled while the question is still being announced
-                can still close it.
+            asked: Receives the question's id before the question is stored,
+                so a caller cancelled while it is still being stored or
+                announced can still close it.
             tenant_id: Tenant the run belongs to.
             execution_id: The run whose tool call asked.
             session_id: The session (chat) the call runs in.
@@ -240,11 +241,14 @@ class SqlElicitationBroker:
             if execution is None:
                 return None
             actor = user_id or execution.initiator_id
-            row = await SqlMCPElicitationRepository(db, tenant_id=tenant_id).create(
-                data, user_id=actor
-            )
-            row_id = row.id
+            # Known before the row is: the insert's commit makes the question
+            # visible, and a cancel that lands while `create` still awaits
+            # after it would otherwise leave nobody able to expire it.
+            row_id = str(uuid_utils.uuid7())
             asked.append(row_id)
+            await SqlMCPElicitationRepository(db, tenant_id=tenant_id).create(
+                data, user_id=actor, elicitation_id=row_id
+            )
             await _show(
                 db,
                 tenant_id=tenant_id,

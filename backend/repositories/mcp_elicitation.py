@@ -29,7 +29,11 @@ class MCPElicitationRepository(Protocol):
     """Interface for MCP elicitation persistence operations."""
 
     async def create(
-        self, data: MCPElicitationCreate, *, user_id: str
+        self,
+        data: MCPElicitationCreate,
+        *,
+        user_id: str,
+        elicitation_id: str | None = None,
     ) -> MCPElicitation: ...
 
     async def get(self, elicitation_id: str) -> MCPElicitation | None: ...
@@ -59,7 +63,11 @@ class SqlMCPElicitationRepository(TenantScopedRepository[MCPElicitation]):
     model = MCPElicitation
 
     async def create(
-        self, data: MCPElicitationCreate, *, user_id: str
+        self,
+        data: MCPElicitationCreate,
+        *,
+        user_id: str,
+        elicitation_id: str | None = None,
     ) -> MCPElicitation:
         """Record a question a server just asked.
 
@@ -67,18 +75,22 @@ class SqlMCPElicitationRepository(TenantScopedRepository[MCPElicitation]):
             data: The question.
             user_id: Recorded as the row's creator -- the user the turn acts
                 for.
+            elicitation_id: The id to store it under, chosen by a caller that
+                must know it before this call can be cancelled; a new one when
+                omitted.
 
         Returns:
             The stored row, ``pending``.
         """
-        row = MCPElicitation.model_validate(
-            {
-                **data.model_dump(),
-                "tenant_id": self._require_tenant(),
-                "created_by": user_id,
-                "updated_by": user_id,
-            }
-        )
+        fields: dict[str, object] = {
+            **data.model_dump(),
+            "tenant_id": self._require_tenant(),
+            "created_by": user_id,
+            "updated_by": user_id,
+        }
+        if elicitation_id is not None:
+            fields["id"] = elicitation_id
+        row = MCPElicitation.model_validate(fields)
         self._db.add(row)
         await commit_or_translate_user_fk(self._db, user_id=user_id)
         await self._db.refresh(row)
