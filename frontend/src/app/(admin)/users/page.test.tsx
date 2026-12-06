@@ -363,6 +363,7 @@ describe("UsersPage", () => {
             createdBy: "",
             updatedBy: "",
           },
+          totpRequiredByTenant: false,
         })
       );
       server.use(http.post("http://localhost:8000/api/v1/auth/impersonate", impersonateSpy));
