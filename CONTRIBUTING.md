@@ -115,7 +115,7 @@ in the same change:
 |---|---|
 | `python` | `backend/.python-version`, `backend/Dockerfile` and `frontend/Dockerfile` base image tags |
 | `node` | `backend/Dockerfile` (its `mcp-proxy` stage, the only one that needs Node.js) and `frontend/Dockerfile` base image tags |
-| `pnpm` | `packageManager` in `frontend/package.json`, `website/package.json`, and `e2e/package.json` (the frontend Docker build installs that version, and pnpm self-switches to it) |
+| `pnpm` | `packageManager` in `frontend/package.json`, `website/package.json`, and `e2e/package.json` (the frontend Docker build installs that version, and pnpm self-switches to it), plus the three `pnpm-lock.yaml` files: run `pnpm install` in each of those directories, since the lockfile records pnpm's own version and `pnpm install --frozen-lockfile` (Docker build, CI) fails until it matches |
 
 `backend/pyproject.toml` sets `[tool.uv] python-preference = "only-system"` so `uv sync`
 builds `backend/.venv` from the mise-pinned interpreter on `PATH` instead of downloading
