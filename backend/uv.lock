@@ -74,7 +74,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ag-ui-adk", specifier = ">=0.13.0,<0.14.0" },
+    { name = "ag-ui-adk", specifier = ">=0.15.1,<0.16.0" },
     { name = "ag-ui-protocol", specifier = ">=1.0.0" },
     { name = "aiosqlite", specifier = ">=0.20.0" },
     { name = "alembic", specifier = ">=1.20.1" },
@@ -164,7 +164,7 @@ wheels = [
 
 [[package]]
 name = "ag-ui-adk"
-version = "0.13.0"
+version = "0.15.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "a2ui-agent-sdk" },
@@ -179,9 +179,9 @@ dependencies = [
     { name = "sse-starlette" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/6d/daf4aac444eaf156e0e0a91ef153965315713efd9b3d43047fba9bf2a7ad/ag_ui_adk-0.13.0.tar.gz", hash = "sha256:d50624a818aaf4e8a92c629f20b2f275c5f64911e437fe7e81db7c059f1cb525", size = 140533, upload-time = "2026-11-12T06:15:09.186Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e3/ba/09635f7d0bc5f3542078bdb0e6105914da00b4e18cab2f0d873e1e9d22f8/ag_ui_adk-0.15.1.tar.gz", hash = "sha256:093328a94e3c239061584a50607d4f289cd60246833ffdf0a74c8fb90681e704", size = 155189, upload-time = "2026-12-01T23:01:45.864Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3a/37/08ead42df5a455d474b1f5dbc831787d6c15b684d72f5e5d8728aa941f04/ag_ui_adk-0.13.0-py3-none-any.whl", hash = "sha256:f2d4dfd88fc33c305367afb3213a57932d06fa64adfe364d9d94d8a27a40792f", size = 149010, upload-time = "2026-11-12T06:15:07.541Z" },
+    { url = "https://files.pythonhosted.org/packages/03/45/9c61061ca8dcef66e5701b62d65d5c86a822ed09943a9b8d981788391634/ag_ui_adk-0.15.1-py3-none-any.whl", hash = "sha256:638b93aa0e427c771b41fcc6f192c8ba288aadfb92e5a3e3c9023c2ebc975a74", size = 157488, upload-time = "2026-12-01T23:01:44.853Z" },
 ]
 
 [[package]]
