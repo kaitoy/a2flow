@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Creates the Google Cloud VM that compose.demo.yml runs on: a static IP, a
-# firewall rule for ports 80 and 443 (443/udp for HTTP/3), and a Debian VM
+# firewall rule for ports 80 and 443 (443/udp for HTTP/3), firewall rules that
+# admit SSH only through IAP, and a Debian VM
 # with a 30 GB standard disk -- inside the Always Free allowance in us-west1,
 # us-central1 and us-east1 -- on the Standard network tier, whose startup script
 # installs Docker, adds 2 GB of swap, caps container logs, and wipes the demo's
@@ -92,6 +93,21 @@ if ! exists compute firewall-rules describe "$NAME-web"; then
     --allow tcp:80,tcp:443,udp:443 --target-tags "$NAME"
 fi
 
+# SSH only through IAP, which checks the caller's Google identity and IAM role:
+# its forwarder range is let in at 900, and everyone else is turned away at
+# 1000, ahead of the default network's default-allow-ssh and default-allow-rdp
+# (65534), which open both ports to the internet and are left for the operator.
+g services enable iap.googleapis.com
+if ! exists compute firewall-rules describe "$NAME-ssh-iap"; then
+  g compute firewall-rules create "$NAME-ssh-iap" --priority 900 \
+    --allow tcp:22 --source-ranges 35.235.240.0/20 --target-tags "$NAME"
+fi
+if ! exists compute firewall-rules describe "$NAME-deny-remote"; then
+  g compute firewall-rules create "$NAME-deny-remote" --priority 1000 \
+    --action deny --rules tcp:22,tcp:3389 --source-ranges 0.0.0.0/0 \
+    --target-tags "$NAME"
+fi
+
 spot=()
 if [ "$SPOT" = true ]; then
   spot=(--provisioning-model=SPOT --instance-termination-action=STOP)
@@ -130,7 +146,7 @@ Created. External IP: $ip
    and for whether the records may be proxied.
 2. Wait a few minutes for the startup script to install Docker, then:
 
-     gcloud compute ssh $NAME --project $PROJECT --zone $ZONE
+     gcloud compute ssh $NAME --project $PROJECT --zone $ZONE --tunnel-through-iap
      sudo git clone --depth 1 https://github.com/kaitoy/a2flow.git /opt/a2flow
      cd /opt/a2flow
      sudo nano .env      # the keys are listed at the top of compose.demo.yml
