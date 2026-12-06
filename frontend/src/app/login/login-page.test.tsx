@@ -48,7 +48,7 @@ describe("LoginPage", () => {
       prefetch: vi.fn(),
       refresh: vi.fn(),
     });
-    const loginSpy = vi.fn(() => envelope(USER));
+    const loginSpy = vi.fn(() => envelope({ user: USER }));
     server.use(http.post("http://localhost:8000/api/v1/auth/login", loginSpy));
 
     render(<LoginPage />);
@@ -72,7 +72,9 @@ describe("LoginPage", () => {
       prefetch: vi.fn(),
       refresh: vi.fn(),
     });
-    server.use(http.post("http://localhost:8000/api/v1/auth/login", () => envelope(USER)));
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/login", () => envelope({ user: USER }))
+    );
     window.history.pushState({}, "", "/login?next=%2Fworkflows%3Ftab%3Da");
 
     render(<LoginPage />);
@@ -98,7 +100,7 @@ describe("LoginPage", () => {
     });
     server.use(
       http.post("http://localhost:8000/api/v1/auth/login", () =>
-        envelope({ ...USER, mustChangePassword: true })
+        envelope({ user: { ...USER, mustChangePassword: true } })
       )
     );
     window.history.pushState({}, "", "/login?next=%2Fworkflows");
@@ -129,7 +131,7 @@ describe("LoginPage", () => {
     server.use(
       http.post("http://localhost:8000/api/v1/auth/login", async ({ request }) => {
         requestBody = (await request.json()) as Record<string, unknown>;
-        return envelope(USER);
+        return envelope({ user: USER });
       })
     );
 
@@ -157,7 +159,7 @@ describe("LoginPage", () => {
     server.use(
       http.post("http://localhost:8000/api/v1/auth/login", async ({ request }) => {
         requestBody = (await request.json()) as Record<string, unknown>;
-        return envelope(USER);
+        return envelope({ user: USER });
       })
     );
 
@@ -456,7 +458,7 @@ describe("LoginPage", () => {
       server.use(
         http.post("http://localhost:8000/api/v1/auth/login", async ({ request }) => {
           requestBody = (await request.json()) as Record<string, unknown>;
-          return envelope(USER);
+          return envelope({ user: USER });
         })
       );
       render(<LoginPage />);
@@ -469,5 +471,89 @@ describe("LoginPage", () => {
 
       await waitFor(() => expect(requestBody?.tenantName).toBe("acme"));
     });
+  });
+});
+
+describe("LoginPage two-factor step", () => {
+  const OTPAUTH = "otpauth://totp/A2Flow:alice?secret=JBSWY3DPEHPK3PXP&issuer=A2Flow";
+
+  /** Render the page with a router spy and sign in up to the code step. */
+  async function reachCodeStep(challenge: Record<string, unknown>) {
+    const user = userEvent.setup();
+    const replaceMock = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({
+      push: vi.fn(),
+      replace: replaceMock,
+      back: vi.fn(),
+      forward: vi.fn(),
+      bfcacheId: "",
+      prefetch: vi.fn(),
+      refresh: vi.fn(),
+    });
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/login", () =>
+        envelope({ user: null, totpChallenge: challenge })
+      )
+    );
+    render(<LoginPage />);
+    await user.type(await screen.findByRole("textbox", { name: /username/i }), "alice");
+    await user.type(screen.getByLabelText(/password/i), "secret123abc");
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }));
+    await screen.findByTestId("login-totp-code");
+    return { user, replaceMock };
+  }
+
+  it("shows the QR code and secret to register an app, then signs in with its code", async () => {
+    let sentCode: unknown;
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/login/totp", async ({ request }) => {
+        sentCode = ((await request.json()) as { code: string }).code;
+        return envelope(USER);
+      })
+    );
+    const { user, replaceMock } = await reachCodeStep({
+      mode: "enroll",
+      otpauthUri: OTPAUTH,
+      secret: "JBSWY3DPEHPK3PXP",
+    });
+
+    expect(screen.getByTestId("login-totp-secret")).toHaveTextContent("JBSWY3DPEHPK3PXP");
+    expect(screen.getByTestId("login-totp-qr")).toBeInTheDocument();
+    expect(screen.queryByTestId("login-password")).not.toBeInTheDocument();
+
+    await user.type(screen.getByTestId("login-totp-code"), "123456");
+    await user.click(screen.getByTestId("login-totp-submit"));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/"));
+    expect(sentCode).toBe("123456");
+  });
+
+  it("asks only for the code once an app is registered", async () => {
+    await reachCodeStep({ mode: "verify", otpauthUri: null, secret: null });
+    expect(
+      screen.getByText("Enter the 6-digit code from your authenticator app.")
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("login-totp-qr")).not.toBeInTheDocument();
+  });
+
+  it("stays on the code step after a wrong code", async () => {
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/login/totp", () =>
+        envelopeErr("INVALID_TOTP_CODE", "The authentication code is incorrect.", 422)
+      )
+    );
+    const { user, replaceMock } = await reachCodeStep({ mode: "verify" });
+    await user.type(screen.getByTestId("login-totp-code"), "000000");
+    await user.click(screen.getByTestId("login-totp-submit"));
+
+    await waitFor(() => expect(screen.getByTestId("login-totp-submit")).toBeEnabled());
+    expect(screen.getByTestId("login-totp-code")).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the password fields", async () => {
+    const { user } = await reachCodeStep({ mode: "verify" });
+    await user.click(screen.getByTestId("login-totp-back"));
+    expect(screen.getByTestId("login-password")).toBeInTheDocument();
   });
 });

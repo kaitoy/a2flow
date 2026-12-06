@@ -200,7 +200,8 @@ async def rotate_master_key(
 
     Runs only while ``SECRET_ENCRYPTION_KEY_FALLBACKS`` lists previous keys:
     the wrapped data key of every tenant, the SMTP password and LLM API key in
-    system settings, and the MCP certificate authority's private key. A value
+    system settings, the MCP certificate authority's private key, and every
+    user's TOTP secret. A value
     already under the current key is left alone, so a restart before the
     fallbacks are removed rewrites nothing. A value no configured key decrypts
     is logged and left as it is -- it was unreadable already.
@@ -248,6 +249,9 @@ async def rotate_master_key(
         rotate(settings, "llm_api_key", "The platform LLM API key")
     for ca in (await session.exec(select(MCPCertificateAuthority))).all():
         rotate(ca, "private_key_encrypted", f"The key of certificate authority {ca.id}")
+    users = select(User).where(col(User.totp_secret).is_not(None))
+    for user in (await session.exec(users)).all():
+        rotate(user, "totp_secret", f"The TOTP secret of user {user.id}")
     await session.commit()
     logger.warning(
         "Master key rotation: re-encrypted %d value(s) under the current key. "

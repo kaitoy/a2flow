@@ -7,6 +7,7 @@ import { LanguagePreference } from "@/components/profile/LanguagePreference";
 import { PasswordCard } from "@/components/profile/PasswordCard";
 import { ProfileDetails } from "@/components/profile/ProfileDetails";
 import { ProfileHero } from "@/components/profile/profile-hero";
+import { TwoFactorCard } from "@/components/profile/TwoFactorCard";
 import { Spinner } from "@/components/ui/spinner";
 import { getUserGroupsForUser, type UserGroup } from "@/lib/api";
 import { useAppSelector } from "@/store/hooks";
@@ -15,9 +16,10 @@ import { useAppSelector } from "@/store/hooks";
  * Profile page for the signed-in user: an identity hero naming them, their
  * account and access attributes as two read-only cards, and their preferences.
  *
- * Three things are editable: the language in {@link LanguagePreference}, the
- * password in {@link PasswordCard}, and the avatar by clicking the hero's
- * avatar, which opens {@link AvatarDialog}.
+ * Four things are editable: the language in {@link LanguagePreference}, the
+ * password in {@link PasswordCard}, two-factor sign-in in
+ * {@link TwoFactorCard}, and the avatar by clicking the hero's avatar, which
+ * opens {@link AvatarDialog}.
  *
  * The surrounding `ProfileLayout` gates rendering on authentication, so the
  * user is normally present; a spinner covers the brief window before the auth
@@ -53,6 +55,7 @@ export default function ProfilePage() {
       <ProfileDetails user={user} groups={groups} />
       <LanguagePreference user={user} />
       <PasswordCard user={user} />
+      <TwoFactorCard user={user} />
       <AvatarDialog open={avatarOpen} onClose={() => setAvatarOpen(false)} user={user} />
     </div>
   );

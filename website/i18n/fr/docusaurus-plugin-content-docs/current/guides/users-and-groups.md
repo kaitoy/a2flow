@@ -68,6 +68,65 @@ Un Super administrateur modifie ces deux mêmes champs sur la page de détail d'
 
 Une connexion réussie remet à zéro le compteur d'échecs du compte. Un nom d'utilisateur inexistant est verrouillé après le même nombre d'échecs : un verrouillage ne révèle donc jamais si un compte existe. Personne n'a besoin de déverrouiller un compte : le verrou se lève de lui-même.
 
+Avec l'[authentification à deux facteurs](#two-factor-authentication), un code erroné compte aussi comme un échec, et un mot de passe correct ne remet rien à zéro tant que le code n'est pas accepté lui aussi.
+
+## Authentification à deux facteurs {#two-factor-authentication}
+
+Avec l'authentification à deux facteurs activée, la connexion demande, en plus de votre mot de passe, un code affiché par une application d'authentification sur votre téléphone. Toute application qui lit un code QR TOTP standard convient, par exemple :
+
+- Google Authenticator
+- Microsoft Authenticator
+- FreeOTP
+
+Elle ne s'applique qu'à la connexion par mot de passe. Une connexion par [authentification unique](./single-sign-on.md) ne demande jamais de code : demander ou non un second facteur relève du fournisseur d'identité.
+
+| Qui | Où | Quoi |
+|---|---|---|
+| Vous | La carte **Authentification à deux facteurs** de **Profil** | L'activer ou la désactiver pour vous |
+| Un administrateur | La case **Authentification à deux facteurs** de la page de détail d'un utilisateur, sous **Utilisateurs** | L'activer ou la désactiver pour un utilisateur du tenant |
+| Un administrateur | **Exiger l'authentification à deux facteurs** dans **Paramètres administrateur** | L'exiger de tous les membres du tenant |
+
+### L'activer {#turning-it-on}
+
+1. Ouvrez **Profil** depuis le bouton de profil de la barre d'application.
+2. Dans la carte **Authentification à deux facteurs**, saisissez votre **Mot de passe actuel** et cliquez sur **Activer**.
+
+L'application n'est pas encore enregistrée : vous le faites à votre prochaine connexion. D'ici là, la carte indique que vous enregistrerez une application d'authentification à votre prochaine connexion.
+
+### Se connecter avec un code {#signing-in-with-a-code}
+
+```mermaid
+flowchart LR
+  A[Nom d'utilisateur et mot de passe] --> B{Application enregistrée ?}
+  B -- Non --> C[Scanner le code QR<br/>et saisir le code]
+  B -- Oui --> D[Saisir le code]
+  C --> E[Connecté]
+  D --> E
+```
+
+La première fois, la page de connexion affiche un code QR une fois le mot de passe accepté :
+
+1. Dans votre application d'authentification, ajoutez un compte et scannez le code QR. Si l'appareil photo ne parvient pas à le lire, saisissez plutôt la clé affichée en dessous.
+2. Saisissez le code à 6 chiffres affiché par l'application dans **Code d'authentification** et cliquez sur **Vérifier**.
+
+Ensuite, la page ne demande plus que le code. Chaque code n'est accepté qu'une fois, et seulement pendant environ une minute et demie autour du moment où l'application l'affiche ; si un code est refusé, saisissez le suivant. Saisissez le code dans les 5 minutes qui suivent le mot de passe, sinon reconnectez-vous depuis le début. **Retour** revient aux champs du mot de passe.
+
+### La désactiver, et un téléphone perdu {#turning-it-off}
+
+Pour la désactiver vous-même, saisissez votre **Mot de passe actuel** dans la carte **Authentification à deux facteurs** et cliquez sur **Désactiver**. L'application enregistrée est supprimée en même temps.
+
+Si vous perdez votre téléphone, demandez à un administrateur. Sur votre page de détail sous **Utilisateurs**, l'administrateur décoche **Authentification à deux facteurs** et clique sur **Enregistrer**, ce qui supprime l'application enregistrée. Si vous devez continuer à utiliser l'authentification à deux facteurs, il la coche de nouveau et enregistre : vous enregistrez une nouvelle application à votre prochaine connexion. Un badge **2FA** à côté de l'avatar indique qu'un utilisateur a enregistré une application.
+
+### L'exiger dans le tenant {#requiring-it}
+
+Un administrateur ouvre **Paramètres administrateur** et coche **Exiger l'authentification à deux facteurs**. Un Super administrateur trouve la même case sur la page de détail d'un tenant, sous **Tenants**. À partir de là :
+
+- Toute personne du tenant qui se connecte avec un mot de passe a besoin d'un code. Celles qui n'ont pas d'application enregistrée en enregistrent une à leur prochaine connexion.
+- La carte **Authentification à deux facteurs** de **Profil** indique que le tenant l'exige et ne propose aucun moyen de la désactiver.
+- Les personnes déjà connectées le restent ; l'exigence s'applique à partir de leur prochaine connexion.
+
+Les comptes qui n'appartiennent à aucun tenant, comme `root`, ne sont concernés par le paramètre d'aucun tenant, mais peuvent l'activer pour eux-mêmes.
+
 ## Le Vault du tenant {#tenant-vault}
 
 Les [secrets de type Vault](./secrets.md) d'un tenant sont lus depuis un HashiCorp Vault (KV v2 uniquement). Un tenant peut connecter **son propre** Vault ; sinon, il lit depuis le **Vault global** qu'un Super administrateur configure dans [Paramètres système](./system-settings.md#global-vault), en s'y connectant avec l'[identifiant du Vault global](#global-vault-credential) propre au tenant.
@@ -115,7 +174,7 @@ Ce qui a été saisi est conservé quand vous changez d'option, mais ne s'appliq
 
 ## Votre propre compte {#your-own-account}
 
-Cliquez sur le bouton de profil dans la barre d'application et choisissez **Profil** pour consulter votre compte. La page s'ouvre sur une carte d'identité : une bannière, votre avatar à cheval sur son bord inférieur, votre nom d'affichage en titre et, à côté, votre `@username`, vos rôles et des pastilles d'état. Viennent ensuite deux cartes en lecture seule, une carte **Préférences** et une carte **Mot de passe** :
+Cliquez sur le bouton de profil dans la barre d'application et choisissez **Profil** pour consulter votre compte. La page s'ouvre sur une carte d'identité : une bannière, votre avatar à cheval sur son bord inférieur, votre nom d'affichage en titre et, à côté, votre `@username`, vos rôles et des pastilles d'état. Viennent ensuite deux cartes en lecture seule, une carte **Préférences**, une carte **Mot de passe** et une carte **Authentification à deux facteurs** :
 
 | Carte | Contenu |
 |---|---|
@@ -123,8 +182,9 @@ Cliquez sur le bouton de profil dans la barre d'application et choisissez **Prof
 | **Accès** | Rôles, Rôles issus des groupes et Groupes |
 | **Préférences** | La [langue](#language) d'affichage des écrans |
 | **Mot de passe** | Le formulaire pour [changer votre mot de passe](#password) |
+| **Authentification à deux facteurs** | Si vous vous connectez aussi avec un code, et le bouton pour [l'activer ou la désactiver](#two-factor-authentication) |
 
-**Compte** et **Accès** sont en lecture seule : modifier ces attributs requiert le rôle Administrateur et la page de détail de l'utilisateur côté administration. Vous pouvez vous-même modifier votre langue, votre mot de passe et votre avatar, sur lequel il suffit de cliquer.
+**Compte** et **Accès** sont en lecture seule : modifier ces attributs requiert le rôle Administrateur et la page de détail de l'utilisateur côté administration. Vous pouvez vous-même modifier votre langue, votre mot de passe, l'authentification à deux facteurs et votre avatar, sur lequel il suffit de cliquer.
 
 ### Langue {#language}
 

@@ -122,7 +122,7 @@ async def test_signup_mails_a_link_that_creates_the_tenant_and_signs_in(
         "/api/v1/auth/login",
         json={"username": "New.User", "password": FORM["password"], "tenantName": name},
     )
-    assert assert_ok(login)["id"] == data["user"]["id"]
+    assert assert_ok(login)["user"]["id"] == data["user"]["id"]
 
 
 @pytest.mark.asyncio

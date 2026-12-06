@@ -88,6 +88,7 @@ import type {
   TenantRead as TenantModel,
   TenantUpdate,
   ToolBinding,
+  TotpChallengeView,
   UserCreate,
   UserGroupCreate,
   UserGroupRead as UserGroupModel,
@@ -568,16 +569,30 @@ function listQuery({
 }
 
 /**
+ * The authenticator code a sign-in still needs after the password: `enroll`
+ * when the user has no app yet (`otpauthUri` and `secret` set, to show as a
+ * QR code and as text), `verify` otherwise.
+ */
+export type TotpChallenge = TotpChallengeView;
+
+/** Result of {@link login}: the signed-in user, or a code still to enter. */
+export type LoginResult =
+  | { user: User; totpChallenge?: null }
+  | { user?: null; totpChallenge: TotpChallenge };
+
+/**
  * Authenticate with username, password, and optional tenant name. On success
  * the backend sets the session and CSRF cookies and returns the logged-in
- * user. `tenantName` disambiguates a tenant-scoped user's username and must
+ * user -- unless the user signs in with an authenticator code too: then it
+ * returns `totpChallenge` and no session, and {@link loginTotp} finishes the
+ * sign-in. `tenantName` disambiguates a tenant-scoped user's username and must
  * be omitted for a platform-scoped user (e.g. `root`).
  */
 export async function login(
   username: string,
   password: string,
   tenantName?: string
-): Promise<User> {
+): Promise<LoginResult> {
   return unwrap(
     sdk.loginApiV1AuthLoginPost({
       body: {
@@ -586,7 +601,25 @@ export async function login(
         tenantName: tenantName || undefined,
       },
     })
-  ) as Promise<User>;
+  ) as Promise<LoginResult>;
+}
+
+/**
+ * Finish a sign-in {@link login} answered with a `totpChallenge`, with the
+ * code the authenticator app shows. Sets the session and CSRF cookies and
+ * returns the user; a wrong code is `INVALID_TOTP_CODE`.
+ */
+export async function loginTotp(code: string): Promise<User> {
+  return unwrap(sdk.loginTotpApiV1AuthLoginTotpPost({ body: { code } })) as Promise<User>;
+}
+
+/**
+ * Turn the signed-in user's own two-factor sign-in on or off, confirmed with
+ * their password. Turning it on registers the app at the next sign-in; turning
+ * it off forgets the app.
+ */
+export async function setTotp(enabled: boolean, password: string): Promise<User> {
+  return unwrap(sdk.setTotpApiV1AuthTotpPut({ body: { enabled, password } })) as Promise<User>;
 }
 
 /**
@@ -649,6 +682,8 @@ export async function logout(): Promise<void> {
 export interface Me {
   user: User;
   impersonatedBy: User | null;
+  /** Whether the user's tenant requires two-factor sign-in. */
+  totpRequiredByTenant: boolean;
 }
 
 /** Fetch the currently authenticated (effective) user, or throw if the session is invalid. */

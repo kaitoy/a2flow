@@ -14,7 +14,7 @@ const approved = { id: "ap-1", status: "approved" } as ApprovalDetail;
 
 /** Build a `getMe` result for a non-impersonating user with the given id. */
 function me(id: string): Me {
-  return { user: { id } as User, impersonatedBy: null };
+  return { user: { id } as User, impersonatedBy: null, totpRequiredByTenant: false };
 }
 
 beforeEach(() => {

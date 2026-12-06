@@ -901,7 +901,12 @@ export const handlers = [
 
   http.delete(`${BASE}/api/v1/notifications/:notificationId`, () => envelope(null)),
 
-  http.post(`${BASE}/api/v1/auth/login`, () => envelope(USER_1)),
+  http.post(`${BASE}/api/v1/auth/login`, () => envelope({ user: USER_1, totpChallenge: null })),
+  http.post(`${BASE}/api/v1/auth/login/totp`, () => envelope(USER_1)),
+  http.put(`${BASE}/api/v1/auth/totp`, async ({ request }) => {
+    const { enabled } = (await request.json()) as { enabled: boolean };
+    return envelope({ ...USER_1, hasPassword: true, totpEnabled: enabled, totpEnrolled: false });
+  }),
   http.get(`${BASE}/api/v1/auth/login-options`, () =>
     envelope({ tenantName: null, sso: false, signup: false, privacyPolicyUrl: null })
   ),
@@ -912,5 +917,7 @@ export const handlers = [
     envelope({ ...USER_1, hasPassword: true, mustChangePassword: false })
   ),
 
-  http.get(`${BASE}/api/v1/auth/me`, () => envelope({ user: USER_1, impersonatedBy: null })),
+  http.get(`${BASE}/api/v1/auth/me`, () =>
+    envelope({ user: USER_1, impersonatedBy: null, totpRequiredByTenant: false })
+  ),
 ];

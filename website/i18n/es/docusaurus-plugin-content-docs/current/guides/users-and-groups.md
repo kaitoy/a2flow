@@ -68,6 +68,65 @@ Un Superadministrador edita esos mismos dos campos en la página de detalle de u
 
 Un inicio de sesión correcto pone a cero el recuento de fallos de la cuenta. Un nombre de usuario que no existe se bloquea tras el mismo número de fallos, de modo que un bloqueo nunca revela si una cuenta existe. Nadie tiene que desbloquear una cuenta: el bloqueo se levanta solo.
 
+Con la [autenticación en dos pasos](#two-factor-authentication), un código incorrecto también cuenta como fallo, y una contraseña correcta no pone nada a cero hasta que también se acepta el código.
+
+## Autenticación en dos pasos {#two-factor-authentication}
+
+Con la autenticación en dos pasos activada, iniciar sesión requiere, además de tu contraseña, un código de una aplicación de autenticación en tu teléfono. Sirve cualquier aplicación que lea un código QR TOTP estándar, por ejemplo:
+
+- Google Authenticator
+- Microsoft Authenticator
+- FreeOTP
+
+Solo se aplica al inicio de sesión con contraseña. Iniciar sesión mediante [inicio de sesión único](./single-sign-on.md) nunca pide un código: pedir o no un segundo factor depende del proveedor de identidad.
+
+| Quién | Dónde | Qué |
+|---|---|---|
+| Tú | La tarjeta **Autenticación en dos pasos** de **Perfil** | Activarla o desactivarla para ti |
+| Un administrador | La casilla **Autenticación en dos pasos** de la página de detalle de un usuario en **Usuarios** | Activarla o desactivarla para un usuario del tenant |
+| Un administrador | **Exigir autenticación en dos pasos** en **Configuración de administrador** | Exigirla a todos los del tenant |
+
+### Activarla {#turning-it-on}
+
+1. Abre **Perfil** desde el botón de perfil de la barra de la aplicación.
+2. En la tarjeta **Autenticación en dos pasos**, introduce tu **Contraseña actual** y haz clic en **Activar**.
+
+La aplicación todavía no queda registrada: lo haces la próxima vez que inicies sesión. Hasta entonces, la tarjeta indica que registrarás una aplicación de autenticación la próxima vez que inicies sesión.
+
+### Iniciar sesión con un código {#signing-in-with-a-code}
+
+```mermaid
+flowchart LR
+  A[Usuario y contraseña] --> B{¿Aplicación registrada?}
+  B -- No --> C[Escanear el código QR<br/>e introducir el código]
+  B -- Sí --> D[Introducir el código]
+  C --> E[Sesión iniciada]
+  D --> E
+```
+
+La primera vez, la página de inicio de sesión muestra un código QR una vez aceptada la contraseña:
+
+1. En tu aplicación de autenticación, añade una cuenta y escanea el código QR. Si la cámara no puede leerlo, escribe la clave que aparece debajo.
+2. Introduce el código de 6 dígitos que muestra la aplicación en **Código de autenticación** y haz clic en **Verificar**.
+
+A partir de entonces, la página solo pide el código. Cada código se acepta una sola vez y solo durante un minuto y medio, aproximadamente, alrededor del momento en que lo muestra la aplicación; si se rechaza un código, introduce el siguiente. Introduce el código en los 5 minutos siguientes a la contraseña o vuelve a iniciar sesión desde el principio. **Volver** regresa a los campos de contraseña.
+
+### Desactivarla, y un teléfono perdido {#turning-it-off}
+
+Para desactivarla tú mismo, introduce tu **Contraseña actual** en la tarjeta **Autenticación en dos pasos** y haz clic en **Desactivar**. La aplicación registrada se elimina con ella.
+
+Si pierdes tu teléfono, pídeselo a un administrador. En tu página de detalle en **Usuarios**, el administrador desmarca **Autenticación en dos pasos** y hace clic en **Guardar**, lo que elimina la aplicación registrada. Si debes seguir usando la autenticación en dos pasos, la vuelve a marcar y guarda: registras una aplicación nueva la próxima vez que inicies sesión. Una insignia **2FA** junto al avatar indica que un usuario ha registrado una aplicación.
+
+### Exigirla en el tenant {#requiring-it}
+
+Un administrador abre **Configuración de administrador** y marca **Exigir autenticación en dos pasos**. Un Superadministrador encuentra la misma casilla en la página de detalle de un tenant en **Tenants**. A partir de entonces:
+
+- Todos los del tenant que inicien sesión con contraseña necesitan un código. Quien no tenga una aplicación registrada la registra en su próximo inicio de sesión.
+- La tarjeta **Autenticación en dos pasos** de **Perfil** indica que el tenant la exige y no ofrece forma de desactivarla.
+- Quien ya haya iniciado sesión sigue con la sesión abierta; el requisito se aplica desde su próximo inicio de sesión.
+
+Las cuentas que no pertenecen a ningún tenant, como `root`, no se ven afectadas por la configuración de ningún tenant, pero pueden activarla por su cuenta.
+
 ## El Vault del tenant {#tenant-vault}
 
 Los [secretos de tipo Vault](./secrets.md) de un tenant se leen de un HashiCorp Vault (solo KV v2). Un tenant puede conectar **su propio** Vault; el que no lo hace lee del **Vault global** que un Superadministrador configura en [Configuración del sistema](./system-settings.md#global-vault), iniciando sesión con la [credencial del Vault global](#global-vault-credential) propia del tenant.
@@ -115,7 +174,7 @@ Lo introducido se conserva al cambiar de opción, pero solo se aplica mientras e
 
 ## Tu propia cuenta {#your-own-account}
 
-Haz clic en el botón de perfil de la barra de la aplicación y elige **Perfil** para revisar tu propia cuenta. La página se abre con una tarjeta de identidad (un banner, tu avatar sobre su borde inferior, tu nombre visible como encabezado y, a su lado, tu `@username`, tus roles y tus píldoras de estado), seguida de dos tarjetas de solo lectura, una tarjeta **Preferencias** y una tarjeta **Contraseña**:
+Haz clic en el botón de perfil de la barra de la aplicación y elige **Perfil** para revisar tu propia cuenta. La página se abre con una tarjeta de identidad (un banner, tu avatar sobre su borde inferior, tu nombre visible como encabezado y, a su lado, tu `@username`, tus roles y tus píldoras de estado), seguida de dos tarjetas de solo lectura, una tarjeta **Preferencias**, una tarjeta **Contraseña** y una tarjeta **Autenticación en dos pasos**:
 
 | Tarjeta | Muestra |
 |---|---|
@@ -123,8 +182,9 @@ Haz clic en el botón de perfil de la barra de la aplicación y elige **Perfil**
 | **Acceso** | Roles, Roles de los grupos y Grupos |
 | **Preferencias** | El [idioma](#language) en que se muestran las pantallas |
 | **Contraseña** | El formulario para [cambiar tu contraseña](#password) |
+| **Autenticación en dos pasos** | Si también inicias sesión con un código, y el interruptor para [activarla o desactivarla](#two-factor-authentication) |
 
-**Cuenta** y **Acceso** son de solo lectura: para cambiar esos atributos se necesitan el rol Administrador y la página de detalle de usuario de administración. Lo que puedes editar por tu cuenta es tu idioma, tu contraseña y tu avatar, que se edita haciendo clic en él.
+**Cuenta** y **Acceso** son de solo lectura: para cambiar esos atributos se necesitan el rol Administrador y la página de detalle de usuario de administración. Lo que puedes editar por tu cuenta es tu idioma, tu contraseña, la autenticación en dos pasos y tu avatar, que se edita haciendo clic en él.
 
 ### Idioma {#language}
 

@@ -49,3 +49,5 @@ A2Flow 以你的用户名加上 6 个随机字符为租户命名：用户名 `Ja
 ## 再次登录 {#signing-in-again}
 
 在主地址输入你的**用户名**、欢迎页面上显示的**租户**和**密码**。如果部署为每个租户提供专属地址，欢迎页面还会将其显示为**租户地址**。在那里登录时，租户会自动填好，请参阅[在租户地址登录](../guides/single-sign-on.md#tenant-address)。
+
+如果你开启了[双因素认证](../guides/users-and-groups.md#two-factor-authentication)，登录时还需要输入身份验证器应用中的验证码。

@@ -248,6 +248,7 @@ async def test_second_login_resolves_by_sub(ctx: Ctx) -> None:
     by_password = await ctx.auth.login(
         first.user.username, PASSWORD, tenant_name="acme"
     )
+    assert isinstance(by_password, LoginResult)
     assert by_password.user.id == first.user.id
 
 

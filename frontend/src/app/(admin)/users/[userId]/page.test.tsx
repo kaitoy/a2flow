@@ -382,6 +382,42 @@ describe("UserDetailPage", () => {
     expect(screen.getByText("Super Admin")).toBeInTheDocument();
   });
 
+  it("shows a 2FA badge and the two-factor checkbox for an enrolled user", async () => {
+    setup();
+    server.use(
+      http.get("http://localhost:8000/api/v1/users/:userId", () =>
+        envelope({ ...FULL_USER, totpEnabled: true, totpEnrolled: true })
+      )
+    );
+
+    renderPage();
+    await waitFor(() => screen.getByDisplayValue("Alice"));
+
+    expect(screen.getByText("2FA")).toBeInTheDocument();
+    expect(screen.getByTestId("user-totp-enabled")).toBeChecked();
+  });
+
+  it("sends totpEnabled false when an admin turns two-factor off", async () => {
+    setup();
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.get("http://localhost:8000/api/v1/users/:userId", () =>
+        envelope({ ...FULL_USER, totpEnabled: true, totpEnrolled: true })
+      ),
+      http.patch("http://localhost:8000/api/v1/users/:userId", async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return envelope(FULL_USER);
+      })
+    );
+
+    renderPage();
+    await waitFor(() => screen.getByDisplayValue("Alice"));
+    await userEvent.click(screen.getByTestId("user-totp-enabled"));
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => expect(body?.totpEnabled).toBe(false));
+  });
+
   it("does not show a Super Admin badge for a non-super-admin target", async () => {
     setup();
     renderPage();
@@ -439,7 +475,8 @@ describe("UserDetailPage", () => {
       expect(screen.getByText("alice@example.com")).toBeInTheDocument();
       expect(screen.getByText("Developer, Approver")).toBeInTheDocument();
       expect(screen.getByText("Yes")).toBeInTheDocument();
-      expect(screen.getByText("No")).toBeInTheDocument();
+      // Email verified and two-factor sign-in.
+      expect(screen.getAllByText("No")).toHaveLength(2);
     });
 
     it("omits the password field entirely", async () => {

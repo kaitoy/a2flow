@@ -185,6 +185,9 @@ export const ja = {
     "このソースを削除しますか?このソースからのみ得た内容は Wiki のページから取り除かれます。",
   "admin.replace": "置き換える",
   "admin.replaceThisResponse": "このレスポンスを置き換えますか?",
+  "admin.requireTotp": "2要素認証を必須にする",
+  "admin.requireTotpHint":
+    "パスワードでログインするすべてのメンバーに、認証アプリのコードの入力も求めます。SSO でのログインは対象外です。",
   "admin.requiredForAVaultSecret": "Vault シークレットには必須です",
   "admin.responseValueAlreadyHasAValueInserting":
     "レスポンス {value} にはすでに値があります。ツールの出力形式からひな形を挿入すると、今の内容は破棄されます。",
@@ -740,6 +743,7 @@ export const ja = {
   "errors.INVALID_SESSION_INPUT": "この入力はセッションに送信できません。",
   "errors.INVALID_SYSTEM_SETTINGS": "システム設定が正しくありません。",
   "errors.INVALID_TENANT": "テナントの設定が正しくありません。",
+  "errors.INVALID_TOTP_CODE": "認証コードが正しくありません。",
   "errors.INVALID_USER_GROUP": "ユーザーグループが正しくありません。",
   "errors.INVALID_USER": "ユーザーの設定が正しくありません。",
   "errors.MCP_UNREACHABLE": "MCPサーバーに接続できません。",
@@ -857,6 +861,14 @@ export const ja = {
   "login.ssoError.account_disabled": "アカウントが無効です。",
   "login.ssoError.not_permitted":
     "お使いの IdP アカウントは A2Flow へのログインが許可されていません。",
+  "login.totp.back": "戻る",
+  "login.totp.code": "認証コード",
+  "login.totp.enrollHint":
+    "このアカウントでは2要素認証が有効です。Google Authenticator、Microsoft Authenticator、FreeOTP などの認証アプリで QR コードを読み取り、表示された6桁のコードを入力してください。",
+  "login.totp.manualEntry": "読み取れない場合は、次のキーをアプリに入力してください:",
+  "login.totp.qrCode": "認証アプリに登録する QR コード",
+  "login.totp.verify": "確認",
+  "login.totp.verifyHint": "認証アプリに表示されている6桁のコードを入力してください。",
   "mcpServers.addServer": "+ サーバーを追加",
   "mcpServers.browseRegistry": "レジストリを参照",
   "mcpServers.deleteMcpServer": "MCP サーバーを削除",
@@ -915,6 +927,17 @@ export const ja = {
     "別のユーザーとして操作している間はパスワードを変更できません。",
   "profile.preferences": "設定",
   "profile.rolesFromGroups": "グループから付与されたロール",
+  "profile.totp.impersonating": "別のユーザーとして操作している間は2要素認証を変更できません。",
+  "profile.totp.requiredByTenant": "テナントで2要素認証が必須になっているため、無効にできません。",
+  "profile.totp.state.off": "無効。パスワードだけでログインします。",
+  "profile.totp.state.on": "有効。パスワードと認証アプリのコードでログインします。",
+  "profile.totp.state.pending": "有効。次回のログイン時に認証アプリを登録します。",
+  "profile.totp.title": "2要素認証",
+  "profile.totp.turnOff": "無効にする",
+  "profile.totp.turnOn": "有効にする",
+  "profile.totp.turnedOff": "2要素認証を無効にしました。",
+  "profile.totp.turnedOn":
+    "2要素認証を有効にしました。次回のログイン時にアプリを登録してください。",
   "profile.uploadAnImageOrTuneTheColors":
     "画像をアップロードするか、生成アバターの色を調整してください。",
   "profile.uploadedImage": "アップロードした画像",
@@ -1165,6 +1188,10 @@ export const ja = {
     "このユーザーの上位管理者ロールを外す前に、ヘッダーでテナントを選択してください。",
   "users.ssoLinked": "SSO",
   "users.superAdmin": "上位管理者",
+  "users.totp.enabled": "2要素認証",
+  "users.totp.enrolled": "2FA",
+  "users.totp.hint":
+    "無効にすると登録済みの認証アプリも削除されます。次に有効になったとき、ユーザーはアプリを登録し直します。",
   "users.userCreated": "ユーザーを作成しました",
   "users.userUpdated": "ユーザーを更新しました",
   "users.verified": "確認済み",

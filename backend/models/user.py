@@ -221,6 +221,11 @@ class UserUpdate(SQLModel):
     #: Language the GUI is shown in. An explicit ``null`` from the client clears
     #: it, which means "follow the browser's language".
     language: Language | None = None
+    #: Whether the user signs in with a TOTP code after their password. Only an
+    #: admin sets it through ``PATCH /users``; the user switches it themselves
+    #: through ``PUT /auth/totp``. Turning it off also forgets the registered
+    #: authenticator app (see :meth:`services.user.UserService.update`).
+    totp_enabled: bool | None = None
 
     @field_validator("roles")
     @classmethod
@@ -243,6 +248,9 @@ class UserCreate(UserUpdate):
     email_verified: bool = False
     #: Roles granted to the new user; defaults to no roles (chat-only account).
     roles: list[Role] = Field(default_factory=list)
+    totp_enabled: bool = Field(
+        default=False, sa_column_kwargs={"server_default": sa_false()}
+    )
 
 
 class User(UserCreate, BaseEntity, table=True):
@@ -338,6 +346,14 @@ class User(UserCreate, BaseEntity, table=True):
     must_change_password: bool = Field(
         default=False, sa_column_kwargs={"server_default": sa_false()}
     )
+    #: Fernet ciphertext (master key, see
+    #: :func:`infrastructure.secret_cipher.get_secret_cipher`) of the base32
+    #: TOTP secret the user's authenticator app holds, or ``None`` until they
+    #: register one at sign-in. Table-only and never serialized.
+    totp_secret: str | None = None
+    #: The last TOTP time step a sign-in accepted, so the same code cannot be
+    #: used twice. Table-only.
+    totp_last_step: int | None = None
     deleted_at: datetime | None = Field(default=None, sa_type=TZDateTime)
     #: Set when the user has a custom uploaded avatar (see :class:`~models.user_avatar.UserAvatar`)
     #: and cleared when it is removed. Acts as a presence marker plus cache-busting
@@ -448,6 +464,11 @@ class UserRead(BaseEntity):
     #: Whether an admin chose the user's current password, so they must change
     #: it before using anything else (see :attr:`User.must_change_password`).
     must_change_password: bool = False
+    #: Whether the user signs in with a TOTP code (see :attr:`User.totp_enabled`).
+    totp_enabled: bool = False
+    #: Whether an authenticator app is registered. The secret itself is never
+    #: serialized.
+    totp_enrolled: bool = False
 
     @classmethod
     def from_user(
@@ -484,8 +505,11 @@ class UserRead(BaseEntity):
             and never the password hash.
         """
         return cls(
-            **user.model_dump(exclude={"password", "oidc_subject"}),
+            **user.model_dump(
+                exclude={"password", "oidc_subject", "totp_secret", "totp_last_step"}
+            ),
             sso_linked=user.oidc_subject is not None,
+            totp_enrolled=user.totp_secret is not None,
             has_password=user.password is not None,
             group_roles=sorted(Role(role) for role in group_roles),
             group_ids=sorted(group_ids),

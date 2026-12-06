@@ -20,7 +20,7 @@ from repositories.exceptions import ForbiddenError, UnauthorizedError
 from repositories.login_failure import SqlLoginFailureRepository
 from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
-from services.auth import AuthService
+from services.auth import AuthService, LoginResult
 from services.user import UserService
 from tests._engine import make_test_engine
 from tests._envelope import assert_err, assert_ok
@@ -244,9 +244,11 @@ async def test_change_password_revokes_only_the_other_sessions(engine: Any) -> N
         await session.commit()
         auth, _ = _services(session)
         here = await auth.login("me", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID)
+        assert isinstance(here, LoginResult)
         elsewhere = await auth.login(
             "me", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(elsewhere, LoginResult)
 
         await auth.change_password(
             here.user, here.session_token, AUTH_PASSWORD, NEW_PASSWORD

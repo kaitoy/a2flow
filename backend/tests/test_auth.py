@@ -34,7 +34,7 @@ from repositories.exceptions import TooManyLoginAttemptsError, UnauthorizedError
 from repositories.login_failure import SqlLoginFailureRepository
 from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
-from services.auth import AuthService
+from services.auth import AuthService, LoginResult
 from services.user import UserService
 from tests._engine import make_test_engine, pg_url
 from tests._envelope import assert_err, assert_ok
@@ -66,7 +66,7 @@ async def test_login_success_sets_cookies(auth_client: AsyncClient) -> None:
             "tenantName": DEFAULT_TEST_TENANT_ID,
         },
     )
-    data = assert_ok(response)
+    data = assert_ok(response)["user"]
     assert data["username"] == AUTH_USERNAME
     assert "password" not in data
     assert SESSION_COOKIE_NAME in response.cookies
@@ -502,6 +502,7 @@ async def test_authenticate_expires_idle_session(
         result = await service.login(
             "idle", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(result, LoginResult)
         # A fresh token authenticates fine.
         assert (await service.authenticate(result.session_token)).username == "idle"
 
@@ -550,9 +551,11 @@ async def test_login_prunes_sessions_past_the_idle_timeout(
         abandoned = await service.login(
             "pruner", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(abandoned, LoginResult)
         alive = await service.login(
             "pruner", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(alive, LoginResult)
         stmt = select(AuthSession).where(
             col(AuthSession.token_hash) == hash_token(abandoned.session_token)
         )
@@ -564,6 +567,7 @@ async def test_login_prunes_sessions_past_the_idle_timeout(
         latest = await service.login(
             "pruner", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(latest, LoginResult)
 
         rows = (await session.exec(select(AuthSession.token_hash))).all()
         assert hash_token(abandoned.session_token) not in rows
@@ -605,6 +609,7 @@ async def test_authenticate_touches_the_session_only_once_it_is_stale(
         result = await service.login(
             "poller", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(result, LoginResult)
         stmt = select(AuthSession).where(col(AuthSession.user_id) == result.user.id)
 
         async def _slid_by(backdate_seconds: int) -> timedelta:
@@ -659,9 +664,11 @@ async def test_password_reset_revokes_the_targets_sessions(
         stolen = await auth.login(
             "target", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(stolen, LoginResult)
         kept = await auth.login(
             "boss", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(kept, LoginResult)
 
         users = UserService(
             SqlUserRepository(session), SqlEffectiveRoleRepository(session), sessions
@@ -743,6 +750,7 @@ async def test_authenticate_rejects_when_tenant_disabled_mid_session(
         result = await service.login(
             "tenantuser", AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
         )
+        assert isinstance(result, LoginResult)
         assert (
             await service.authenticate(result.session_token)
         ).username == "tenantuser"
@@ -785,6 +793,7 @@ async def _logged_in(session: AsyncSession, username: str) -> Any:
     result = await service.login(
         username, AUTH_PASSWORD, tenant_name=DEFAULT_TEST_TENANT_ID
     )
+    assert isinstance(result, LoginResult)
     return service, result
 
 

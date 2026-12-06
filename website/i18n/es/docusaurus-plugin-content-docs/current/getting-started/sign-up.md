@@ -49,3 +49,5 @@ A2Flow da al tenant el nombre de tu usuario seguido de seis caracteres aleatorio
 ## Volver a iniciar sesión {#signing-in-again}
 
 En la dirección principal, introduce tu **Nombre de usuario**, el **Tenant** de la pantalla de bienvenida y tu **Contraseña**. Cuando el despliegue da a cada tenant una dirección propia, la pantalla de bienvenida también la muestra como **Dirección del tenant**. Inicia sesión allí y el tenant se rellena solo; consulta [En la dirección de tu tenant](../guides/single-sign-on.md#tenant-address).
+
+Si activas la [autenticación en dos pasos](../guides/users-and-groups.md#two-factor-authentication), al iniciar sesión también se te pide un código de tu aplicación de autenticación.

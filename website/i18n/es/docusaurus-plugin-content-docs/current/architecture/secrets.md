@@ -23,7 +23,7 @@ Los valores se cifran en dos capas. El despliegue tiene una única **clave maest
 
 | Clave | Qué cifra |
 |---|---|
-| La clave maestra | La clave de datos de cada tenant; los ajustes propios de la plataforma (la contraseña SMTP y la clave de API del LLM de la plataforma); la clave de firma de la autoridad que emite los [certificados de herramientas](./approvals.md) |
+| La clave maestra | La clave de datos de cada tenant; los ajustes propios de la plataforma (la contraseña SMTP y la clave de API del LLM de la plataforma); la clave de firma de la autoridad que emite los [certificados de herramientas](./approvals.md); la clave de [autenticación en dos pasos](../guides/users-and-groups.md#two-factor-authentication) de cada usuario, ya que una cuenta que no pertenece a ningún tenant no tiene clave de datos |
 | La clave de datos de un tenant | Los valores de los secretos locales de ese tenant; las credenciales guardadas en el tenant (sus credenciales de Vault, el secreto de cliente del inicio de sesión único y su clave de API del LLM); las claves privadas de sus certificados de herramientas |
 
 Las claves de las entradas se quedan en texto plano junto a ellos, lo que permite que un selector las liste sin descifrar nada, y ningún valor se devuelve nunca a un cliente en ninguna forma; por eso la página de detalle de un secreto local muestra sus claves con los valores en blanco.

@@ -23,7 +23,7 @@ Les valeurs sont chiffrées en deux couches. Le déploiement a une seule **clé 
 
 | Clé | Ce qu'elle chiffre |
 |---|---|
-| La clé maître | La clé de données de chaque tenant ; les paramètres propres à la plateforme (le mot de passe SMTP et la clé d'API du LLM de la plateforme) ; la clé de signature de l'autorité qui émet les [certificats d'outils](./approvals.md) |
+| La clé maître | La clé de données de chaque tenant ; les paramètres propres à la plateforme (le mot de passe SMTP et la clé d'API du LLM de la plateforme) ; la clé de signature de l'autorité qui émet les [certificats d'outils](./approvals.md) ; la clé d'[authentification à deux facteurs](../guides/users-and-groups.md#two-factor-authentication) de chaque utilisateur, puisqu'un compte qui n'appartient à aucun tenant n'a pas de clé de données |
 | La clé de données d'un tenant | Les valeurs des secrets locaux de ce tenant ; les identifiants enregistrés sur le tenant (ses identifiants Vault, le secret client de l'authentification unique et sa clé d'API du LLM) ; les clés privées de ses certificats d'outils |
 
 Les clés des entrées restent en clair à côté d'elles, ce qui permet à un sélecteur de les lister sans rien déchiffrer. Aucune valeur n'est jamais renvoyée à un client, sous quelque forme que ce soit : c'est pourquoi la page de détail d'un secret local affiche ses clés avec des valeurs vides.

@@ -15,7 +15,9 @@ describe("signInLockoutShape", () => {
     ["1", "1"],
     ["100", "1440"],
   ])("accepts %s failures and %s minutes", (loginMaxFailures, loginLockoutMinutes) => {
-    expect(schema.safeParse({ loginMaxFailures, loginLockoutMinutes }).success).toBe(true);
+    expect(
+      schema.safeParse({ loginMaxFailures, loginLockoutMinutes, requireTotp: false }).success
+    ).toBe(true);
   });
 
   it.each([
@@ -26,20 +28,36 @@ describe("signInLockoutShape", () => {
     ["2.5", "15"],
     ["", "15"],
   ])("rejects %s failures and %s minutes", (loginMaxFailures, loginLockoutMinutes) => {
-    expect(schema.safeParse({ loginMaxFailures, loginLockoutMinutes }).success).toBe(false);
+    expect(
+      schema.safeParse({ loginMaxFailures, loginLockoutMinutes, requireTotp: false }).success
+    ).toBe(false);
   });
 });
 
 describe("form value conversion", () => {
   it("falls back to the defaults and round-trips to numbers", () => {
     const values = toSignInLockoutFormValues({});
-    expect(values).toEqual({ loginMaxFailures: "5", loginLockoutMinutes: "15" });
-    expect(toSignInLockoutBody(values)).toEqual({ loginMaxFailures: 5, loginLockoutMinutes: 15 });
+    expect(values).toEqual({
+      loginMaxFailures: "5",
+      loginLockoutMinutes: "15",
+      requireTotp: false,
+    });
+    expect(toSignInLockoutBody(values)).toEqual({
+      loginMaxFailures: 5,
+      loginLockoutMinutes: 15,
+      requireTotp: false,
+    });
+  });
+
+  it("carries the two-factor requirement through", () => {
+    const values = toSignInLockoutFormValues({ requireTotp: true });
+    expect(values.requireTotp).toBe(true);
+    expect(toSignInLockoutBody(values).requireTotp).toBe(true);
   });
 });
 
 describe("SignInLockoutFields", () => {
-  it("renders both inputs and their errors", () => {
+  it("renders the inputs, the two-factor checkbox, and their errors", () => {
     render(
       <SignInLockoutFields
         maxFailures={{
@@ -54,11 +72,18 @@ describe("SignInLockoutFields", () => {
           onBlur: async () => {},
           ref: () => {},
         }}
+        requireTotp={{
+          name: "requireTotp",
+          onChange: async () => {},
+          onBlur: async () => {},
+          ref: () => {},
+        }}
         errors={{ loginMaxFailures: "Too many" }}
       />
     );
     expect(screen.getByLabelText(/Failed Sign-ins Before Lockout/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Lockout Minutes/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Require two-factor authentication")).toBeInTheDocument();
     expect(screen.getByText("Too many")).toBeInTheDocument();
   });
 });

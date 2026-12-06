@@ -186,6 +186,9 @@ export const es = {
     "¿Eliminar esta fuente? Lo que la wiki aprendió solo de ella se quita de sus páginas.",
   "admin.replace": "Reemplazar",
   "admin.replaceThisResponse": "¿Reemplazar esta respuesta?",
+  "admin.requireTotp": "Exigir autenticación en dos pasos",
+  "admin.requireTotpHint":
+    "Todos los que inicien sesión con contraseña deberán introducir también un código de una aplicación de autenticación. Los inicios de sesión con SSO no se ven afectados.",
   "admin.requiredForAVaultSecret": "Obligatorio para un secreto de Vault",
   "admin.responseValueAlreadyHasAValueInserting":
     "La respuesta {value} ya tiene un valor. Insertar la plantilla del formato de salida de la herramienta descarta lo que hay.",
@@ -762,6 +765,7 @@ export const es = {
   "errors.INVALID_SESSION_INPUT": "No se puede enviar esta entrada a la sesión.",
   "errors.INVALID_SYSTEM_SETTINGS": "La configuración del sistema no es válida.",
   "errors.INVALID_TENANT": "La configuración del tenant no es válida.",
+  "errors.INVALID_TOTP_CODE": "El código de autenticación no es correcto.",
   "errors.INVALID_USER_GROUP": "El grupo de usuarios no es válido.",
   "errors.INVALID_USER": "La configuración del usuario no es válida.",
   "errors.MCP_UNREACHABLE": "No se puede conectar con el servidor MCP.",
@@ -886,6 +890,14 @@ export const es = {
   "login.ssoError.account_disabled": "Tu cuenta está deshabilitada.",
   "login.ssoError.not_permitted":
     "Tu cuenta del proveedor de identidad no tiene permiso para iniciar sesión en A2Flow.",
+  "login.totp.back": "Volver",
+  "login.totp.code": "Código de autenticación",
+  "login.totp.enrollHint":
+    "La autenticación en dos pasos está activada en esta cuenta. Escanea el código QR con una aplicación de autenticación como Google Authenticator, Microsoft Authenticator o FreeOTP y escribe el código de 6 dígitos que muestra.",
+  "login.totp.manualEntry": "¿No puedes escanearlo? Introduce esta clave en la aplicación:",
+  "login.totp.qrCode": "Código QR para registrar en tu aplicación de autenticación",
+  "login.totp.verify": "Verificar",
+  "login.totp.verifyHint": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
   "mcpServers.addServer": "+ Añadir servidor",
   "mcpServers.browseRegistry": "Explorar el registro",
   "mcpServers.deleteMcpServer": "Eliminar servidor MCP",
@@ -947,6 +959,21 @@ export const es = {
     "No se puede cambiar la contraseña mientras actúas como otro usuario.",
   "profile.preferences": "Preferencias",
   "profile.rolesFromGroups": "Roles de los grupos",
+  "profile.totp.impersonating":
+    "No se puede cambiar la autenticación en dos pasos mientras actúas como otro usuario.",
+  "profile.totp.requiredByTenant":
+    "Tu tenant exige la autenticación en dos pasos, así que no se puede desactivar.",
+  "profile.totp.state.off": "Desactivada. Inicias sesión solo con tu contraseña.",
+  "profile.totp.state.on":
+    "Activada. Inicias sesión con tu contraseña y un código de tu aplicación de autenticación.",
+  "profile.totp.state.pending":
+    "Activada. Registrarás una aplicación de autenticación la próxima vez que inicies sesión.",
+  "profile.totp.title": "Autenticación en dos pasos",
+  "profile.totp.turnOff": "Desactivar",
+  "profile.totp.turnOn": "Activar",
+  "profile.totp.turnedOff": "Se desactivó la autenticación en dos pasos.",
+  "profile.totp.turnedOn":
+    "Se activó la autenticación en dos pasos. Registra tu aplicación la próxima vez que inicies sesión.",
   "profile.uploadAnImageOrTuneTheColors":
     "Sube una imagen o ajusta los colores con los que se dibuja tu avatar generado.",
   "profile.uploadedImage": "Imagen subida",
@@ -1205,6 +1232,10 @@ export const es = {
     "Selecciona un tenant en el encabezado antes de quitar el rol de superadministrador a este usuario.",
   "users.ssoLinked": "SSO",
   "users.superAdmin": "Superadministrador",
+  "users.totp.enabled": "Autenticación en dos pasos",
+  "users.totp.enrolled": "2FA",
+  "users.totp.hint":
+    "Al desactivarla también se elimina la aplicación de autenticación registrada, así que el usuario la registrará de nuevo cuando vuelva a estar activada.",
   "users.userCreated": "Usuario creado",
   "users.userUpdated": "Usuario actualizado",
   "users.verified": "Verificado",

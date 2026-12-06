@@ -201,9 +201,9 @@ class TenantService:
     def _prepare(
         self, current: Tenant | None, payload: dict[str, Any], cipher: SecretCipher
     ) -> None:
-        """Drop null sign-in limits and run the shared Vault and OIDC write rules.
+        """Drop null sign-in settings and run the shared Vault and OIDC write rules.
 
-        Mutates ``payload`` in place. An explicit ``None`` for a sign-in limit
+        Mutates ``payload`` in place. An explicit ``None`` for a sign-in setting
         is dropped, since those columns cannot be empty; both Vault connections
         (``vault_*`` and ``global_vault_*``) go through
         :func:`services.vault_settings.prepare_vault_fields`, and the
@@ -219,9 +219,14 @@ class TenantService:
             TenantValidationError: If the merged Vault connection would be
                 unusable, or the OIDC settings invalid.
         """
-        # The sign-in limits and the LLM mode are non-nullable columns with
+        # The sign-in settings and the LLM mode are non-nullable columns with
         # defaults; an explicit null means "leave as is", not "clear".
-        for field in ("login_max_failures", "login_lockout_minutes", "llm_mode"):
+        for field in (
+            "login_max_failures",
+            "login_lockout_minutes",
+            "require_totp",
+            "llm_mode",
+        ):
             if payload.get(field, 0) is None:
                 payload.pop(field)
         for prefix in ("vault_", "global_vault_"):

@@ -81,6 +81,10 @@ class UserRepository(Protocol):
 
     async def set_oidc_subject(self, user_id: str, subject: str) -> User: ...
 
+    async def record_totp(
+        self, user_id: str, *, secret: str | None, last_step: int
+    ) -> User: ...
+
     async def create_sso_user(
         self,
         *,
@@ -297,6 +301,11 @@ class SqlUserRepository:
             raise NotFoundError("User", target_id)
         update = data.model_dump(exclude_unset=True)
         user.sqlmodel_update(update)
+        if update.get("totp_enabled") is False:
+            # Turning two-factor off forgets the registered authenticator app,
+            # which is also how an admin resets a lost one.
+            user.totp_secret = None
+            user.totp_last_step = None
         if must_change_password is not None:
             user.must_change_password = must_change_password
         user.updated_by = user_id
@@ -430,6 +439,38 @@ class SqlUserRepository:
         except IntegrityError as e:
             await self._db.rollback()
             raise UniqueViolationError("User", "oidc_subject", subject) from e
+        await self._db.refresh(user)
+        return user
+
+    async def record_totp(
+        self, user_id: str, *, secret: str | None, last_step: int
+    ) -> User:
+        """Record a sign-in's accepted TOTP code, turning two-factor on, and commit.
+
+        The secret and the last step are table-only, like ``oidc_subject``,
+        so no client request can set them.
+
+        Args:
+            user_id: The user who signed in.
+            secret: Encrypted TOTP secret to store, or ``None`` to keep the
+                registered one.
+            last_step: The accepted code's time step, so it cannot be reused.
+
+        Returns:
+            The updated user.
+
+        Raises:
+            NotFoundError: If the user does not exist.
+        """
+        user = await self._db.get(User, user_id)
+        if user is None:
+            raise NotFoundError("User", user_id)
+        user.totp_enabled = True
+        if secret is not None:
+            user.totp_secret = secret
+        user.totp_last_step = last_step
+        self._db.add(user)
+        await self._db.commit()
         await self._db.refresh(user)
         return user
 

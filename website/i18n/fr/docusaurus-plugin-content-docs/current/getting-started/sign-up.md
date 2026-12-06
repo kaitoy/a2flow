@@ -49,3 +49,5 @@ A2Flow nomme le tenant d'après votre nom d'utilisateur, suivi de six caractère
 ## Se reconnecter {#signing-in-again}
 
 À l'adresse principale, saisissez votre **Nom d'utilisateur**, le **Tenant** affiché sur l'écran de bienvenue et votre **Mot de passe**. Quand le déploiement donne à chaque tenant sa propre adresse, l'écran de bienvenue l'affiche aussi sous **Adresse du tenant**. Connectez-vous à cette adresse et le tenant est rempli pour vous : voir [À l'adresse de votre tenant](../guides/single-sign-on.md#tenant-address).
+
+Si vous activez l'[authentification à deux facteurs](../guides/users-and-groups.md#two-factor-authentication), la connexion demande aussi un code de votre application d'authentification.

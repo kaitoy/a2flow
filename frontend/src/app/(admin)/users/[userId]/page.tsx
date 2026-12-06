@@ -81,6 +81,10 @@ type FormValues = z.infer<typeof schema>;
  * page is titled with the user's username — the identifier its row carries in
  * the list, and the one attribute that cannot change.
  *
+ * The flags include two-factor sign-in: turning it off also forgets the
+ * user's registered authenticator app, which is how an admin resets a lost
+ * phone (turn it off, save, and on again if the user must keep it).
+ *
  * A viewer without the admin role gets a read-only rendering — reads are open
  * to every authenticated user within the tenant, but updating anyone else (or
  * any field beyond the avatar this form does not touch) is admin-only. The
@@ -113,6 +117,8 @@ export default function UserDetailPage() {
   const [avatarConfig, setAvatarConfig] = useState<AvatarConfig | null>(null);
   // Whether the account is linked to an identity provider (SSO).
   const [ssoLinked, setSsoLinked] = useState(false);
+  // Whether the user has registered an authenticator app for two-factor sign-in.
+  const [totpEnrolled, setTotpEnrolled] = useState(false);
   // Roles live outside the form state: the picker is a controlled multi-select
   // rather than a registered input.
   const [roles, setRoles] = useState<Role[]>([]);
@@ -183,6 +189,7 @@ export default function UserDetailPage() {
       email: "",
       enabled: true,
       emailVerified: false,
+      totpEnabled: false,
     },
   });
 
@@ -193,6 +200,7 @@ export default function UserDetailPage() {
         setAvatarUpdatedAt(user.avatarUpdatedAt ?? null);
         setAvatarConfig(user.avatarConfig ?? null);
         setSsoLinked(user.ssoLinked ?? false);
+        setTotpEnrolled(user.totpEnrolled ?? false);
         setRoles(user.roles ?? []);
         setGroupRoles(user.groupRoles ?? []);
         setGroupTagIds(user.groupTagIds ?? []);
@@ -204,6 +212,7 @@ export default function UserDetailPage() {
           email: user.email,
           enabled: user.enabled,
           emailVerified: user.emailVerified,
+          totpEnabled: user.totpEnabled ?? false,
         });
         setAudit({
           createdBy: user.createdBy,
@@ -245,6 +254,7 @@ export default function UserDetailPage() {
       email: values.email,
       enabled: values.enabled,
       emailVerified: values.emailVerified,
+      totpEnabled: values.totpEnabled,
       roles,
       tenantId,
     };
@@ -368,6 +378,7 @@ export default function UserDetailPage() {
               />
               {targetIsSuperAdmin && <Badge>{t("users.superAdmin")}</Badge>}
               {ssoLinked && <Badge>{t("users.ssoLinked")}</Badge>}
+              {totpEnrolled && <Badge>{t("users.totp.enrolled")}</Badge>}
             </div>
           </div>
 
@@ -453,6 +464,14 @@ export default function UserDetailPage() {
             <>
               <Checkbox label={t("common.enabled")} {...register("enabled")} />
               <Checkbox label={t("users.emailVerified")} {...register("emailVerified")} />
+              <div>
+                <Checkbox
+                  label={t("users.totp.enabled")}
+                  data-testid="user-totp-enabled"
+                  {...register("totpEnabled")}
+                />
+                <p className="px-3 text-xs text-on-surface-variant">{t("users.totp.hint")}</p>
+              </div>
             </>
           ) : (
             <>
@@ -461,6 +480,9 @@ export default function UserDetailPage() {
               </FormField>
               <FormField htmlFor="emailVerified" label={t("users.emailVerified")}>
                 <ReadOnlyField>{formatFlag(getValues("emailVerified") ?? false)}</ReadOnlyField>
+              </FormField>
+              <FormField htmlFor="totpEnabled" label={t("users.totp.enabled")}>
+                <ReadOnlyField>{formatFlag(getValues("totpEnabled") ?? false)}</ReadOnlyField>
               </FormField>
             </>
           )}

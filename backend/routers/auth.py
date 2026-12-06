@@ -6,13 +6,18 @@ Login establishes a server-side session and sets two cookies: an HttpOnly
 cookies (no ``Max-Age``/``Expires``), so they are cleared when the browser
 closes; server-side validity is governed by the sliding idle timeout.
 
+A user who must also enter an authenticator code gets no session from
+``/login``: it answers with a ``totpChallenge`` and an HttpOnly ``a2flow_totp``
+cookie, which ``/login/totp`` exchanges, together with the code, for the
+session cookies.
+
 The two ``/oidc/*`` routes are browser redirects, not API calls: they answer
 ``302`` with no envelope, and report every refusal as ``/login?sso_error=<code>``,
 keeping the page the sign-in was to return to as ``&next=``.
 """
 
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -43,6 +48,7 @@ from models.response import ApiResponse
 from models.user import Role, User, UserRead
 from repositories.effective_roles import EffectiveRoleRepository
 from repositories.exceptions import ForbiddenError
+from services.auth import TOTP_CHALLENGE_TTL_SECONDS, AuthService, TotpChallenge
 from services.oidc_login import (
     STATE_COOKIE_NAME,
     STATE_TTL_SECONDS,
@@ -55,6 +61,10 @@ from services.signup import SignupCompletion, SignupRequest
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+#: Cookie carrying the encrypted, password-verified sign-in that awaits its
+#: authenticator code (see :class:`services.auth.TotpChallenge`).
+TOTP_COOKIE_NAME = "a2flow_totp"
 
 
 async def _to_read(repo: EffectiveRoleRepository, user: User) -> UserRead:
@@ -90,6 +100,46 @@ class LoginRequest(BaseModel):
     #: (unique only within its tenant); must be omitted for a platform-scoped
     #: user (``root``, or any other super_admin).
     tenant_name: TenantSlug | None = None
+
+
+class TotpChallengeView(BaseModel):
+    """What the login page asks for after the password.
+
+    ``mode`` is ``enroll`` when the user has no authenticator app yet: the
+    page then shows ``otpauth_uri`` as a QR code and ``secret`` for typing in
+    by hand. Both are ``None`` in ``verify`` mode.
+    """
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    mode: Literal["verify", "enroll"]
+    otpauth_uri: str | None = None
+    secret: str | None = None
+
+
+class LoginResponse(BaseModel):
+    """Response of ``POST /auth/login``: the signed-in user, or a code to ask for.
+
+    Exactly one of ``user`` and ``totp_challenge`` is set.
+    """
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    user: UserRead | None = None
+    totp_challenge: TotpChallengeView | None = None
+
+
+class TotpLoginRequest(BaseModel):
+    """The authenticator code that completes a challenged sign-in."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    code: str
+
+
+class SetTotpRequest(BaseModel):
+    """Body submitted to turn the signed-in user's own two-factor sign-in on or off."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    enabled: bool
+    password: str
 
 
 class LoginOptions(BaseModel):
@@ -132,12 +182,15 @@ class MeResponse(BaseModel):
     is active). ``impersonated_by`` is the real, session-authenticated actor
     when it differs from ``user`` -- the signal the frontend uses to render
     an "acting as" indicator and to self-heal a stale local impersonation
-    selection when it comes back ``None``.
+    selection when it comes back ``None``. ``totp_required_by_tenant`` says the
+    effective user's tenant makes two-factor sign-in mandatory, so the profile
+    page offers no way to turn it off.
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
     user: UserRead
     impersonated_by: UserRead | None = None
+    totp_required_by_tenant: bool
 
 
 class ChangePasswordRequest(BaseModel):
@@ -194,17 +247,51 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(CSRF_COOKIE_NAME, path="/")
 
 
-@router.post("/login", response_model=ApiResponse[UserRead])
+def _set_scoped_cookie(
+    response: Response, name: str, value: str, *, max_age: int, path: str
+) -> None:
+    """Set a short-lived HttpOnly cookie sent only to the route at ``path``.
+
+    For the sign-in state carried between two requests (the OIDC state and the
+    TOTP challenge); :func:`_delete_scoped_cookie` removes it again.
+    """
+    response.set_cookie(
+        name,
+        value,
+        max_age=max_age,
+        httponly=True,
+        secure=_cookie_secure(),
+        samesite="lax",
+        path=path,
+    )
+
+
+def _delete_scoped_cookie(response: Response, name: str, *, path: str) -> None:
+    """Delete a cookie :func:`_set_scoped_cookie` set, with the same attributes."""
+    response.delete_cookie(
+        name, path=path, secure=_cookie_secure(), httponly=True, samesite="lax"
+    )
+
+
+def _totp_cookie_path(request: Request) -> str:
+    """Return the path the challenge cookie is scoped to: the code route's."""
+    return request.url_for("login_totp").path
+
+
+@router.post("/login", response_model=ApiResponse[LoginResponse])
 async def login(
     body: LoginRequest,
+    request: Request,
     response: Response,
     service: AuthServiceDep,
     effective_roles: EffectiveRoleRepositoryDep,
     meta: ApiMetaDep,
-) -> ApiResponse[UserRead]:
+) -> ApiResponse[LoginResponse]:
     """Authenticate a user and start a session, returning the current user.
 
-    On success, sets the session and CSRF cookies. On failure, raises
+    On success, sets the session and CSRF cookies. A user who must also
+    enter an authenticator code gets ``totpChallenge`` instead and the
+    ``a2flow_totp`` cookie, to finish at ``/login/totp``. On failure, raises
     ``UnauthorizedError`` (HTTP 401) with a generic message, or
     ``TooManyLoginAttemptsError`` (HTTP 429) once the account has too many
     recent failures.
@@ -212,11 +299,61 @@ async def login(
     result = await service.login(
         body.username, body.password, tenant_name=body.tenant_name
     )
+    if isinstance(result, TotpChallenge):
+        _set_scoped_cookie(
+            response,
+            TOTP_COOKIE_NAME,
+            result.cookie,
+            max_age=TOTP_CHALLENGE_TTL_SECONDS,
+            path=_totp_cookie_path(request),
+        )
+        return ApiResponse(
+            meta=meta,
+            data=LoginResponse(
+                totp_challenge=TotpChallengeView(
+                    mode="enroll" if result.secret else "verify",
+                    otpauth_uri=result.otpauth_uri,
+                    secret=result.secret,
+                )
+            ),
+        )
     _set_auth_cookies(
         response,
         session_token=result.session_token,
         csrf_token=result.csrf_token,
     )
+    return ApiResponse(
+        meta=meta,
+        data=LoginResponse(user=await _to_read(effective_roles, result.user)),
+    )
+
+
+@router.post("/login/totp", response_model=ApiResponse[UserRead])
+async def login_totp(
+    body: TotpLoginRequest,
+    request: Request,
+    response: Response,
+    service: AuthServiceDep,
+    effective_roles: EffectiveRoleRepositoryDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[UserRead]:
+    """Finish a challenged sign-in with the authenticator code.
+
+    Unguarded, like ``/login``. Sets the session and CSRF cookies and deletes
+    the challenge cookie. Raises ``UnauthorizedError`` (HTTP 401) when the
+    challenge is missing or expired, ``InvalidTotpCodeError`` (HTTP 422) for a
+    wrong or reused code, and ``TooManyLoginAttemptsError`` (HTTP 429) once
+    the account has too many recent failures.
+    """
+    result = await service.complete_totp_login(
+        request.cookies.get(TOTP_COOKIE_NAME, ""), body.code
+    )
+    _set_auth_cookies(
+        response,
+        session_token=result.session_token,
+        csrf_token=result.csrf_token,
+    )
+    _delete_scoped_cookie(response, TOTP_COOKIE_NAME, path=_totp_cookie_path(request))
     return ApiResponse(meta=meta, data=await _to_read(effective_roles, result.user))
 
 
@@ -323,10 +460,59 @@ async def change_password(
     return ApiResponse(meta=meta, data=await _to_read(effective_roles, updated))
 
 
+@router.put("/totp", response_model=ApiResponse[UserRead])
+async def set_totp(
+    body: SetTotpRequest,
+    service: AuthServiceDep,
+    user: CurrentUserDep,
+    real_user: RealUserDep,
+    _csrf: Annotated[None, Depends(verify_csrf)],
+    effective_roles: EffectiveRoleRepositoryDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[UserRead]:
+    """Turn the signed-in user's own two-factor sign-in on or off.
+
+    Turning it on registers the authenticator app at the next sign-in; turning
+    it off forgets the app. Raises ``ForbiddenError`` (HTTP 403) while
+    impersonating, for an SSO-only account, or when turning it off while the
+    tenant requires it; ``InvalidCurrentPasswordError`` (HTTP 422) for a wrong
+    password, and ``TooManyLoginAttemptsError`` (HTTP 429) once the account
+    has too many recent failures.
+    """
+    if user.id != real_user.id:
+        raise ForbiddenError("Cannot change two-factor sign-in while impersonating")
+    updated = await service.set_totp(real_user, body.password, body.enabled)
+    return ApiResponse(meta=meta, data=await _to_read(effective_roles, updated))
+
+
+async def _me(
+    repo: EffectiveRoleRepository,
+    auth: AuthService,
+    user: User,
+    impersonated_by: User | None,
+) -> MeResponse:
+    """Build the :class:`MeResponse` every identity route returns.
+
+    Args:
+        repo: Repository resolving group-inherited roles.
+        auth: The auth service, which says whether the tenant requires 2FA.
+        user: The effective user.
+        impersonated_by: The real actor while impersonating, else ``None``.
+    """
+    return MeResponse(
+        user=await _to_read(repo, user),
+        impersonated_by=await _to_read(repo, impersonated_by)
+        if impersonated_by
+        else None,
+        totp_required_by_tenant=await auth.totp_required(user),
+    )
+
+
 @router.get("/me", response_model=ApiResponse[MeResponse])
 async def me(
     user: CurrentUserDep,
     real_user: RealUserDep,
+    service: AuthServiceDep,
     effective_roles: EffectiveRoleRepositoryDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[MeResponse]:
@@ -335,16 +521,8 @@ async def me(
     ``impersonated_by`` is set whenever the real actor differs from the
     effective user, i.e. an impersonation is active.
     """
-    impersonated_by = (
-        await _to_read(effective_roles, real_user) if real_user.id != user.id else None
-    )
-    return ApiResponse(
-        meta=meta,
-        data=MeResponse(
-            user=await _to_read(effective_roles, user),
-            impersonated_by=impersonated_by,
-        ),
-    )
+    actor = real_user if real_user.id != user.id else None
+    return ApiResponse(meta=meta, data=await _me(effective_roles, service, user, actor))
 
 
 @router.post("/impersonate", response_model=ApiResponse[MeResponse])
@@ -352,6 +530,7 @@ async def start_impersonation(
     body: ImpersonateRequest,
     actor: RealUserDep,
     service: ImpersonationServiceDep,
+    auth: AuthServiceDep,
     effective_roles: EffectiveRoleRepositoryDep,
     _role: Annotated[None, Depends(require_actor_roles(Role.admin))],
     _csrf: Annotated[None, Depends(verify_csrf)],
@@ -364,19 +543,14 @@ async def start_impersonation(
     ordinary ``require_roles`` -- see that dependency's docstring.
     """
     target = await service.start(actor=actor, target_user_id=body.target_user_id)
-    return ApiResponse(
-        meta=meta,
-        data=MeResponse(
-            user=await _to_read(effective_roles, target),
-            impersonated_by=await _to_read(effective_roles, actor),
-        ),
-    )
+    return ApiResponse(meta=meta, data=await _me(effective_roles, auth, target, actor))
 
 
 @router.delete("/impersonate", response_model=ApiResponse[MeResponse])
 async def stop_impersonation(
     actor: RealUserDep,
     service: ImpersonationServiceDep,
+    auth: AuthServiceDep,
     effective_roles: EffectiveRoleRepositoryDep,
     _csrf: Annotated[None, Depends(verify_csrf)],
     meta: ApiMetaDep,
@@ -388,12 +562,7 @@ async def stop_impersonation(
     own local state.
     """
     await service.stop(actor=actor)
-    return ApiResponse(
-        meta=meta,
-        data=MeResponse(
-            user=await _to_read(effective_roles, actor), impersonated_by=None
-        ),
-    )
+    return ApiResponse(meta=meta, data=await _me(effective_roles, auth, actor, None))
 
 
 def _origin(url: str) -> tuple[str, str, int | None]:
@@ -526,13 +695,11 @@ async def oidc_start(
             _sso_error(SsoErrorCode.unavailable, next), status_code=302
         )
     response = RedirectResponse(begun.authorization_url, status_code=302)
-    response.set_cookie(
+    _set_scoped_cookie(
+        response,
         STATE_COOKIE_NAME,
         begun.state_cookie,
         max_age=STATE_TTL_SECONDS,
-        httponly=True,
-        secure=_cookie_secure(),
-        samesite="lax",
         path=request.url_for("oidc_callback").path,
     )
     return response
@@ -591,11 +758,7 @@ async def oidc_callback(
             _sso_error(SsoErrorCode.failed, service.next_path_of(state_cookie)),
             status_code=302,
         )
-    response.delete_cookie(
-        STATE_COOKIE_NAME,
-        path=request.url_for("oidc_callback").path,
-        secure=_cookie_secure(),
-        httponly=True,
-        samesite="lax",
+    _delete_scoped_cookie(
+        response, STATE_COOKIE_NAME, path=request.url_for("oidc_callback").path
     )
     return response

@@ -49,6 +49,12 @@ interface AuthState {
    * impersonating. Drives the "Acting as" header indicator.
    */
   impersonatedBy: User | null;
+  /**
+   * Whether the effective user's tenant requires two-factor sign-in, so the
+   * profile page offers no way to turn it off. From `getMe`; absent until
+   * the first one, which reads as `false`.
+   */
+  totpRequiredByTenant?: boolean;
 }
 
 /** Read a value persisted by a previous session from `localStorage`, if any. */
@@ -92,6 +98,7 @@ const authSlice = createSlice({
       state.status = "authenticated";
       state.impersonatedBy = action.payload.impersonatedBy;
       state.impersonatedUserId = action.payload.impersonatedBy ? action.payload.user.id : null;
+      state.totpRequiredByTenant = action.payload.totpRequiredByTenant;
     },
     /** Clear the user and mark the session as unauthenticated. */
     clearUser(state) {
@@ -100,6 +107,7 @@ const authSlice = createSlice({
       state.selectedTenantId = null;
       state.impersonatedUserId = null;
       state.impersonatedBy = null;
+      state.totpRequiredByTenant = false;
     },
     /** Record the tenant a super_admin has selected to act as. */
     setSelectedTenantId(state, action: PayloadAction<string | null>) {

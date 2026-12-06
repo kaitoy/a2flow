@@ -23,7 +23,7 @@ Values are encrypted in two layers. The deployment has one **master key**, and e
 
 | Key | Encrypts |
 |---|---|
-| The master key | Every tenant's data key; the platform's own settings — the SMTP password and the platform's LLM API key; the signing key of the authority that issues [tool certificates](./approvals.md) |
+| The master key | Every tenant's data key; the platform's own settings — the SMTP password and the platform's LLM API key; the signing key of the authority that issues [tool certificates](./approvals.md); every user's [two-factor authentication](../guides/users-and-groups.md#two-factor-authentication) key, since an account that belongs to no tenant has no data key |
 | A tenant's data key | That tenant's local secret values; the credentials stored on the tenant — its Vault credentials, its single sign-on client secret and its LLM API key; the private keys of its tool certificates |
 
 The entry keys stay in plaintext beside them, which is what lets a picker list them without decrypting anything, and no value is ever handed back to a client in any form — which is why a local secret's detail page shows its keys with blank values.

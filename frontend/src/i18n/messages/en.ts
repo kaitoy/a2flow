@@ -186,6 +186,9 @@ export const en = {
     "Remove this source? What the wiki learned only from it is taken out of its pages.",
   "admin.replace": "Replace",
   "admin.replaceThisResponse": "Replace this response?",
+  "admin.requireTotp": "Require two-factor authentication",
+  "admin.requireTotpHint":
+    "Everyone who signs in with a password must also enter a code from an authenticator app. SSO sign-ins are not affected.",
   "admin.requiredForAVaultSecret": "Required for a Vault secret",
   "admin.responseValueAlreadyHasAValueInserting":
     "Response {value} already has a value. Inserting the skeleton from the tool's output format discards what is there.",
@@ -741,6 +744,7 @@ export const en = {
   "errors.INVALID_SESSION_INPUT": "This input cannot be sent to the session.",
   "errors.INVALID_SYSTEM_SETTINGS": "The system settings are not valid.",
   "errors.INVALID_TENANT": "The tenant settings are not valid.",
+  "errors.INVALID_TOTP_CODE": "The authentication code is incorrect.",
   "errors.INVALID_USER_GROUP": "The user group is not valid.",
   "errors.INVALID_USER": "The user settings are not valid.",
   "errors.MCP_UNREACHABLE": "The MCP server could not be reached.",
@@ -856,6 +860,14 @@ export const en = {
   "login.ssoError.account_disabled": "Your account is disabled.",
   "login.ssoError.not_permitted":
     "Your identity provider account is not allowed to sign in to A2Flow.",
+  "login.totp.back": "Back",
+  "login.totp.code": "Authentication code",
+  "login.totp.enrollHint":
+    "Two-factor authentication is on for this account. Scan the QR code with an authenticator app such as Google Authenticator, Microsoft Authenticator, or FreeOTP, then enter the 6-digit code it shows.",
+  "login.totp.manualEntry": "Can't scan it? Enter this key in the app instead:",
+  "login.totp.qrCode": "QR code to register in your authenticator app",
+  "login.totp.verify": "Verify",
+  "login.totp.verifyHint": "Enter the 6-digit code from your authenticator app.",
   "mcpServers.addServer": "+ Add server",
   "mcpServers.browseRegistry": "Browse registry",
   "mcpServers.deleteMcpServer": "Delete MCP Server",
@@ -913,6 +925,21 @@ export const en = {
   "profile.password.impersonating": "The password cannot be changed while acting as another user.",
   "profile.preferences": "Preferences",
   "profile.rolesFromGroups": "Roles from Groups",
+  "profile.totp.impersonating":
+    "Two-factor authentication cannot be changed while acting as another user.",
+  "profile.totp.requiredByTenant":
+    "Your tenant requires two-factor authentication, so it cannot be turned off.",
+  "profile.totp.state.off": "Off. You sign in with your password only.",
+  "profile.totp.state.on":
+    "On. You sign in with your password and a code from your authenticator app.",
+  "profile.totp.state.pending":
+    "On. You will register an authenticator app the next time you sign in.",
+  "profile.totp.title": "Two-factor authentication",
+  "profile.totp.turnOff": "Turn off",
+  "profile.totp.turnOn": "Turn on",
+  "profile.totp.turnedOff": "Two-factor authentication was turned off.",
+  "profile.totp.turnedOn":
+    "Two-factor authentication was turned on. Register your app the next time you sign in.",
   "profile.uploadAnImageOrTuneTheColors":
     "Upload an image, or tune the colors your generated avatar is drawn from.",
   "profile.uploadedImage": "Uploaded image",
@@ -1163,6 +1190,10 @@ export const en = {
     "Select a tenant in the header before removing this user's Super Admin role.",
   "users.ssoLinked": "SSO",
   "users.superAdmin": "Super Admin",
+  "users.totp.enabled": "Two-factor authentication",
+  "users.totp.enrolled": "2FA",
+  "users.totp.hint":
+    "Turning it off also removes the registered authenticator app, so the user registers one again the next time it is on.",
   "users.userCreated": "User created",
   "users.userUpdated": "User updated",
   "users.verified": "Verified",

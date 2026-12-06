@@ -161,7 +161,7 @@ describe("NotificationBell", () => {
     });
     await waitFor(() => expect(screen.getByText("1")).toBeInTheDocument());
 
-    store.dispatch(setMe({ user: target, impersonatedBy: admin }));
+    store.dispatch(setMe({ user: target, impersonatedBy: admin, totpRequiredByTenant: false }));
 
     await waitFor(() => expect(screen.getByText("2")).toBeInTheDocument());
     expect(calls).toBe(2);

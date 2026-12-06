@@ -49,3 +49,5 @@ A2Flow names the tenant after your username, followed by six random characters: 
 ## Signing in again {#signing-in-again}
 
 At the main address, enter your **Username**, the **Tenant** from the welcome screen, and your **Password**. When the deployment gives each tenant an address of its own, the welcome screen also shows it as **Tenant address**. Sign in there and the tenant is filled in for you — see [At your tenant's address](../guides/single-sign-on.md#tenant-address).
+
+If you turn on [two-factor authentication](../guides/users-and-groups.md#two-factor-authentication), signing in also asks for a code from your authenticator app.

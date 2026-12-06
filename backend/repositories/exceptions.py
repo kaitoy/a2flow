@@ -165,6 +165,23 @@ class InvalidCurrentPasswordError(HttpMappedError):
         super().__init__("The current password is incorrect.")
 
 
+class InvalidTotpCodeError(HttpMappedError):
+    """Raised when a sign-in's authenticator code is wrong or already used.
+
+    Mapped to HTTP 422 with the ``INVALID_TOTP_CODE`` error code -- not 401,
+    which the client reads as a lost session. Raised by
+    ``AuthService.complete_totp_login``; the failure counts towards the
+    account's sign-in lockout like a wrong password.
+    """
+
+    code = "INVALID_TOTP_CODE"
+    http_status = 422
+
+    def __init__(self) -> None:
+        """Initialize the error with its fixed message."""
+        super().__init__("The authentication code is incorrect.")
+
+
 class PasswordUnchangedError(HttpMappedError):
     """Raised when a password change would keep the same password.
 

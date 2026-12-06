@@ -68,6 +68,65 @@ A Super Admin edits the same two fields on a tenant's detail page under **Tenant
 
 A successful sign-in clears the account's failure count. A username that does not exist is locked after the same number of failures, so a lock never reveals whether an account exists. Nobody needs to unlock an account: the lock lifts on its own.
 
+With [two-factor authentication](#two-factor-authentication), a wrong code counts as a failure too, and a correct password clears nothing until the code is accepted as well.
+
+## Two-factor authentication {#two-factor-authentication}
+
+With two-factor authentication on, signing in takes a code from an authenticator app on your phone as well as your password. Any app that reads a standard TOTP QR code works, including:
+
+- Google Authenticator
+- Microsoft Authenticator
+- FreeOTP
+
+It applies only to signing in with a password. Signing in through [single sign-on](./single-sign-on.md) never asks for a code: whether to ask for a second factor is up to the identity provider.
+
+| Who | Where | What |
+|---|---|---|
+| You | The **Two-factor authentication** card on **Profile** | Turn it on or off for yourself |
+| An `admin` | The **Two-factor authentication** checkbox on a user's detail page under **Users** | Turn it on or off for a user of the tenant |
+| An `admin` | **Require two-factor authentication** in **Admin Settings** | Require it of everyone in the tenant |
+
+### Turning it on {#turning-it-on}
+
+1. Open **Profile** from the profile button in the app bar.
+2. In the **Two-factor authentication** card, enter your **Current password** and click **Turn on**.
+
+The app is not registered yet: you do that the next time you sign in. Until then the card says you will register an authenticator app the next time you sign in.
+
+### Signing in with a code {#signing-in-with-a-code}
+
+```mermaid
+flowchart LR
+  A[Username and password] --> B{App registered?}
+  B -- No --> C[Scan the QR code<br/>and enter the code]
+  B -- Yes --> D[Enter the code]
+  C --> E[Signed in]
+  D --> E
+```
+
+The first time, the sign-in page shows a QR code once the password is accepted:
+
+1. In your authenticator app, add an account and scan the QR code. If the camera cannot read it, type in the key shown under it instead.
+2. Enter the 6-digit code the app shows in **Authentication code** and click **Verify**.
+
+From then on the page asks only for the code. Each code is accepted once, and only for about a minute and a half around the time the app shows it; if a code is refused, enter the next one. Enter the code within 5 minutes of the password, or sign in again from the start. **Back** returns to the password fields.
+
+### Turning it off, and a lost phone {#turning-it-off}
+
+To turn it off yourself, enter your **Current password** in the **Two-factor authentication** card and click **Turn off**. The registered app is removed with it.
+
+If you lose your phone, ask an admin. On your detail page under **Users**, the admin clears **Two-factor authentication** and clicks **Save**, which removes the registered app. If you must keep using two-factor authentication, they check it again and save: you register a new app the next time you sign in. A **2FA** badge next to the avatar shows that a user has registered an app.
+
+### Requiring it for the tenant {#requiring-it}
+
+An admin opens **Admin Settings** and checks **Require two-factor authentication**. A Super Admin finds the same checkbox on a tenant's detail page under **Tenants**. From then on:
+
+- Everyone in the tenant who signs in with a password needs a code. Anyone without a registered app registers one at their next sign-in.
+- The **Two-factor authentication** card on **Profile** says the tenant requires it and offers no way to turn it off.
+- Anyone already signed in stays signed in; the requirement applies from their next sign-in.
+
+Accounts that belong to no tenant, such as `root`, are not affected by any tenant's setting, but can turn it on for themselves.
+
 ## The tenant's Vault {#tenant-vault}
 
 The [Vault-type secrets](./secrets.md) of a tenant are read from a HashiCorp Vault (KV v2 only). A tenant can connect **its own** Vault; one that does not reads from the **global Vault** a Super Admin sets up under [System Settings](./system-settings.md#global-vault), logging in with the tenant's own [global Vault credential](#global-vault-credential).
@@ -115,7 +174,7 @@ What was entered stays when you switch options, but it applies only while one of
 
 ## Your own account {#your-own-account}
 
-Click the profile button in the app bar and choose **Profile** to review your own account. The page opens with an identity card — a banner, your avatar across its lower edge, your display name as the heading, and your `@username`, roles and status pills beside it — followed by two read-only cards, a **Preferences** card and a **Password** card:
+Click the profile button in the app bar and choose **Profile** to review your own account. The page opens with an identity card — a banner, your avatar across its lower edge, your display name as the heading, and your `@username`, roles and status pills beside it — followed by two read-only cards, a **Preferences** card, a **Password** card and a **Two-factor authentication** card:
 
 | Card | Shows |
 |---|---|
@@ -123,8 +182,9 @@ Click the profile button in the app bar and choose **Profile** to review your ow
 | **Access** | Roles, Roles from Groups, and Groups |
 | **Preferences** | The [language](#language) the screens are shown in |
 | **Password** | The form for [changing your password](#password) |
+| **Two-factor authentication** | Whether you sign in with a code too, and the switch to [turn it on or off](#two-factor-authentication) |
 
-**Account** and **Access** are read-only: changing those attributes requires the `admin` role and the admin user detail page. The things you can edit yourself are your language, your password, and your avatar, which you edit by clicking it.
+**Account** and **Access** are read-only: changing those attributes requires the `admin` role and the admin user detail page. The things you can edit yourself are your language, your password, two-factor authentication, and your avatar, which you edit by clicking it.
 
 ### Language {#language}
 

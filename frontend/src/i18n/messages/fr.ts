@@ -187,6 +187,9 @@ export const fr = {
     "Supprimer cette source ? Ce que le wiki n'a appris que d'elle est retiré de ses pages.",
   "admin.replace": "Remplacer",
   "admin.replaceThisResponse": "Remplacer cette réponse ?",
+  "admin.requireTotp": "Exiger l'authentification à deux facteurs",
+  "admin.requireTotpHint":
+    "Toute personne qui se connecte avec un mot de passe doit aussi saisir un code d'une application d'authentification. Les connexions SSO ne sont pas concernées.",
   "admin.requiredForAVaultSecret": "Requis pour un secret Vault",
   "admin.responseValueAlreadyHasAValueInserting":
     "La réponse {value} a déjà une valeur. Insérer le squelette du format de sortie de l'outil efface son contenu.",
@@ -763,6 +766,7 @@ export const fr = {
   "errors.INVALID_SESSION_INPUT": "Cette saisie ne peut pas être envoyée à la session.",
   "errors.INVALID_SYSTEM_SETTINGS": "Les paramètres système ne sont pas valides.",
   "errors.INVALID_TENANT": "Les paramètres du tenant ne sont pas valides.",
+  "errors.INVALID_TOTP_CODE": "Le code d'authentification est incorrect.",
   "errors.INVALID_USER_GROUP": "Le groupe d'utilisateurs n'est pas valide.",
   "errors.INVALID_USER": "Les paramètres de l'utilisateur ne sont pas valides.",
   "errors.MCP_UNREACHABLE": "Impossible de joindre le serveur MCP.",
@@ -886,6 +890,16 @@ export const fr = {
   "login.ssoError.account_disabled": "Votre compte est désactivé.",
   "login.ssoError.not_permitted":
     "Votre compte auprès du fournisseur d'identité n'est pas autorisé à se connecter à A2Flow.",
+  "login.totp.back": "Retour",
+  "login.totp.code": "Code d'authentification",
+  "login.totp.enrollHint":
+    "L'authentification à deux facteurs est activée pour ce compte. Scannez le code QR avec une application d'authentification comme Google Authenticator, Microsoft Authenticator ou FreeOTP, puis saisissez le code à 6 chiffres qu'elle affiche.",
+  "login.totp.manualEntry":
+    "Impossible de le scanner ? Saisissez plutôt cette clé dans l'application :",
+  "login.totp.qrCode": "Code QR à enregistrer dans votre application d'authentification",
+  "login.totp.verify": "Vérifier",
+  "login.totp.verifyHint":
+    "Saisissez le code à 6 chiffres de votre application d'authentification.",
   "mcpServers.addServer": "+ Ajouter un serveur",
   "mcpServers.browseRegistry": "Parcourir le registre",
   "mcpServers.deleteMcpServer": "Supprimer le serveur MCP",
@@ -947,6 +961,21 @@ export const fr = {
     "Le mot de passe ne peut pas être changé lorsque vous agissez en tant qu'un autre utilisateur.",
   "profile.preferences": "Préférences",
   "profile.rolesFromGroups": "Rôles issus des groupes",
+  "profile.totp.impersonating":
+    "L'authentification à deux facteurs ne peut pas être changée lorsque vous agissez en tant qu'un autre utilisateur.",
+  "profile.totp.requiredByTenant":
+    "Votre tenant exige l'authentification à deux facteurs : elle ne peut pas être désactivée.",
+  "profile.totp.state.off": "Désactivée. Vous vous connectez avec votre mot de passe seulement.",
+  "profile.totp.state.on":
+    "Activée. Vous vous connectez avec votre mot de passe et un code de votre application d'authentification.",
+  "profile.totp.state.pending":
+    "Activée. Vous enregistrerez une application d'authentification à votre prochaine connexion.",
+  "profile.totp.title": "Authentification à deux facteurs",
+  "profile.totp.turnOff": "Désactiver",
+  "profile.totp.turnOn": "Activer",
+  "profile.totp.turnedOff": "L'authentification à deux facteurs a été désactivée.",
+  "profile.totp.turnedOn":
+    "L'authentification à deux facteurs a été activée. Enregistrez votre application à votre prochaine connexion.",
   "profile.uploadAnImageOrTuneTheColors":
     "Importez une image ou ajustez les couleurs de votre avatar généré.",
   "profile.uploadedImage": "Image importée",
@@ -1202,6 +1231,10 @@ export const fr = {
     "Sélectionnez un tenant dans l'en-tête avant de retirer le rôle de super administrateur de cet utilisateur.",
   "users.ssoLinked": "SSO",
   "users.superAdmin": "Super administrateur",
+  "users.totp.enabled": "Authentification à deux facteurs",
+  "users.totp.enrolled": "2FA",
+  "users.totp.hint":
+    "La désactiver supprime aussi l'application d'authentification enregistrée : l'utilisateur en enregistrera une à nouveau quand elle sera réactivée.",
   "users.userCreated": "Utilisateur créé",
   "users.userUpdated": "Utilisateur mis à jour",
   "users.verified": "Vérifié",

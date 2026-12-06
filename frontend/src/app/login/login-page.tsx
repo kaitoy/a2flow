@@ -5,12 +5,20 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { FormField } from "@/components/admin/form-field";
 import { AuthCard } from "@/components/auth/auth-card";
+import { TotpStep } from "@/components/auth/totp-step";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
-import { API_BASE, getLoginOptions, login } from "@/lib/api";
+import {
+  API_BASE,
+  getLoginOptions,
+  login,
+  loginTotp,
+  type TotpChallenge,
+  type User,
+} from "@/lib/api";
 import { persistImpersonatedUserId } from "@/lib/impersonation";
 import { changePasswordPath, loginPath, safeNextPath } from "@/lib/next-path";
 import { clearImpersonation, setUser } from "@/store/authSlice";
@@ -68,6 +76,11 @@ function startSso(tenant: string, onSubdomain: boolean, next: string) {
  * has one, is linked at the foot of the card on every host. Signing out lands on `/signed-out`, not here, so it never
  * bounces off the identity provider's own session straight back in.
  *
+ * When the password is accepted but the account also signs in with an
+ * authenticator code, the card turns into {@link TotpStep}: the code (and, for
+ * an account with no app registered yet, the QR code to register it) finishes
+ * the sign-in.
+ *
  * @param props.autoSso - Whether a tenant subdomain with SSO may go to the
  *   identity provider without a click; `false` when the request for this page
  *   came from another site (see `./page.tsx`).
@@ -82,6 +95,8 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
   const [options, setOptions] = useState<HostOptions | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [nextPath, setNextPath] = useState("/");
+  const [challenge, setChallenge] = useState<TotpChallenge | null>(null);
+  const [code, setCode] = useState("");
   // No `done` stage: a successful sign-in navigates away immediately, so the
   // success color/checkmark/wiggle would only flash before the page unmounts.
   const signIn = useAsyncAction({ showDone: false });
@@ -124,25 +139,41 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
   const tenant = fixedTenant ?? tenantName.trim();
   const passwordVisible = fixedTenant === null || !options?.sso || showPassword;
 
+  const signedIn = useCallback(
+    (user: User) => {
+      dispatch(setUser(user));
+      // A fresh login must never inherit a previous session's impersonation
+      // selection lingering in localStorage.
+      dispatch(clearImpersonation());
+      persistImpersonatedUserId(null);
+      // An admin-chosen password is replaced before going anywhere else.
+      router.replace(user.mustChangePassword ? changePasswordPath(nextPath) : nextPath);
+    },
+    [nextPath, dispatch, router]
+  );
+
   const onSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       try {
         await signIn.run(async () => {
-          const user = await login(username, password, tenant || undefined);
-          dispatch(setUser(user));
-          // A fresh login must never inherit a previous session's impersonation
-          // selection lingering in localStorage.
-          dispatch(clearImpersonation());
-          persistImpersonatedUserId(null);
-          // An admin-chosen password is replaced before going anywhere else.
-          router.replace(user.mustChangePassword ? changePasswordPath(nextPath) : nextPath);
+          if (challenge) {
+            signedIn(await loginTotp(code));
+            return;
+          }
+          const result = await login(username, password, tenant || undefined);
+          if (result.totpChallenge) {
+            setCode("");
+            setChallenge(result.totpChallenge);
+          } else if (result.user) {
+            signedIn(result.user);
+          }
         });
       } catch {
         // Failure toast is shown globally by api.ts; nothing else to do here.
       }
     },
-    [username, tenant, password, nextPath, dispatch, router, signIn.run]
+    [challenge, code, username, tenant, password, signedIn, signIn.run]
   );
 
   return (
@@ -151,7 +182,15 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
       onSubmit={onSubmit}
       privacyPolicyUrl={options?.privacyPolicyUrl}
     >
-      {options === null ? null : options.redirecting ? (
+      {challenge ? (
+        <TotpStep
+          challenge={challenge}
+          code={code}
+          onCodeChange={setCode}
+          status={signIn.status}
+          onBack={() => setChallenge(null)}
+        />
+      ) : options === null ? null : options.redirecting ? (
         <p className="text-center text-sm text-on-surface-variant" role="status">
           {t("login.redirectingToSso")}
         </p>

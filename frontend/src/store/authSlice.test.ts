@@ -60,7 +60,10 @@ describe("authSlice", () => {
 
   it("setMe sets the effective user and the real actor", async () => {
     const { default: authReducer, setMe } = await import("./authSlice");
-    const state = authReducer(undefined, setMe({ user: TARGET, impersonatedBy: ACTOR }));
+    const state = authReducer(
+      undefined,
+      setMe({ user: TARGET, impersonatedBy: ACTOR, totpRequiredByTenant: false })
+    );
     expect(state.user).toEqual(TARGET);
     expect(state.status).toBe("authenticated");
     expect(state.impersonatedBy).toEqual(ACTOR);
@@ -73,14 +76,20 @@ describe("authSlice", () => {
     const initial = authReducer(undefined, { type: "@@INIT" });
     expect(initial.impersonatedUserId).toBe("target-1");
 
-    const state = authReducer(initial, setMe({ user: ACTOR, impersonatedBy: null }));
+    const state = authReducer(
+      initial,
+      setMe({ user: ACTOR, impersonatedBy: null, totpRequiredByTenant: false })
+    );
     expect(state.impersonatedUserId).toBeNull();
     expect(state.impersonatedBy).toBeNull();
   });
 
   it("clearImpersonation clears impersonation state without touching the session", async () => {
     const { default: authReducer, setMe, clearImpersonation } = await import("./authSlice");
-    const impersonating = authReducer(undefined, setMe({ user: TARGET, impersonatedBy: ACTOR }));
+    const impersonating = authReducer(
+      undefined,
+      setMe({ user: TARGET, impersonatedBy: ACTOR, totpRequiredByTenant: false })
+    );
     const cleared = authReducer(impersonating, clearImpersonation());
     expect(cleared.impersonatedUserId).toBeNull();
     expect(cleared.impersonatedBy).toBeNull();
@@ -88,9 +97,22 @@ describe("authSlice", () => {
     expect(cleared.status).toBe("authenticated");
   });
 
+  it("setMe records whether the tenant requires two-factor sign-in, and clearUser forgets it", async () => {
+    const { default: authReducer, setMe, clearUser } = await import("./authSlice");
+    const required = authReducer(
+      undefined,
+      setMe({ user: ACTOR, impersonatedBy: null, totpRequiredByTenant: true })
+    );
+    expect(required.totpRequiredByTenant).toBe(true);
+    expect(authReducer(required, clearUser()).totpRequiredByTenant).toBe(false);
+  });
+
   it("clearUser also resets impersonation state", async () => {
     const { default: authReducer, setMe, clearUser } = await import("./authSlice");
-    const impersonating = authReducer(undefined, setMe({ user: TARGET, impersonatedBy: ACTOR }));
+    const impersonating = authReducer(
+      undefined,
+      setMe({ user: TARGET, impersonatedBy: ACTOR, totpRequiredByTenant: false })
+    );
     const cleared = authReducer(impersonating, clearUser());
     expect(cleared.impersonatedUserId).toBeNull();
     expect(cleared.impersonatedBy).toBeNull();

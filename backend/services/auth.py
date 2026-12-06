@@ -25,22 +25,38 @@ a check that ran first and recorded afterwards would let every request of a
 simultaneous burst see the count from before the burst, since the bcrypt round
 between the two takes hundreds of milliseconds.
 
+Two-factor sign-in: a password login by a user with ``User.totp_enabled``, or
+of a tenant with ``Tenant.require_totp``, does not start a session. It returns
+a :class:`TotpChallenge` instead, whose encrypted, short-lived cookie the
+router hands back to the browser;
+:meth:`AuthService.complete_totp_login` then checks the code and starts the
+session. A user with no authenticator app yet gets a fresh secret in the
+challenge and registers it with that first code. The failure the password
+attempt reserved is only cleared once the code is accepted too, and every
+code attempt reserves one of its own, so knowing the password does not reset
+the count a code guesser runs into. SSO sign-ins (:meth:`AuthService.start_session`
+called by :mod:`services.oidc_login`) skip the second factor: the identity
+provider owns that.
+
 Every bcrypt call runs in a worker thread: one costs hundreds of milliseconds
 of CPU, and on the event loop it would stall every other request and stream
 this process is serving.
 """
 
 import asyncio
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from config import get_settings
+from infrastructure import totp
 from infrastructure.auth_tokens import generate_token, hash_token
 from infrastructure.password import (
     burn_password_check,
     hash_password,
     verify_password,
 )
+from infrastructure.secret_cipher import get_secret_cipher
 from models.tenant import (
     DEFAULT_LOGIN_LOCKOUT_MINUTES,
     DEFAULT_LOGIN_MAX_FAILURES,
@@ -52,6 +68,7 @@ from repositories.auth_session import AuthSessionRepository
 from repositories.exceptions import (
     ForbiddenError,
     InvalidCurrentPasswordError,
+    InvalidTotpCodeError,
     PasswordUnchangedError,
     TooManyLoginAttemptsError,
     UnauthorizedError,
@@ -63,6 +80,8 @@ from repositories.user import UserRepository
 #: The longest a session's stored ``last_active_at`` may lag behind its latest
 #: request before :meth:`AuthService.authenticate` writes it again.
 TOUCH_INTERVAL = timedelta(minutes=5)
+#: Seconds a password-verified sign-in waits for its TOTP code.
+TOTP_CHALLENGE_TTL_SECONDS = 300
 
 
 @dataclass
@@ -78,6 +97,25 @@ class LoginResult:
     user: User
     session_token: str
     csrf_token: str
+
+
+@dataclass
+class TotpChallenge:
+    """A password login that still needs an authenticator code.
+
+    Attributes:
+        cookie: The challenge cookie's value: Fernet ciphertext under the
+            master key, which :meth:`AuthService.complete_totp_login` accepts
+            for :data:`TOTP_CHALLENGE_TTL_SECONDS`.
+        secret: A new base32 secret when the user has no authenticator app
+            yet, for them to register; ``None`` when they have one.
+        otpauth_uri: ``secret`` as the URI an authenticator app scans, or
+            ``None`` with it.
+    """
+
+    cookie: str
+    secret: str | None = None
+    otpauth_uri: str | None = None
 
 
 class AuthService:
@@ -115,8 +153,12 @@ class AuthService:
         password: str,
         *,
         tenant_name: str | None = None,
-    ) -> LoginResult:
+    ) -> LoginResult | TotpChallenge:
         """Verify credentials and create a new login session.
+
+        A user who must also enter a TOTP code (:meth:`totp_required`) gets a
+        :class:`TotpChallenge` instead of a session, and the failure reserved
+        for this attempt stays counted until the code is accepted.
 
         The same generic :class:`UnauthorizedError` is raised for an unknown
         username, an unknown or disabled tenant, a wrong password, and a
@@ -136,7 +178,7 @@ class AuthService:
 
         Returns:
             A :class:`LoginResult` carrying the user and the freshly minted
-            session and CSRF tokens.
+            session and CSRF tokens, or a :class:`TotpChallenge`.
 
         Raises:
             TooManyLoginAttemptsError: If the account is at its failure
@@ -149,8 +191,142 @@ class AuthService:
         # Wrong credentials leave the reserved failure in place as their record.
         await self._reserve_attempt(account_key, tenant)
         user = await self._verify_credentials(username, password, tenant_name, tenant)
+        if user.totp_enabled or _requires_totp(tenant):
+            secret = None if user.totp_secret else totp.generate_secret()
+            cookie = get_secret_cipher().encrypt(
+                json.dumps(
+                    {"userId": user.id, "accountKey": account_key, "secret": secret}
+                )
+            )
+            if secret is None:
+                return TotpChallenge(cookie=cookie)
+            label = f"{user.username}@{tenant_name}" if tenant_name else user.username
+            return TotpChallenge(
+                cookie=cookie,
+                secret=secret,
+                otpauth_uri=totp.provisioning_uri(secret, label),
+            )
         await self._login_failures.clear(account_key)
         return await self.start_session(user)
+
+    async def complete_totp_login(self, cookie: str, code: str) -> LoginResult:
+        """Check the code for a challenged sign-in and start its session.
+
+        On success a newly registered secret is stored (encrypted with the
+        master key) and two-factor turned on; the accepted time step is
+        recorded so the same code cannot be used again.
+
+        Args:
+            cookie: The challenge cookie set by the login response.
+            code: The code the authenticator app shows.
+
+        Returns:
+            A :class:`LoginResult` for the new session.
+
+        Raises:
+            UnauthorizedError: If the challenge is missing, expired, or
+                unreadable, or the account can no longer sign in.
+            TooManyLoginAttemptsError: If the account is at its failure limit.
+            InvalidTotpCodeError: If the code is wrong or already used.
+        """
+        cipher = get_secret_cipher()
+        try:
+            payload = json.loads(cipher.decrypt(cookie, ttl=TOTP_CHALLENGE_TTL_SECONDS))
+        except ValueError as exc:
+            raise UnauthorizedError("The sign-in has expired") from exc
+        user = await self._users.get(payload["userId"])
+        tenant = await self._tenant_of(user) if user else None
+        if user is None or not _can_sign_in(
+            user, tenant is not None and tenant.enabled
+        ):
+            raise UnauthorizedError()
+        enroll_secret: str | None = payload["secret"]
+        if enroll_secret is None and user.totp_secret is None:
+            # Reset by an admin since the password was accepted.
+            raise UnauthorizedError("The sign-in has expired")
+        account_key: str = payload["accountKey"]
+        await self._reserve_attempt(account_key, tenant)
+        secret = enroll_secret or cipher.decrypt(user.totp_secret or "")
+        step = totp.verify(secret, code, None if enroll_secret else user.totp_last_step)
+        if step is None:
+            # The reserved failure stays as the record of this one.
+            raise InvalidTotpCodeError()
+        await self._login_failures.clear(account_key)
+        user = await self._users.record_totp(
+            user.id,
+            secret=cipher.encrypt(enroll_secret) if enroll_secret else None,
+            last_step=step,
+        )
+        return await self.start_session(user)
+
+    async def totp_required(self, user: User) -> bool:
+        """Return whether the user's tenant makes two-factor sign-in mandatory.
+
+        Args:
+            user: The user to check; a platform-scoped one never is.
+        """
+        return _requires_totp(await self._tenant_of(user))
+
+    async def _tenant_of(self, user: User) -> Tenant | None:
+        """Return the user's tenant, or ``None`` for a platform-scoped user."""
+        return await self._tenants.get(user.tenant_id) if user.tenant_id else None
+
+    async def set_totp(self, user: User, password: str, enabled: bool) -> User:
+        """Turn the signed-in user's own two-factor sign-in on or off.
+
+        The password is checked against the sign-in failure count, like
+        :meth:`change_password`. Turning it on registers no app yet: the user
+        does that at their next sign-in. Turning it off forgets the app.
+
+        Args:
+            user: The signed-in user.
+            password: Their current password.
+            enabled: The new setting.
+
+        Returns:
+            The updated user.
+
+        Raises:
+            ForbiddenError: If the user has no password (an SSO-only account),
+                or turns it off while their tenant requires it.
+            TooManyLoginAttemptsError: If the account is at its failure limit.
+            InvalidCurrentPasswordError: If ``password`` is wrong.
+        """
+        tenant = await self._check_current_password(user, password)
+        if not enabled and _requires_totp(tenant):
+            raise ForbiddenError("Your tenant requires two-factor authentication")
+        if user.totp_enabled == enabled:
+            return user
+        return await self._users.update(
+            user.id, UserUpdate(totp_enabled=enabled), user_id=user.id
+        )
+
+    async def _check_current_password(self, user: User, password: str) -> Tenant | None:
+        """Check a signed-in user's password against the sign-in failure count.
+
+        Args:
+            user: The signed-in user.
+            password: The submitted current password.
+
+        Returns:
+            The user's tenant, or ``None`` for a platform-scoped user.
+
+        Raises:
+            ForbiddenError: If the user has no password (an SSO-only account).
+            TooManyLoginAttemptsError: If the account is at its failure limit.
+            InvalidCurrentPasswordError: If ``password`` is wrong.
+        """
+        if user.password is None:
+            raise ForbiddenError("This account signs in through SSO only")
+        tenant = await self._tenant_of(user)
+        # The key sign-in uses for this account, so both count the same failures.
+        account_key = f"{tenant.name if tenant else ''}/{user.username}"
+        await self._reserve_attempt(account_key, tenant)
+        if not await asyncio.to_thread(verify_password, password, user.password):
+            # The reserved failure stays as the record of this one.
+            raise InvalidCurrentPasswordError()
+        await self._login_failures.clear(account_key)
+        return tenant
 
     async def change_password(
         self,
@@ -182,18 +358,7 @@ class AuthService:
             InvalidCurrentPasswordError: If ``current_password`` is wrong.
             PasswordUnchangedError: If ``new_password`` equals the current one.
         """
-        if user.password is None:
-            raise ForbiddenError("This account signs in through SSO only")
-        tenant = await self._tenants.get(user.tenant_id) if user.tenant_id else None
-        # The key sign-in uses for this account, so both count the same failures.
-        account_key = f"{tenant.name if tenant else ''}/{user.username}"
-        await self._reserve_attempt(account_key, tenant)
-        if not await asyncio.to_thread(
-            verify_password, current_password, user.password
-        ):
-            # The reserved failure stays as the record of this one.
-            raise InvalidCurrentPasswordError()
-        await self._login_failures.clear(account_key)
+        await self._check_current_password(user, current_password)
         if new_password == current_password:
             raise PasswordUnchangedError()
         hashed = await asyncio.to_thread(hash_password, new_password)
@@ -358,11 +523,7 @@ class AuthService:
             await self._sessions.delete_by_token_hash(token_hash)
             raise UnauthorizedError("Session expired")
 
-        if (
-            not user.enabled
-            or user.deleted_at is not None
-            or (user.tenant_id is not None and not tenant_enabled)
-        ):
+        if not _can_sign_in(user, bool(tenant_enabled)):
             await self._sessions.delete_by_token_hash(token_hash)
             raise UnauthorizedError()
 
@@ -392,3 +553,23 @@ class AuthService:
         """
         if session_token:
             await self._sessions.delete_by_token_hash(hash_token(session_token))
+
+
+def _requires_totp(tenant: Tenant | None) -> bool:
+    """Return whether a tenant makes two-factor sign-in mandatory."""
+    return tenant is not None and tenant.require_totp
+
+
+def _can_sign_in(user: User, tenant_enabled: bool) -> bool:
+    """Return whether an account may hold a session.
+
+    Args:
+        user: The account.
+        tenant_enabled: Whether its tenant is enabled; ignored for a
+            platform-scoped account.
+    """
+    return (
+        user.enabled
+        and user.deleted_at is None
+        and (user.tenant_id is None or tenant_enabled)
+    )

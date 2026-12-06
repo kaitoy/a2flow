@@ -471,6 +471,10 @@ class UserService:
         its self-service fields (:data:`_SELF_SERVICE_FIELDS` — the avatar
         customization edited from the ``/profile`` page).
 
+        Setting ``totp_enabled`` to ``False`` also forgets the user's
+        registered authenticator app (see
+        :meth:`repositories.user.SqlUserRepository.update`).
+
         A blank or omitted password leaves the stored password unchanged; a
         non-empty password is hashed before persistence, and every login
         session the target holds is revoked. When the target is someone other
