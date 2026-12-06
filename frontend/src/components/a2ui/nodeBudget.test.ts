@@ -1,4 +1,4 @@
-import type { ReactComponentImplementation } from "@a2ui/react/v0_9";
+import type { ReactCatalogComponent } from "@a2ui/react/v0_9";
 import { MessageProcessor, type SurfaceModel } from "@a2ui/web_core/v0_9";
 import { describe, expect, it } from "vitest";
 import { tailwindCatalog } from "../a2uiCatalog";
@@ -8,9 +8,9 @@ import { expandedNodeCount, MAX_SURFACE_NODES } from "./nodeBudget";
 function surfaceOf(
   components: Record<string, unknown>[],
   data?: unknown
-): SurfaceModel<ReactComponentImplementation> {
-  const processor = new MessageProcessor<ReactComponentImplementation>([tailwindCatalog]);
-  let surface: SurfaceModel<ReactComponentImplementation> | undefined;
+): SurfaceModel<ReactCatalogComponent> {
+  const processor = new MessageProcessor<ReactCatalogComponent>([tailwindCatalog]);
+  let surface: SurfaceModel<ReactCatalogComponent> | undefined;
   processor.onSurfaceCreated((s) => {
     surface = s;
   });
