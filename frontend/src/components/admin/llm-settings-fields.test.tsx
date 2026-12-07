@@ -7,6 +7,7 @@ import {
   LlmModeField,
   LlmSettingsFields,
   llmShape,
+  MODEL_SUGGESTIONS,
   refineTenantAdminLlm,
   tenantAdminLlmShape,
   toLlmBody,
@@ -83,6 +84,18 @@ describe("LlmSettingsFields", () => {
     expect(screen.getByRole("heading", { name: "LLM" })).toBeInTheDocument();
     expect(screen.getByLabelText("Model")).toBeInTheDocument();
     expect(screen.getByLabelText("API key")).toBeInTheDocument();
+  });
+
+  it("suggests models in the Model field while still taking any name", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const input = screen.getByLabelText("Model");
+    const list = document.getElementById(input.getAttribute("list") ?? "");
+    expect(
+      Array.from(list?.querySelectorAll("option") ?? [], (o) => o.getAttribute("value"))
+    ).toEqual([...MODEL_SUGGESTIONS]);
+    await user.type(input, "litellm:mistral/custom");
+    expect(input).toHaveValue("litellm:mistral/custom");
   });
 
   it("omits the heading when the mode field already printed it", () => {

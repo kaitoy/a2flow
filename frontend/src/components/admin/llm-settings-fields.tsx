@@ -28,6 +28,18 @@ import type { LlmMode } from "@/lib/api";
 const MODEL_MAX_LENGTH = 200;
 
 /**
+ * Models offered in the Model field's suggestion list. The field still takes
+ * any other name, so this only saves typing the common ones.
+ */
+export const MODEL_SUGGESTIONS = [
+  "litellm:openai/gpt-6.2-sol",
+  "gemini-4-hydrogen",
+  "litellm:anthropic/claude-sonnet-5-5",
+  "litellm:bedrock/global.anthropic.claude-sonnet-5-5",
+  "litellm:bedrock/global.openai.gpt-6.2-sol",
+] as const;
+
+/**
  * Zod shape for the two LLM fields, held as plain strings in the form (empty
  * meaning "none"). Spread into a page's schema.
  */
@@ -243,7 +255,10 @@ export interface LlmSettingsFieldsProps {
   apiKeySource?: CredentialSourceBinding;
 }
 
-/** The model name and the write-only API key. */
+/**
+ * The model name — typed freely or picked from {@link MODEL_SUGGESTIONS} — and
+ * the write-only API key.
+ */
 export function LlmSettingsFields({
   model,
   apiKey,
@@ -277,10 +292,16 @@ export function LlmSettingsFields({
       <FormField htmlFor="llmModel" label={t("llm.model")} error={errors.llmModel}>
         <Input
           id="llmModel"
+          list="llmModelSuggestions"
           autoComplete="off"
-          placeholder={t("common.exampleValue", { value: "litellm:openai/gpt-6.1-sol" })}
+          placeholder={t("common.exampleValue", { value: "litellm:openai/gpt-6.2-sol" })}
           {...model}
         />
+        <datalist id="llmModelSuggestions">
+          {MODEL_SUGGESTIONS.map((value) => (
+            <option key={value} value={value} />
+          ))}
+        </datalist>
         <p className="text-xs text-on-surface-variant">
           {t("llm.modelHint")} {t(`llm.modelEmpty${scope}`)}
         </p>

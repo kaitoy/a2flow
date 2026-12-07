@@ -69,7 +69,7 @@ Le LLM est le modèle sur lequel s'exécute chaque agent, et la clé avec laquel
 
 | Champ | Rôle |
 |---|---|
-| **Modèle** | Un nom de modèle Gemini tel que `gemini-3.8-flash` ou, pour tout autre fournisseur, `litellm:<fournisseur>/<modèle>`, par exemple `litellm:openai/gpt-6.1-sol`. Laissé vide, le modèle par défaut intégré est utilisé. |
+| **Modèle** | Un nom de modèle Gemini tel que `gemini-3.8-flash` ou, pour tout autre fournisseur, `litellm:<fournisseur>/<modèle>`, par exemple `litellm:openai/gpt-6.2-sol`. Choisissez un modèle courant dans la liste de suggestions du champ, ou saisissez tout autre nom. Laissé vide, le modèle par défaut intégré est utilisé. |
 | **Clé d'API** | La clé d'API du fournisseur. Elle est **en écriture seule**, comme le mot de passe SMTP : une fois enregistrée, le champ s'affiche vide avec un espace réservé « Enregistré », et enregistrer en le laissant vide conserve la clé stockée. Laissé vide sans clé stockée, la clé définie dans l'environnement du serveur pour ce fournisseur est utilisée. |
 | **Qui configure le LLM des nouveaux Tenants** | Le choix de départ de **Qui configure le LLM** pour un tenant à sa création : **Par défaut du système**, **Configuré par un super administrateur** ou **Configuré par l'administrateur du tenant**, comme sur la [page du tenant](./users-and-groups.md#tenant-llm). Il s'applique à tout nouveau tenant, y compris celui créé par l'[inscription](../getting-started/sign-up.md), et ne change aucun tenant existant. |
 
