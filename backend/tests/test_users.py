@@ -1532,7 +1532,7 @@ async def _set_subject(engine: AsyncEngine, user_id: str, subject: str) -> None:
     async with AsyncSession(engine) as session:
         user = await session.get(User, user_id)
         assert user is not None
-        user.oidc_subject = subject
+        user.sso_subject = subject
         session.add(user)
         await session.commit()
 
@@ -1549,10 +1549,10 @@ async def test_user_read_reports_sso_linked(
     fetched = assert_ok(await client.get(f"/api/v1/users/{created['id']}"))
     assert fetched["ssoLinked"] is True
     assert "oidcSubject" not in fetched
-    assert "oidc_subject" not in fetched
+    assert "sso_subject" not in fetched
 
 
-async def test_soft_delete_clears_oidc_subject(
+async def test_soft_delete_clears_sso_subject(
     user_env: tuple[AsyncClient, AsyncEngine],
 ) -> None:
     client, engine = user_env
@@ -1574,4 +1574,4 @@ async def test_soft_delete_clears_oidc_subject(
         user = await session.get(User, actor_id)
         assert user is not None
         assert user.deleted_at is not None
-        assert user.oidc_subject is None
+        assert user.sso_subject is None

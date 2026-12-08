@@ -27,18 +27,19 @@ import {
   toTenantAdminLlmFormValues,
 } from "@/components/admin/llm-settings-fields";
 import {
-  OidcSettingsFields,
-  oidcShape,
-  refineOidc,
-  toOidcBody,
-  toOidcFormValues,
-} from "@/components/admin/oidc-settings-fields";
-import {
   SignInLockoutFields,
   signInLockoutShape,
   toSignInLockoutBody,
   toSignInLockoutFormValues,
 } from "@/components/admin/sign-in-lockout-fields";
+import {
+  refineSso,
+  SsoSettingsFields,
+  type SsoSettingsFieldsProps,
+  ssoShape,
+  toSsoBody,
+  toSsoFormValues,
+} from "@/components/admin/sso-settings-fields";
 import {
   refineVaultConnection,
   savedVaultMethod,
@@ -75,24 +76,41 @@ function buildSchema(
     .object({
       ...signInLockoutShape,
       ...vaultConnectionShape,
-      ...oidcShape,
+      ...ssoShape,
       ...tenantAdminLlmShape,
     })
     .superRefine((values, ctx) => {
       refineVaultConnection(values, ctx, savedMethod);
-      refineOidc(values, ctx);
+      refineSso(values, ctx);
       if (llm.editable) refineTenantAdminLlm(values, ctx, llm.keySaved);
     });
 }
 
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
+/** The read-only addresses the tenant registers at its IdP. */
+type SsoUris = Pick<
+  SsoSettingsFieldsProps,
+  "redirectUri" | "subdomainRedirectUri" | "spEntityId" | "acsUrl" | "subdomainAcsUrl"
+>;
+
+/** Read the addresses to register at the IdP from the stored settings. */
+function ssoUrisOf(settings: Partial<AdminSettings>): SsoUris {
+  return {
+    redirectUri: settings.oidcRedirectUri ?? null,
+    subdomainRedirectUri: settings.oidcSubdomainRedirectUri ?? null,
+    spEntityId: settings.samlSpEntityId ?? null,
+    acsUrl: settings.samlAcsUrl ?? null,
+    subdomainAcsUrl: settings.samlSubdomainAcsUrl ?? null,
+  };
+}
+
 /** Convert the stored settings into form values. */
 function toFormValues(settings: Partial<AdminSettings>): FormValues {
   return {
     ...toSignInLockoutFormValues(settings),
     ...toVaultConnectionFormValues(settings),
-    ...toOidcFormValues(settings),
+    ...toSsoFormValues(settings),
     ...toTenantAdminLlmFormValues(settings),
   };
 }
@@ -112,11 +130,10 @@ export default function AdminSettingsPage() {
   // The auth method whose credential is stored, or null when none is. Drives
   // the credential placeholder and whether leaving it blank is acceptable.
   const [savedMethod, setSavedMethod] = useState<VaultAuthMethod | null>(null);
-  // Whether an OIDC client secret is stored, and the callback URL the IdP must
-  // allow (null while the deployment's base URL is unset). Both are read-only.
+  // Whether an OIDC client secret is stored, and the addresses the IdP must
+  // allow (null while the deployment's base URL is unset). All read-only.
   const [secretSaved, setSecretSaved] = useState(false);
-  const [redirectUri, setRedirectUri] = useState<string | null>(null);
-  const [subdomainRedirectUri, setSubdomainRedirectUri] = useState<string | null>(null);
+  const [ssoUris, setSsoUris] = useState<SsoUris>(ssoUrisOf({}));
   // Whether a super admin has handed the tenant's LLM to its admin, and whether
   // a key is stored. Only in that mode are the LLM fields shown or sent.
   const [llmMode, setLlmMode] = useState<LlmMode>("system_default");
@@ -144,8 +161,7 @@ export default function AdminSettingsPage() {
       .then((settings) => {
         setSavedMethod(savedVaultMethod(settings));
         setSecretSaved(settings.oidcClientSecretSet ?? false);
-        setRedirectUri(settings.oidcRedirectUri ?? null);
-        setSubdomainRedirectUri(settings.oidcSubdomainRedirectUri ?? null);
+        setSsoUris(ssoUrisOf(settings));
         setLlmMode(settings.llmMode ?? "system_default");
         setLlmKeySet(settings.llmApiKeySet ?? false);
         reset(toFormValues(settings));
@@ -160,13 +176,12 @@ export default function AdminSettingsPage() {
         const saved = await updateAdminSettings({
           ...toSignInLockoutBody(values),
           ...toVaultConnectionBody(values),
-          ...toOidcBody(values),
+          ...toSsoBody(values),
           ...(llmMode === "tenant_admin" ? toTenantAdminLlmBody(values) : {}),
         });
         setSavedMethod(savedVaultMethod(saved));
         setSecretSaved(saved.oidcClientSecretSet ?? false);
-        setRedirectUri(saved.oidcRedirectUri ?? null);
-        setSubdomainRedirectUri(saved.oidcSubdomainRedirectUri ?? null);
+        setSsoUris(ssoUrisOf(saved));
         setLlmMode(saved.llmMode ?? "system_default");
         setLlmKeySet(saved.llmApiKeySet ?? false);
         reset(toFormValues(saved));
@@ -263,17 +278,19 @@ export default function AdminSettingsPage() {
 
           <hr className="border-outline-variant" />
 
-          <OidcSettingsFields
-            enabled={register("oidcEnabled")}
+          <SsoSettingsFields
+            enabled={register("ssoEnabled")}
+            protocol={watch("ssoProtocol")}
+            onProtocolChange={(protocol) => setValue("ssoProtocol", protocol)}
+            samlMetadata={register("samlIdpMetadata")}
             issuer={register("oidcIssuer")}
             clientId={register("oidcClientId")}
             clientSecret={register("oidcClientSecret")}
-            groupsClaim={register("oidcGroupsClaim")}
-            trustEmail={register("oidcTrustEmail")}
+            groupsClaim={register("ssoGroupsClaim")}
+            trustEmail={register("ssoTrustEmail")}
             secretSaved={secretSaved}
             secretSource={oidcSecretSource}
-            redirectUri={redirectUri}
-            subdomainRedirectUri={subdomainRedirectUri}
+            {...ssoUris}
           />
 
           {llmMode === "tenant_admin" && (

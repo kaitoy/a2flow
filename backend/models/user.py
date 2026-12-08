@@ -281,11 +281,11 @@ class User(UserCreate, BaseEntity, table=True):
     :func:`services.user._reject_super_admin_role_combination` for the
     matching application-layer guard.
 
-    ``password`` is nullable on the table: a user provisioned through OIDC
-    single sign-on has no password and cannot log in with one (see
-    :func:`infrastructure.password.verify_password`). ``oidc_subject`` is the
-    provider's stable identifier for that user, unique within a tenant
-    (``ix_users_tenant_id_oidc_subject``, partial over non-null values) and never
+    ``password`` is nullable on the table: a user provisioned through single
+    sign-on (OIDC or SAML) has no password and cannot log in with one (see
+    :func:`infrastructure.password.verify_password`). ``sso_subject`` is the
+    provider's stable identifier for that user (OIDC ``sub``, SAML ``NameID``), unique within a tenant
+    (``ix_users_tenant_id_sso_subject``, partial over non-null values) and never
     serialized by :class:`UserRead`.
     """
 
@@ -301,12 +301,12 @@ class User(UserCreate, BaseEntity, table=True):
             sqlite_where=text("tenant_id IS NULL"),
         ),
         Index(
-            "ix_users_tenant_id_oidc_subject",
+            "ix_users_tenant_id_sso_subject",
             "tenant_id",
-            "oidc_subject",
+            "sso_subject",
             unique=True,
-            postgresql_where=text("oidc_subject IS NOT NULL"),
-            sqlite_where=text("oidc_subject IS NOT NULL"),
+            postgresql_where=text("sso_subject IS NOT NULL"),
+            sqlite_where=text("sso_subject IS NOT NULL"),
         ),
         ForeignKeyConstraint(
             ["tenant_id"],
@@ -334,15 +334,15 @@ class User(UserCreate, BaseEntity, table=True):
     #: :data:`~models.constraints.Password` inherited from :class:`UserCreate`,
     #: which validates the plaintext clients send.
     password: str | None = None  # type: ignore[assignment]
-    #: The OIDC provider's ``sub`` for this user, or ``None`` when never signed in via SSO.
-    oidc_subject: str | None = Field(
+    #: The identity provider's ``sub`` (OIDC) or ``NameID`` (SAML) for this user, or ``None`` when never signed in via SSO.
+    sso_subject: str | None = Field(
         default=None, sa_column=Column(String(255), nullable=True)
     )
     #: Set when an admin chose the password (on create, or on resetting someone
     #: else's) and cleared once the user changes it themselves. While it is set
     #: every resource API refuses the user (see
     #: :func:`dependencies.auth.require_password_changed`). Table-only, like
-    #: ``oidc_subject``, so no client can clear it through ``PATCH /users``.
+    #: ``sso_subject``, so no client can clear it through ``PATCH /users``.
     must_change_password: bool = Field(
         default=False, sa_column_kwargs={"server_default": sa_false()}
     )
@@ -454,8 +454,8 @@ class UserRead(BaseEntity):
     tenant_id: str | None = None
     #: Language the GUI is shown in, or ``None`` to follow the browser's.
     language: Language | None = None
-    #: Whether the user has signed in through SSO and so is linked to an OIDC
-    #: subject. The subject itself is never serialized.
+    #: Whether the user has signed in through SSO and so is linked to an
+    #: identity-provider subject. The subject itself is never serialized.
     sso_linked: bool = False
     #: Whether the user has a password at all; ``False`` for an SSO-only
     #: account, which therefore has nothing to change. The hash itself is
@@ -506,9 +506,9 @@ class UserRead(BaseEntity):
         """
         return cls(
             **user.model_dump(
-                exclude={"password", "oidc_subject", "totp_secret", "totp_last_step"}
+                exclude={"password", "sso_subject", "totp_secret", "totp_last_step"}
             ),
-            sso_linked=user.oidc_subject is not None,
+            sso_linked=user.sso_subject is not None,
             totp_enrolled=user.totp_secret is not None,
             has_password=user.password is not None,
             group_roles=sorted(Role(role) for role in group_roles),

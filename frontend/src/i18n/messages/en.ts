@@ -316,26 +316,42 @@ export const en = {
     one: "Demo data cleared. {count} record was kept because other records use it.",
     other: "Demo data cleared. {count} records were kept because other records use them.",
   },
-  "adminSettings.oidc.title": "Single sign-on",
-  "adminSettings.oidc.enable": "Enable single sign-on",
-  "adminSettings.oidc.issuerUrl": "Issuer URL",
-  "adminSettings.oidc.issuerUrlHint": "The OpenID Connect issuer of your identity provider.",
-  "adminSettings.oidc.clientId": "Client ID",
-  "adminSettings.oidc.clientSecret": "Client secret",
-  "adminSettings.oidc.groupsClaim": "Groups claim",
-  "adminSettings.oidc.groupsClaimHint":
+  "adminSettings.sso.title": "Single sign-on",
+  "adminSettings.sso.enable": "Enable single sign-on",
+  "adminSettings.sso.issuerUrl": "Issuer URL",
+  "adminSettings.sso.issuerUrlHint": "The OpenID Connect issuer of your identity provider.",
+  "adminSettings.sso.clientId": "Client ID",
+  "adminSettings.sso.clientSecret": "Client secret",
+  "adminSettings.sso.groupsClaim": "Groups claim",
+  "adminSettings.sso.groupsClaimHint":
     "The ID token claim that lists a user's IdP groups. A user whose token lacks it leaves every group mapped to an IdP group.",
-  "adminSettings.oidc.trustEmail": "Trust e-mail addresses from this IdP",
-  "adminSettings.oidc.trustEmailHint":
+  "adminSettings.sso.trustEmail": "Trust e-mail addresses from this IdP",
+  "adminSettings.sso.trustEmailHint":
     "Link an existing account by e-mail address even when the IdP does not mark the address as verified.",
-  "adminSettings.oidc.redirectUri": "Redirect URI",
-  "adminSettings.oidc.redirectUriHint": "Register this URL as the redirect URI at your IdP.",
-  "adminSettings.oidc.subdomainRedirectUri": "Redirect URI (tenant address)",
-  "adminSettings.oidc.subdomainRedirectUriHint":
+  "adminSettings.sso.redirectUri": "Redirect URI",
+  "adminSettings.sso.redirectUriHint": "Register this URL as the redirect URI at your IdP.",
+  "adminSettings.sso.subdomainRedirectUri": "Redirect URI (tenant address)",
+  "adminSettings.sso.subdomainRedirectUriHint":
     "Register this one too if your users open A2Flow at your tenant's own address.",
-  "adminSettings.oidc.copy": "Copy",
-  "adminSettings.oidc.copied": "Redirect URI copied",
-  "adminSettings.oidc.baseUrlMissing":
+  "adminSettings.sso.copy": "Copy",
+  "adminSettings.sso.copied": "Copied to the clipboard",
+  "adminSettings.sso.protocol": "Protocol",
+  "adminSettings.sso.protocolOidc": "OpenID Connect",
+  "adminSettings.sso.protocolSaml": "SAML 2.0",
+  "adminSettings.sso.groupsAttribute": "Groups attribute",
+  "adminSettings.sso.groupsAttributeHint":
+    "The assertion attribute that lists a user's IdP groups. A user whose assertion lacks it leaves every group mapped to an IdP group.",
+  "adminSettings.sso.samlMetadata": "IdP metadata (XML)",
+  "adminSettings.sso.samlMetadataExample": "<md:EntityDescriptor …>",
+  "adminSettings.sso.samlMetadataHint":
+    "Paste the SAML metadata document your identity provider publishes. Paste it again when the IdP renews its signing certificate.",
+  "adminSettings.sso.spEntityId": "SP entity ID",
+  "adminSettings.sso.spEntityIdHint": "Register this as A2Flow's entity ID (audience) at your IdP.",
+  "adminSettings.sso.acsUrl": "ACS URL",
+  "adminSettings.sso.acsUrlHint":
+    "Register this URL as the assertion consumer service (reply URL) at your IdP.",
+  "adminSettings.sso.subdomainAcsUrl": "ACS URL (tenant address)",
+  "adminSettings.sso.baseUrlMissing":
     "The deployment's base URL is not set, so single sign-on cannot be used yet. Ask your operator to set it.",
   "adminSettings.theAdminSettingsCouldNotBeLoaded": "The admin settings could not be loaded.",
   "adminSettings.theHashicorpVaultThisTenantsVaultType":

@@ -4,8 +4,8 @@ Unlike :mod:`routers.tenant` (``super_admin`` only, addressed by tenant id),
 these routes act on the caller's tenant (``CurrentTenantIdDep``: their own, or
 the one a ``super_admin`` selected with ``X-Tenant-Id``) and expose only the
 fields an ``admin`` may change: sign-in throttling, the tenant's own Vault
-connection (without one, the tenant reads the global Vault) and its OIDC single
-sign-on, whose callback URLs derive from the deployment's ``APP_BASE_URL`` and
+connection (without one, the tenant reads the global Vault) and its single
+sign-on (OIDC or SAML), whose callback URLs derive from the deployment's ``APP_BASE_URL`` and
 the tenant's own subdomain of it.
 """
 
@@ -22,6 +22,8 @@ from models.tenant import (
     AdminSettingsUpdate,
     Tenant,
     oidc_redirect_uri,
+    saml_acs_url,
+    saml_sp_entity_id,
 )
 from models.user import Role
 
@@ -32,7 +34,7 @@ _requires_admin = [Depends(require_roles(Role.admin))]
 
 
 def _view(tenant: Tenant) -> AdminSettings:
-    """Project ``tenant`` with its OIDC callback URLs on both of its addresses.
+    """Project ``tenant`` with its SSO callback URLs on both of its addresses.
 
     Args:
         tenant: The tenant whose settings are shown.
@@ -41,12 +43,14 @@ def _view(tenant: Tenant) -> AdminSettings:
         The settings; a callback URL is ``None`` when its address does not exist.
     """
     settings = get_settings()
+    subdomain = settings.tenant_origin(tenant.name)
     return AdminSettings.from_tenant(
         tenant,
         oidc_redirect_uri=oidc_redirect_uri(settings.app_base_url),
-        oidc_subdomain_redirect_uri=oidc_redirect_uri(
-            settings.tenant_origin(tenant.name)
-        ),
+        oidc_subdomain_redirect_uri=oidc_redirect_uri(subdomain),
+        saml_sp_entity_id=saml_sp_entity_id(settings.app_base_url, tenant.name),
+        saml_acs_url=saml_acs_url(settings.app_base_url),
+        saml_subdomain_acs_url=saml_acs_url(subdomain),
     )
 
 

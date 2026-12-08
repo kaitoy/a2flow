@@ -318,26 +318,43 @@ export const es = {
     other:
       "Datos de demostración borrados. Se conservaron {count} registros porque otros registros los usan.",
   },
-  "adminSettings.oidc.title": "Inicio de sesión único",
-  "adminSettings.oidc.enable": "Habilitar el inicio de sesión único",
-  "adminSettings.oidc.issuerUrl": "URL del emisor",
-  "adminSettings.oidc.issuerUrlHint": "El emisor OpenID Connect de tu proveedor de identidad.",
-  "adminSettings.oidc.clientId": "ID de cliente",
-  "adminSettings.oidc.clientSecret": "Secreto de cliente",
-  "adminSettings.oidc.groupsClaim": "Claim de grupos",
-  "adminSettings.oidc.groupsClaimHint":
+  "adminSettings.sso.title": "Inicio de sesión único",
+  "adminSettings.sso.enable": "Habilitar el inicio de sesión único",
+  "adminSettings.sso.issuerUrl": "URL del emisor",
+  "adminSettings.sso.issuerUrlHint": "El emisor OpenID Connect de tu proveedor de identidad.",
+  "adminSettings.sso.clientId": "ID de cliente",
+  "adminSettings.sso.clientSecret": "Secreto de cliente",
+  "adminSettings.sso.groupsClaim": "Claim de grupos",
+  "adminSettings.sso.groupsClaimHint":
     "El claim del token de ID que enumera los grupos del IdP de un usuario. Un usuario cuyo token no lo incluye sale de todos los grupos asignados a un grupo del IdP.",
-  "adminSettings.oidc.trustEmail": "Confiar en las direcciones de correo de este IdP",
-  "adminSettings.oidc.trustEmailHint":
+  "adminSettings.sso.trustEmail": "Confiar en las direcciones de correo de este IdP",
+  "adminSettings.sso.trustEmailHint":
     "Vincula una cuenta existente por dirección de correo aunque el IdP no la marque como verificada.",
-  "adminSettings.oidc.redirectUri": "URI de redirección",
-  "adminSettings.oidc.redirectUriHint": "Registra esta URL como URI de redirección en tu IdP.",
-  "adminSettings.oidc.subdomainRedirectUri": "URI de redirección (dirección del tenant)",
-  "adminSettings.oidc.subdomainRedirectUriHint":
+  "adminSettings.sso.redirectUri": "URI de redirección",
+  "adminSettings.sso.redirectUriHint": "Registra esta URL como URI de redirección en tu IdP.",
+  "adminSettings.sso.subdomainRedirectUri": "URI de redirección (dirección del tenant)",
+  "adminSettings.sso.subdomainRedirectUriHint":
     "Regístrala también si tus usuarios abren A2Flow en la dirección propia de tu tenant.",
-  "adminSettings.oidc.copy": "Copiar",
-  "adminSettings.oidc.copied": "URI de redirección copiada",
-  "adminSettings.oidc.baseUrlMissing":
+  "adminSettings.sso.copy": "Copiar",
+  "adminSettings.sso.copied": "Copiado al portapapeles",
+  "adminSettings.sso.protocol": "Protocolo",
+  "adminSettings.sso.protocolOidc": "OpenID Connect",
+  "adminSettings.sso.protocolSaml": "SAML 2.0",
+  "adminSettings.sso.groupsAttribute": "Atributo de grupos",
+  "adminSettings.sso.groupsAttributeHint":
+    "El atributo de la aserción que enumera los grupos del IdP de un usuario. Un usuario cuya aserción no lo incluye sale de todos los grupos asignados a un grupo del IdP.",
+  "adminSettings.sso.samlMetadata": "Metadatos del IdP (XML)",
+  "adminSettings.sso.samlMetadataExample": "<md:EntityDescriptor …>",
+  "adminSettings.sso.samlMetadataHint":
+    "Pega el documento de metadatos SAML que publica tu proveedor de identidad. Vuelve a pegarlo cuando el IdP renueve su certificado de firma.",
+  "adminSettings.sso.spEntityId": "ID de entidad del SP",
+  "adminSettings.sso.spEntityIdHint":
+    "Regístralo en tu IdP como el ID de entidad (audiencia) de A2Flow.",
+  "adminSettings.sso.acsUrl": "URL de ACS",
+  "adminSettings.sso.acsUrlHint":
+    "Registra esta URL en tu IdP como servicio consumidor de aserciones (URL de respuesta).",
+  "adminSettings.sso.subdomainAcsUrl": "URL de ACS (dirección del tenant)",
+  "adminSettings.sso.baseUrlMissing":
     "La URL base del despliegue no está configurada, así que el inicio de sesión único aún no se puede usar. Pide a tu operador que la configure.",
   "adminSettings.theAdminSettingsCouldNotBeLoaded":
     "No se pudo cargar la configuración de administrador.",

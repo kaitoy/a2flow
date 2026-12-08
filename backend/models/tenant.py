@@ -115,24 +115,38 @@ class TenantGlobalVaultFields(SQLModel):
     global_vault_credential: str | None = Field(default=None, max_length=4096)
 
 
-class TenantOidcFields(SQLModel):
-    """The tenant's OpenID Connect single sign-on settings, as its ``admin`` submits them.
+class SsoProtocol(StrEnum):
+    """Which protocol a tenant's single sign-on speaks to its identity provider."""
+
+    oidc = "oidc"
+    saml = "saml"
+
+
+class TenantSsoFields(SQLModel):
+    """The tenant's single sign-on settings, as its ``admin`` submits them.
+
+    A tenant signs in through one identity provider, over ``sso_protocol``:
+    the ``oidc_*`` fields configure OpenID Connect, ``saml_idp_metadata`` (the
+    IdP's metadata document, pasted as is) SAML 2.0. ``sso_groups_claim`` and
+    ``sso_trust_email`` apply to either.
 
     ``oidc_client_secret`` is write-only: a non-empty value is stored as Fernet
     ciphertext, an **empty string** clears the stored secret, and omitting the
-    field leaves it unchanged. The enable rule (an issuer, a client id and a
-    secret must all be present when ``oidc_enabled`` is true) and the issuer's
-    URL safety are checked against the merged result by
-    :class:`services.tenant.TenantService`.
+    field leaves it unchanged. The enable rule (with OIDC an issuer, a client id
+    and a secret, with SAML usable metadata, must be present when
+    ``sso_enabled`` is true) and the issuer's URL safety are checked against the
+    merged result by :class:`services.tenant.TenantService`.
     """
 
     model_config = _alias_config
-    oidc_enabled: bool | None = None
+    sso_enabled: bool | None = None
+    sso_protocol: SsoProtocol | None = None
+    saml_idp_metadata: str | None = Field(default=None, max_length=256 * 1024)
     oidc_issuer: str | None = Field(default=None, max_length=2048)
     oidc_client_id: str | None = Field(default=None, max_length=255)
     oidc_client_secret: str | None = Field(default=None, max_length=4096)
-    oidc_groups_claim: str | None = Field(default=None, min_length=1, max_length=255)
-    oidc_trust_email: bool | None = None
+    sso_groups_claim: str | None = Field(default=None, min_length=1, max_length=255)
+    sso_trust_email: bool | None = None
 
 
 class LlmMode(StrEnum):
@@ -186,7 +200,7 @@ class TenantSecretRefFields(SQLModel):
     """
 
     model_config = _alias_config
-    #: Stands in for :attr:`TenantOidcFields.oidc_client_secret`.
+    #: Stands in for :attr:`TenantSsoFields.oidc_client_secret`.
     oidc_client_secret_ref: SecretRef | None = None
     #: Stands in for :attr:`TenantLlmFields.llm_api_key`.
     llm_api_key_ref: SecretRef | None = None
@@ -246,9 +260,10 @@ class Tenant(TenantCreate, TenantVaultFields, BaseEntity, table=True):
     its users (see ``User.tenant_id``'s ``ON DELETE RESTRICT`` foreign key
     in :mod:`models.user`).
 
-    The ``oidc_*`` columns hold the tenant's OpenID Connect single sign-on
-    configuration. They are plain table columns for now, deliberately absent
-    from the create/update payloads and the read views.
+    The ``sso_*``, ``oidc_*`` and ``saml_*`` columns hold the tenant's single
+    sign-on configuration (see :class:`TenantSsoFields`). Its ``admin`` sets
+    them through :class:`AdminSettingsUpdate`; :class:`AdminSettings` reads
+    them back without the client secret.
     """
 
     __tablename__ = "tenants"
@@ -278,30 +293,35 @@ class Tenant(TenantCreate, TenantVaultFields, BaseEntity, table=True):
     #: ``NAME/KEY`` of the secret entry holding the OIDC client secret, in place
     #: of :attr:`oidc_client_secret`.
     oidc_client_secret_ref: str | None = None
-    #: Whether members of this tenant may sign in through its OIDC provider.
-    oidc_enabled: bool = False
+    #: Whether members of this tenant may sign in through its identity provider.
+    sso_enabled: bool = False
+    #: The protocol spoken to that provider.
+    sso_protocol: SsoProtocol = SsoProtocol.oidc
+    #: The SAML IdP's metadata document, as pasted (used with :attr:`SsoProtocol.saml`).
+    saml_idp_metadata: str | None = None
     #: Issuer URL of the tenant's OIDC provider (the base of its discovery document).
     oidc_issuer: str | None = None
     #: Client id A2Flow is registered under at the provider.
     oidc_client_id: str | None = None
     #: Fernet ciphertext of the client secret, never exposed through the API.
     oidc_client_secret: str | None = None
-    #: Name of the ID-token claim that lists the user's provider groups.
-    oidc_groups_claim: str = "groups"
+    #: Name of the ID-token claim (OIDC) or assertion attribute (SAML) that
+    #: lists the user's provider groups.
+    sso_groups_claim: str = "groups"
     #: Whether the provider's email address is trusted to link an existing
     #: account that has the same email.
-    oidc_trust_email: bool = False
+    sso_trust_email: bool = False
 
 
 class AdminSettingsUpdate(
-    TenantVaultFields, TenantOidcFields, TenantLlmFields, TenantSecretRefFields
+    TenantVaultFields, TenantSsoFields, TenantLlmFields, TenantSecretRefFields
 ):
     """Partial update of the settings a tenant's own ``admin`` may change.
 
     Exposed on ``PATCH /admin-settings``, which acts on the caller's tenant
     rather than on a tenant id: sign-in throttling and two-factor enforcement
     (``require_totp``), the tenant's own Vault, its
-    OIDC single sign-on and -- only while a ``super_admin`` has set the tenant's
+    single sign-on (OIDC or SAML) and -- only while a ``super_admin`` has set the tenant's
     :attr:`Tenant.llm_mode` to :attr:`LlmMode.tenant_admin` -- its LLM. The
     OIDC client secret and the LLM API key may each be entered or referenced
     from one of the tenant's secrets (:class:`TenantSecretRefFields`).
@@ -329,6 +349,34 @@ def oidc_redirect_uri(app_base_url: str | None) -> str | None:
     return f"{app_base_url.rstrip('/')}/api/v1/auth/oidc/callback"
 
 
+def saml_acs_url(app_base_url: str | None) -> str | None:
+    """Return the SAML Assertion Consumer Service URL to register at the IdP.
+
+    Args:
+        app_base_url: The origin the sign-in happens at, as for
+            :func:`oidc_redirect_uri`, or ``None`` when there is none.
+    """
+    if not app_base_url:
+        return None
+    return f"{app_base_url.rstrip('/')}/api/v1/auth/saml/acs"
+
+
+def saml_sp_entity_id(app_base_url: str | None, tenant_name: str) -> str | None:
+    """Return the SAML entity id A2Flow uses for ``tenant_name``.
+
+    One per tenant, so two tenants may register at the same IdP; and always on
+    the deployment's ``APP_BASE_URL``, so it does not change with the address a
+    sign-in starts at. It identifies; nothing is served there.
+
+    Args:
+        app_base_url: The deployment's public base URL, or ``None``.
+        tenant_name: The tenant's name (slug).
+    """
+    if not app_base_url:
+        return None
+    return f"{app_base_url.rstrip('/')}/api/v1/auth/saml/{tenant_name}"
+
+
 class AdminSettings(SQLModel):
     """Read view of the settings a tenant's own ``admin`` may change.
 
@@ -338,7 +386,8 @@ class AdminSettings(SQLModel):
     URL the provider must allow, derived from the deployment's ``APP_BASE_URL``;
     ``oidc_subdomain_redirect_uri`` is the one for sign-ins started on the
     tenant's own subdomain of it, which the provider must also allow when the
-    tenant uses that address.
+    tenant uses that address. ``saml_sp_entity_id``, ``saml_acs_url`` and
+    ``saml_subdomain_acs_url`` are their SAML counterparts.
     ``llm_mode`` tells the form whether to offer the LLM fields at all: only
     :attr:`LlmMode.tenant_admin` lets this ``admin`` set them. The
     ``*_ref`` fields are returned as they are: a reference names a secret, it
@@ -361,17 +410,22 @@ class AdminSettings(SQLModel):
     vault_approle_mount: str | None = None
     #: Whether a Vault credential is stored. The credential is never serialized.
     vault_credential_set: bool = False
-    oidc_enabled: bool = False
+    sso_enabled: bool = False
+    sso_protocol: SsoProtocol = SsoProtocol.oidc
+    saml_idp_metadata: str | None = None
     oidc_issuer: str | None = None
     oidc_client_id: str | None = None
     #: Whether an OIDC client secret is stored. The secret is never serialized.
     oidc_client_secret_set: bool = False
     #: ``NAME/KEY`` of the secret entry the client secret is read from, if any.
     oidc_client_secret_ref: str | None = None
-    oidc_groups_claim: str = "groups"
-    oidc_trust_email: bool = False
+    sso_groups_claim: str = "groups"
+    sso_trust_email: bool = False
     oidc_redirect_uri: str | None = None
     oidc_subdomain_redirect_uri: str | None = None
+    saml_sp_entity_id: str | None = None
+    saml_acs_url: str | None = None
+    saml_subdomain_acs_url: str | None = None
 
     @classmethod
     def from_tenant(
@@ -380,6 +434,9 @@ class AdminSettings(SQLModel):
         *,
         oidc_redirect_uri: str | None,
         oidc_subdomain_redirect_uri: str | None = None,
+        saml_sp_entity_id: str | None = None,
+        saml_acs_url: str | None = None,
+        saml_subdomain_acs_url: str | None = None,
     ) -> "AdminSettings":
         """Project a tenant into its admin-managed settings.
 
@@ -390,6 +447,11 @@ class AdminSettings(SQLModel):
                 no base URL.
             oidc_subdomain_redirect_uri: The OIDC callback URL on the
                 tenant's own subdomain, or ``None`` when there is none.
+            saml_sp_entity_id: The tenant's SAML entity id (see
+                :func:`saml_sp_entity_id`), or ``None``.
+            saml_acs_url: The SAML ACS URL (see :func:`saml_acs_url`), or ``None``.
+            saml_subdomain_acs_url: The SAML ACS URL on the tenant's own
+                subdomain, or ``None``.
 
         Returns:
             The settings, with ``vault_credential_set`` and
@@ -408,15 +470,20 @@ class AdminSettings(SQLModel):
             vault_role_id=tenant.vault_role_id,
             vault_approle_mount=tenant.vault_approle_mount,
             vault_credential_set=bool(tenant.vault_credential),
-            oidc_enabled=tenant.oidc_enabled,
+            sso_enabled=tenant.sso_enabled,
+            sso_protocol=tenant.sso_protocol,
+            saml_idp_metadata=tenant.saml_idp_metadata,
             oidc_issuer=tenant.oidc_issuer,
             oidc_client_id=tenant.oidc_client_id,
             oidc_client_secret_set=bool(tenant.oidc_client_secret),
             oidc_client_secret_ref=tenant.oidc_client_secret_ref,
-            oidc_groups_claim=tenant.oidc_groups_claim,
-            oidc_trust_email=tenant.oidc_trust_email,
+            sso_groups_claim=tenant.sso_groups_claim,
+            sso_trust_email=tenant.sso_trust_email,
             oidc_redirect_uri=oidc_redirect_uri,
             oidc_subdomain_redirect_uri=oidc_subdomain_redirect_uri,
+            saml_sp_entity_id=saml_sp_entity_id,
+            saml_acs_url=saml_acs_url,
+            saml_subdomain_acs_url=saml_subdomain_acs_url,
         )
 
 

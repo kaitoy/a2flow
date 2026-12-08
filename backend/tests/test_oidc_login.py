@@ -28,19 +28,22 @@ from models.user_group import UserGroup, UserGroupMember
 from repositories.auth_session import SqlAuthSessionRepository
 from repositories.exceptions import UnauthorizedError
 from repositories.login_failure import SqlLoginFailureRepository
+from repositories.saml_used_request import SqlSamlUsedRequestRepository
 from repositories.secret import SqlSecretRepository
 from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
 from repositories.user_group import SqlUserGroupRepository
 from services.auth import AuthService, LoginResult
-from services.oidc_login import (
+from services.oidc_login import OidcLoginService
+from services.saml_login import SamlLoginService
+from services.sso import (
     STATE_TTL_SECONDS,
-    OidcLoginService,
     SsoErrorCode,
     SsoLoginError,
     normalize_username,
     safe_next_path,
 )
+from services.sso_login import SsoLoginService
 from tests._engine import make_test_engine
 from tests._oidc_fake import CLIENT_ID, ISSUER, FakeIdp
 from tests._seed import seed_users
@@ -55,6 +58,7 @@ class Ctx:
     """Everything a test needs: the service, its session, the fake IdP, the keys."""
 
     svc: OidcLoginService
+    sso: SsoLoginService
     auth: AuthService
     db: AsyncSession
     fake: FakeIdp
@@ -77,7 +81,7 @@ async def ctx(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Ctx, None]:
             name="acme",
             display_name="Acme",
             enabled=True,
-            oidc_enabled=True,
+            sso_enabled=True,
             oidc_issuer=ISSUER,
             oidc_client_id=CLIENT_ID,
             created_by=SYSTEM_USER_ID,
@@ -126,8 +130,28 @@ async def ctx(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Ctx, None]:
                 TenantVaults(db),
             ),
         )
+        tenants = SqlTenantRepository(db)
+        saml = SamlLoginService(
+            tenants=tenants,
+            users=users,
+            auth=auth,
+            cipher=cipher,
+            groups_for_tenant=lambda t: SqlUserGroupRepository(
+                db, SqlUserRepository(db), tenant_id=t
+            ),
+            used_requests=SqlSamlUsedRequestRepository(db),
+        )
+        sso = SsoLoginService(tenants=tenants, oidc=svc, saml=saml)
         try:
-            yield Ctx(svc=svc, auth=auth, db=db, fake=fake, key=key, data_key=data_key)
+            yield Ctx(
+                svc=svc,
+                sso=sso,
+                auth=auth,
+                db=db,
+                fake=fake,
+                key=key,
+                data_key=data_key,
+            )
         finally:
             await engine.dispose()
 
@@ -137,7 +161,7 @@ async def begin(c: Ctx, **claims: Any) -> dict[str, Any]:
 
     A claim passed as ``None`` is removed from the ID token.
     """
-    start = await c.svc.start("acme")
+    start = await c.sso.start("acme")
     query = dict(parse_qsl(urlsplit(start.authorization_url).query))
     merged = c.fake.claims(nonce=query["nonce"], **claims)
     c.fake.next_claims = {k: v for k, v in merged.items() if v is not None}
@@ -166,7 +190,7 @@ async def add_user(
     username: str,
     email: str,
     *,
-    oidc_subject: str | None = None,
+    sso_subject: str | None = None,
     enabled: bool = True,
     first_name: str = "First",
     last_name: str = "Last",
@@ -179,7 +203,7 @@ async def add_user(
         password=None,
         email=email,
         enabled=enabled,
-        oidc_subject=oidc_subject,
+        sso_subject=sso_subject,
         tenant_id=TENANT_ID,
         created_by=SYSTEM_USER_ID,
         updated_by=SYSTEM_USER_ID,
@@ -219,7 +243,7 @@ async def test_first_login_creates_user_in_mapped_group(ctx: Ctx) -> None:
     user = result.user
     assert user.username == "alice"
     assert user.password is None
-    assert user.oidc_subject == "s1"
+    assert user.sso_subject == "s1"
     assert user.email == "a@x.com"
     assert user.email_verified is True
     assert user.roles == []
@@ -280,7 +304,7 @@ async def test_links_existing_user_by_verified_email(ctx: Ctx) -> None:
         ctx, sub="s9", email="Alice@X.com ", email_verified=True, groups=["eng"]
     )
     assert result.user.id == alice.id
-    assert result.user.oidc_subject == "s9"
+    assert result.user.sso_subject == "s9"
     assert await user_count(ctx) == 1
     assert await group_names(ctx, alice.id) == {"Eng"}
 
@@ -294,17 +318,17 @@ async def test_unverified_email_not_linked_unless_trusted(ctx: Ctx) -> None:
     )
     assert code == SsoErrorCode.failed
     assert await user_count(ctx) == 1
-    assert alice.oidc_subject is None
+    assert alice.sso_subject is None
 
     bob = await add_user(ctx, "bob", "b@x.com")
     tenant = await ctx.db.get(Tenant, TENANT_ID)
     assert tenant is not None
-    tenant.oidc_trust_email = True
+    tenant.sso_trust_email = True
     ctx.db.add(tenant)
     await ctx.db.commit()
     linked = await run_flow(ctx, sub="s2", email="b@x.com", groups=["eng"])
     assert linked.user.id == bob.id
-    assert linked.user.oidc_subject == "s2"
+    assert linked.user.sso_subject == "s2"
 
 
 @pytest.mark.asyncio
@@ -335,7 +359,7 @@ async def test_other_tenant_rows_never_match(ctx: Ctx) -> None:
             last_name="B",
             password=None,
             email=email,
-            oidc_subject=subject,
+            sso_subject=subject,
             tenant_id="t-beta",
             created_by=SYSTEM_USER_ID,
             updated_by=SYSTEM_USER_ID,
@@ -355,7 +379,7 @@ async def test_other_tenant_rows_never_match(ctx: Ctx) -> None:
     assert result.user.id not in {u.id for u in beta}
     for u in beta:
         await ctx.db.refresh(u)
-    assert [(u.oidc_subject) for u in beta] == ["s1", None]
+    assert [(u.sso_subject) for u in beta] == ["s1", None]
     assert await user_count(ctx) == 1
 
 
@@ -363,7 +387,7 @@ async def test_other_tenant_rows_never_match(ctx: Ctx) -> None:
 async def test_password_login_as_sso_only_user_burns_a_check(
     ctx: Ctx, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await add_user(ctx, "alice", "a@x.com", oidc_subject="s1")
+    await add_user(ctx, "alice", "a@x.com", sso_subject="s1")
     burned: list[str] = []
     monkeypatch.setattr("services.auth.burn_password_check", burned.append)
     with pytest.raises(UnauthorizedError):
@@ -384,7 +408,7 @@ async def test_two_email_candidates_is_failed(ctx: Ctx) -> None:
 
 @pytest.mark.asyncio
 async def test_email_linked_to_other_sub_is_failed(ctx: Ctx) -> None:
-    await add_user(ctx, "alice", "a@x.com", oidc_subject="other")
+    await add_user(ctx, "alice", "a@x.com", sso_subject="other")
     for verified in (True, None):
         code = await refused(
             ctx, sub="s1", email="a@x.com", email_verified=verified, groups=["eng"]
@@ -397,7 +421,7 @@ async def test_email_linked_to_other_sub_is_failed(ctx: Ctx) -> None:
 async def test_disabled_user_and_disabled_tenant_are_account_disabled(
     ctx: Ctx,
 ) -> None:
-    await add_user(ctx, "alice", "a@x.com", oidc_subject="s1", enabled=False)
+    await add_user(ctx, "alice", "a@x.com", sso_subject="s1", enabled=False)
     # Resolved by sub and disabled: never re-linked or recreated via e-mail.
     code = await refused(
         ctx, sub="s1", email="a@x.com", email_verified=True, groups=["eng"]
@@ -425,7 +449,7 @@ async def test_disabled_user_and_disabled_tenant_are_account_disabled(
 
 @pytest.mark.asyncio
 async def test_sync_removes_from_mapped_keeps_unmapped(ctx: Ctx) -> None:
-    alice = await add_user(ctx, "alice", "a@x.com", oidc_subject="s1")
+    alice = await add_user(ctx, "alice", "a@x.com", sso_subject="s1")
     ctx.db.add(
         UserGroup(
             id="g-ops",
@@ -512,7 +536,7 @@ async def test_start_unavailable_is_uniform(
 ) -> None:
     async def code_for(name: str) -> SsoErrorCode:
         with pytest.raises(SsoLoginError) as info:
-            await ctx.svc.start(name)
+            await ctx.sso.start(name)
         return info.value.code
 
     tenant = await ctx.db.get(Tenant, TENANT_ID)
@@ -530,10 +554,10 @@ async def test_start_unavailable_is_uniform(
     assert await code_for("acme") == SsoErrorCode.unavailable
     tenant.enabled = True
 
-    tenant.oidc_enabled = False
+    tenant.sso_enabled = False
     await save(tenant)
     assert await code_for("acme") == SsoErrorCode.unavailable
-    tenant.oidc_enabled = True
+    tenant.sso_enabled = True
 
     tenant.oidc_client_secret = None
     await save(tenant)
@@ -589,7 +613,7 @@ async def test_an_unresolvable_client_secret_is_unavailable(ctx: Ctx) -> None:
 
 @pytest.mark.asyncio
 async def test_start_builds_url_and_encrypted_cookie(ctx: Ctx) -> None:
-    start = await ctx.svc.start("acme")
+    start = await ctx.sso.start("acme")
     query = dict(parse_qsl(urlsplit(start.authorization_url).query))
     assert query["redirect_uri"] == f"{BASE_URL}/api/v1/auth/oidc/callback"
     assert query["client_id"] == CLIENT_ID
@@ -667,10 +691,10 @@ async def test_existing_user_names_not_overwritten(ctx: Ctx) -> None:
         ("/\\evil.example", "/"),
         ("https://evil.example/", "/"),
         ("/a\nb", "/"),
-        ("/api/v1/auth/oidc/start?tenant=evil-x", "/"),
+        ("/api/v1/auth/sso/start?tenant=evil-x", "/"),
         ("/api", "/"),
         ("/openapi.json", "/"),
-        ("/./api/v1/auth/oidc/start", "/"),
+        ("/./api/v1/auth/sso/start", "/"),
         ("/%2e/api/v1/x", "/"),
         ("/%61pi/v1/x", "/"),
         ("/x/../api/v1/x", "/"),

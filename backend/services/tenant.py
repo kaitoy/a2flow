@@ -5,25 +5,28 @@ raising :class:`NotFoundError` when a tenant is missing, encrypting (with the
 tenant's own data key, see :mod:`infrastructure.secret_cipher`) the tenant's
 Vault credentials (for its own Vault and for the global one) before
 they are stored, refusing a Vault connection that could never authenticate,
-validating and encrypting the OIDC single sign-on settings, keeping each stored
-credential (OIDC client secret, LLM API key) exclusive with the secret reference
-that may stand in for it, and resetting the users' linked OIDC subjects when the
-provider changes. Authorization (the
+validating the single sign-on settings (OIDC or SAML) and encrypting the OIDC
+client secret, keeping each stored credential (OIDC client secret, LLM API key)
+exclusive with the secret reference that may stand in for it, and resetting the
+users' linked SSO subjects when the provider changes. Authorization (the
 ``super_admin`` role gate) lives entirely in the router — tenants have no
 ownership rules to enforce here.
 """
 
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
 from config import get_settings
+from infrastructure.saml import SamlError, parse_idp_metadata
 from infrastructure.secret_cipher import SecretCipher, data_key_cipher, new_data_key
 from infrastructure.secret_resolver import split_secret_ref
 from infrastructure.url_safety import assert_public_http_url
 from models.tenant import (
     AdminSettingsUpdate,
     LlmMode,
+    SsoProtocol,
     Tenant,
     TenantCreate,
     TenantUpdate,
@@ -40,8 +43,11 @@ from repositories.secret import SecretRepository
 from repositories.tenant import TenantRepository
 from repositories.user import UserRepository
 from services.llm_settings import prepare_llm_fields
+from services.sso import sso_provider, sso_settings_complete
 from services.vault_settings import prepare_vault_fields
 
+#: Payload field prefixes that make :meth:`TenantService._prepare_sso` run.
+_SSO_PREFIXES = ("sso_", "oidc_", "saml_")
 #: Each stored credential paired with the secret reference that can stand in
 #: for it. The two are exclusive (see :meth:`TenantService._prefer_one`).
 _CREDENTIAL_REFS = (
@@ -73,7 +79,7 @@ class TenantService:
 
         Args:
             repo: Repository providing Tenant persistence.
-            users: Repository used to reset linked OIDC subjects when a
+            users: Repository used to reset linked SSO subjects when a
                 tenant's identity provider changes.
             secrets_for_tenant: Builds the secret repository of a tenant, used
                 to check that a credential's secret reference names one of
@@ -83,17 +89,18 @@ class TenantService:
         self._users = users
         self._secrets_for_tenant = secrets_for_tenant
 
-    def _prepare_oidc(
+    def _prepare_sso(
         self, current: Tenant | None, payload: dict[str, Any], cipher: SecretCipher
     ) -> None:
         """Encrypt the OIDC client secret and validate the merged SSO settings.
 
         Mutates ``payload`` in place. A non-empty secret is replaced by its
         ciphertext, an empty one clears the stored secret, and a null one
-        (like an omitted one) leaves it unchanged; an empty issuer or client id
-        clears it, while a null ``oidc_enabled``, ``oidc_groups_claim`` or
-        ``oidc_trust_email`` is dropped since those columns cannot be empty. A
-        payload that sets no ``oidc_*`` field is left alone.
+        (like an omitted one) leaves it unchanged; an empty issuer, client id
+        or SAML metadata clears it, while a null ``sso_enabled``,
+        ``sso_protocol``, ``sso_groups_claim`` or ``sso_trust_email`` is dropped
+        since those columns cannot be empty. A payload that sets no ``sso_*``,
+        ``oidc_*`` or ``saml_*`` field is left alone.
 
         Args:
             current: The stored tenant, or ``None`` on create.
@@ -103,18 +110,24 @@ class TenantService:
         Raises:
             TenantValidationError: If a changed issuer is not an https URL on a
                 public host (an allowlisted host may also use http, and skips
-                the address check), or SSO would be enabled without an issuer,
-                a client id and a secret (stored, or referenced from one of the
-                tenant's secrets). An issuer resent unchanged is not
-                checked again, so a later DNS change cannot block unrelated
-                edits.
+                the address check), changed SAML metadata is unusable, or SSO
+                would be enabled without its protocol's settings: for OIDC an
+                issuer, a client id and a secret (stored, or referenced from
+                one of the tenant's secrets), for SAML the IdP metadata. An
+                issuer resent unchanged is not checked again, so a later DNS
+                change cannot block unrelated edits.
         """
-        if not any(field.startswith("oidc_") for field in payload):
+        if not any(field.startswith(_SSO_PREFIXES) for field in payload):
             return
-        for field in ("oidc_enabled", "oidc_groups_claim", "oidc_trust_email"):
+        for field in (
+            "sso_enabled",
+            "sso_protocol",
+            "sso_groups_claim",
+            "sso_trust_email",
+        ):
             if payload.get(field, 0) is None:
                 payload.pop(field)
-        for field in ("oidc_issuer", "oidc_client_id"):
+        for field in ("oidc_issuer", "oidc_client_id", "saml_idp_metadata"):
             if payload.get(field) == "":
                 payload[field] = None
         if "oidc_client_secret" in payload:
@@ -139,20 +152,26 @@ class TenantService:
                 raise TenantValidationError(
                     f"oidcIssuer is not allowed: {exc}"
                 ) from exc
+        metadata = payload.get("saml_idp_metadata")
+        if metadata and metadata != getattr(current, "saml_idp_metadata", None):
+            try:
+                parse_idp_metadata(metadata)
+            except SamlError as exc:
+                raise TenantValidationError(
+                    f"samlIdpMetadata is not usable: {exc}"
+                ) from exc
 
-        def merged(name: str) -> object:
-            field = f"oidc_{name}"
-            return payload[field] if field in payload else getattr(current, field, None)
-
-        if merged("enabled") and not (
-            merged("issuer")
-            and merged("client_id")
-            and (merged("client_secret") or merged("client_secret_ref"))
-        ):
+        merged = _merged_getter(current, payload)
+        if not merged("sso_enabled") or sso_settings_complete(merged):
+            return
+        if merged("sso_protocol") == SsoProtocol.saml:
             raise TenantValidationError(
-                "oidcIssuer, oidcClientId and oidcClientSecret (or "
-                "oidcClientSecretRef) are required when oidcEnabled is true"
+                "samlIdpMetadata is required when ssoEnabled is true"
             )
+        raise TenantValidationError(
+            "oidcIssuer, oidcClientId and oidcClientSecret (or "
+            "oidcClientSecretRef) are required when ssoEnabled is true"
+        )
 
     @staticmethod
     def _prefer_one(payload: dict[str, Any]) -> None:
@@ -207,7 +226,7 @@ class TenantService:
         is dropped, since those columns cannot be empty; both Vault connections
         (``vault_*`` and ``global_vault_*``) go through
         :func:`services.vault_settings.prepare_vault_fields`, and the
-        ``oidc_*`` fields through :meth:`_prepare_oidc`.
+        ``sso_*``, ``oidc_*`` and ``saml_*`` fields through :meth:`_prepare_sso`.
 
         Args:
             current: The stored tenant, or ``None`` on create.
@@ -233,7 +252,7 @@ class TenantService:
             prepare_vault_fields(
                 current, payload, cipher, TenantValidationError, prefix=prefix
             )
-        self._prepare_oidc(current, payload, cipher)
+        self._prepare_sso(current, payload, cipher)
         prepare_llm_fields(payload, cipher)
         self._prefer_one(payload)
 
@@ -384,15 +403,14 @@ class TenantService:
                 raise TenantValidationError("llmApiKey is required with llmModel")
             if (key or ref) and not model:
                 raise TenantValidationError("llmModel is required with llmApiKey")
-        # Stage the reset before the tenant write: ``clear_oidc_subjects`` does
+        # Stage the reset before the tenant write: ``clear_sso_subjects`` does
         # not commit, so the repository's commit lands both together and a
         # failed write rolls the reset back too. The provider can therefore
         # never change while old subjects stay linked.
-        if any(
-            field in payload and payload[field] != getattr(current, field)
-            for field in ("oidc_issuer", "oidc_client_id")
+        if sso_provider(_merged_getter(current, payload)) != sso_provider(
+            partial(getattr, current)
         ):
-            await self._users.clear_oidc_subjects(tenant_id)
+            await self._users.clear_sso_subjects(tenant_id)
         return await self._repo.update(
             tenant_id, _TenantWrite.model_construct(**payload), user_id=user_id
         )
@@ -408,3 +426,12 @@ class TenantService:
             ReferencedError: If users remain assigned to the tenant.
         """
         await self._repo.delete(tenant_id)
+
+
+def _merged_getter(
+    current: Tenant | None, payload: dict[str, Any]
+) -> Callable[[str], Any]:
+    """Return a reader of each tenant field as ``payload`` would leave it."""
+    return lambda field: (
+        payload[field] if field in payload else getattr(current, field, None)
+    )

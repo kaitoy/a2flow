@@ -19,6 +19,7 @@ from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
 from tests._engine import make_test_engine
 from tests._envelope import assert_err, assert_ok
+from tests._saml_fake import FakeSamlIdp
 from tests._seed import (
     DEFAULT_TEST_TENANT_ID,
     seed_local_secret,
@@ -79,15 +80,20 @@ async def settings_client(
         app.dependency_overrides.clear()
 
 
-#: The OIDC fields of an unconfigured tenant (no ``app_base_url`` either).
-_NO_OIDC = {
-    "oidcEnabled": False,
+#: The SSO fields of an unconfigured tenant (no ``app_base_url`` either).
+_NO_SSO = {
+    "ssoEnabled": False,
+    "ssoProtocol": "oidc",
+    "samlIdpMetadata": None,
+    "samlSpEntityId": None,
+    "samlAcsUrl": None,
+    "samlSubdomainAcsUrl": None,
     "oidcIssuer": None,
     "oidcClientId": None,
     "oidcClientSecretSet": False,
     "oidcClientSecretRef": None,
-    "oidcGroupsClaim": "groups",
-    "oidcTrustEmail": False,
+    "ssoGroupsClaim": "groups",
+    "ssoTrustEmail": False,
     "oidcRedirectUri": None,
     "oidcSubdomainRedirectUri": None,
 }
@@ -123,7 +129,7 @@ async def test_get_returns_defaults(settings_client: AsyncClient) -> None:
         "loginLockoutMinutes": 15,
         "requireTotp": False,
         **_NO_VAULT,
-        **_NO_OIDC,
+        **_NO_SSO,
         **_NO_LLM,
     }
 
@@ -133,14 +139,14 @@ async def test_patch_updates_and_null_keeps(settings_client: AsyncClient) -> Non
     assert assert_ok(await settings_client.patch(_PATH, json=limits)) == {
         **limits,
         **_NO_VAULT,
-        **_NO_OIDC,
+        **_NO_SSO,
         **_NO_LLM,
     }
     assert assert_ok(
         await settings_client.patch(
             _PATH, json={"loginMaxFailures": None, "requireTotp": None}
         )
-    ) == {**limits, **_NO_VAULT, **_NO_OIDC, **_NO_LLM}
+    ) == {**limits, **_NO_VAULT, **_NO_SSO, **_NO_LLM}
 
 
 async def test_global_vault_credential_is_not_a_tenant_setting(
@@ -157,7 +163,7 @@ async def test_global_vault_credential_is_not_a_tenant_setting(
         "loginLockoutMinutes": 15,
         "requireTotp": False,
         **_NO_VAULT,
-        **_NO_OIDC,
+        **_NO_SSO,
         **_NO_LLM,
     }
 
@@ -367,20 +373,20 @@ async def test_enable_oidc_requires_issuer_client_and_secret(
     settings_client: AsyncClient,
 ) -> None:
     assert_err(
-        await settings_client.patch(_PATH, json={"oidcEnabled": True}),
+        await settings_client.patch(_PATH, json={"ssoEnabled": True}),
         code="INVALID_TENANT",
         status=422,
     )
     body = assert_ok(
-        await settings_client.patch(_PATH, json={**_OIDC, "oidcEnabled": True})
+        await settings_client.patch(_PATH, json={**_OIDC, "ssoEnabled": True})
     )
-    assert body["oidcEnabled"] is True
+    assert body["ssoEnabled"] is True
 
 
 async def test_clearing_a_required_field_while_enabled_is_rejected(
     settings_client: AsyncClient,
 ) -> None:
-    assert_ok(await settings_client.patch(_PATH, json={**_OIDC, "oidcEnabled": True}))
+    assert_ok(await settings_client.patch(_PATH, json={**_OIDC, "ssoEnabled": True}))
     for body in ({"oidcClientSecret": ""}, {"oidcClientId": ""}, {"oidcIssuer": ""}):
         assert_err(
             await settings_client.patch(_PATH, json=body),
@@ -419,10 +425,10 @@ async def test_oidc_secret_ref_alone_lets_sso_be_enabled(
         "oidcIssuer": _OIDC["oidcIssuer"],
         "oidcClientId": "a2flow",
         "oidcClientSecretRef": "idp/client-secret",
-        "oidcEnabled": True,
+        "ssoEnabled": True,
     }
 
-    assert assert_ok(await settings_client.patch(_PATH, json=body))["oidcEnabled"]
+    assert assert_ok(await settings_client.patch(_PATH, json=body))["ssoEnabled"]
     # Dropping the reference with no secret entered leaves SSO without one.
     assert_err(
         await settings_client.patch(_PATH, json={"oidcClientSecretRef": None}),
@@ -524,7 +530,7 @@ async def test_oidc_issuer_not_rechecked_when_unchanged(
 async def _link_user(
     engine: AsyncEngine, user_id: str, tenant_id: str = DEFAULT_TEST_TENANT_ID
 ) -> None:
-    """Insert (or re-link) a user of ``tenant_id`` holding ``oidc_subject="abc"``."""
+    """Insert (or re-link) a user of ``tenant_id`` holding ``sso_subject="abc"``."""
     async with AsyncSession(engine) as session:
         user = await session.get(User, user_id)
         if user is None:
@@ -539,7 +545,7 @@ async def _link_user(
                 created_by=SYSTEM_USER_ID,
                 updated_by=SYSTEM_USER_ID,
             )
-        user.oidc_subject = "abc"
+        user.sso_subject = "abc"
         session.add(user)
         await session.commit()
 
@@ -548,10 +554,10 @@ async def _subject(engine: AsyncEngine, user_id: str) -> str | None:
     async with AsyncSession(engine) as session:
         user = await session.get(User, user_id)
         assert user is not None
-        return user.oidc_subject
+        return user.sso_subject
 
 
-async def test_changing_issuer_or_client_id_clears_oidc_subjects(
+async def test_changing_issuer_or_client_id_clears_sso_subjects(
     settings_client: AsyncClient, settings_engine: AsyncEngine
 ) -> None:
     await _link_user(settings_engine, "linked")
@@ -575,6 +581,72 @@ async def test_changing_issuer_or_client_id_clears_oidc_subjects(
         await settings_client.patch(_PATH, json={"oidcIssuer": _OIDC["oidcIssuer"]})
     )
     assert await _subject(settings_engine, "linked") == "abc"
+
+
+async def test_saml_requires_usable_metadata_when_enabled(
+    settings_client: AsyncClient,
+) -> None:
+    saml_on = {"ssoEnabled": True, "ssoProtocol": "saml"}
+    assert_err(
+        await settings_client.patch(_PATH, json=saml_on),
+        code="INVALID_TENANT",
+        status=422,
+    )
+    assert_err(
+        await settings_client.patch(
+            _PATH, json={**saml_on, "samlIdpMetadata": "<md:EntityDescriptor"}
+        ),
+        code="INVALID_TENANT",
+        status=422,
+    )
+    # SAML needs no OIDC client: the metadata alone enables it.
+    metadata = FakeSamlIdp().metadata()
+    body = assert_ok(
+        await settings_client.patch(
+            _PATH, json={**saml_on, "samlIdpMetadata": metadata}
+        )
+    )
+    assert body["ssoEnabled"] is True
+    assert body["ssoProtocol"] == "saml"
+    assert body["samlIdpMetadata"] == metadata
+
+
+async def test_saml_urls_follow_app_base_url(
+    settings_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("APP_BASE_URL", "https://a2.example.com")
+    get_settings.cache_clear()
+    data = assert_ok(await settings_client.get(_PATH))
+    assert data["samlSpEntityId"] == (
+        f"https://a2.example.com/api/v1/auth/saml/{DEFAULT_TEST_TENANT_ID}"
+    )
+    assert data["samlAcsUrl"] == "https://a2.example.com/api/v1/auth/saml/acs"
+    assert data["samlSubdomainAcsUrl"] == (
+        f"https://{DEFAULT_TEST_TENANT_ID}.a2.example.com/api/v1/auth/saml/acs"
+    )
+
+
+async def test_changing_protocol_or_saml_idp_clears_sso_subjects(
+    settings_client: AsyncClient, settings_engine: AsyncEngine
+) -> None:
+    await _link_user(settings_engine, "linked")
+    assert_ok(await settings_client.patch(_PATH, json={"ssoProtocol": "saml"}))
+    assert await _subject(settings_engine, "linked") is None
+
+    first = FakeSamlIdp("https://idp-one.example.com").metadata()
+    assert_ok(await settings_client.patch(_PATH, json={"samlIdpMetadata": first}))
+    await _link_user(settings_engine, "linked")
+    # Same IdP, new certificate: the subjects stay linked.
+    rotated = FakeSamlIdp("https://idp-one.example.com").metadata()
+    assert_ok(await settings_client.patch(_PATH, json={"samlIdpMetadata": rotated}))
+    assert await _subject(settings_engine, "linked") == "abc"
+    # The unused OIDC client is not the provider: changing it unlinks nobody.
+    assert_ok(await settings_client.patch(_PATH, json={"oidcClientId": "other"}))
+    assert await _subject(settings_engine, "linked") == "abc"
+
+    other = FakeSamlIdp("https://idp-two.example.com").metadata()
+    assert_ok(await settings_client.patch(_PATH, json={"samlIdpMetadata": other}))
+    assert await _subject(settings_engine, "linked") is None
 
 
 async def test_subject_reset_leaves_other_tenants_alone(
@@ -624,7 +696,7 @@ async def test_failed_subject_reset_leaves_the_provider_unchanged(
         raise ForeignKeyViolationError("User", "x")
 
     with monkeypatch.context() as patch:
-        patch.setattr(SqlUserRepository, "clear_oidc_subjects", failing_reset)
+        patch.setattr(SqlUserRepository, "clear_sso_subjects", failing_reset)
         assert_err(
             await settings_client.patch(_PATH, json={"oidcClientId": "one"}),
             code="FOREIGN_KEY_VIOLATION",

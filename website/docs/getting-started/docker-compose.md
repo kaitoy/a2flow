@@ -35,7 +35,7 @@ The first start takes longer than later ones: the images are built, the database
 
 ## HTTPS and certificates {#https}
 
-[Caddy](https://caddyserver.com/) serves the app at the address in `APP_BASE_URL` — `https://localhost` when it is not set — obtains a certificate for it, and redirects plain HTTP to HTTPS. The address also makes the sign-in cookies secure, and [single sign-on](../guides/single-sign-on.md) builds its **Redirect URI** from it. To serve a public host name, set it in `.env`:
+[Caddy](https://caddyserver.com/) serves the app at the address in `APP_BASE_URL` — `https://localhost` when it is not set — obtains a certificate for it, and redirects plain HTTP to HTTPS. The address also makes the sign-in cookies secure, and [single sign-on](../guides/single-sign-on.md) builds its **Redirect URI** and **ACS URL** from it. To serve a public host name, set it in `.env`:
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
@@ -141,4 +141,10 @@ It comes up with this already in place:
 2. On Keycloak's sign-in page, sign in as `alice` / `password`. You come back signed in to A2Flow as Alice, a member of the group from step 1.
 3. Try `bob` too: his only group, `a2flow-users`, is mapped to no user group, so the sign-in is refused — until you map it to one.
 
-Keycloak also speaks SAML, but A2Flow signs in through OpenID Connect only.
+### Try SAML instead {#keycloak-saml}
+
+The realm also holds a SAML application for the `default` tenant, sending the same users and groups.
+
+1. Open [http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor](http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor) and copy the whole XML document it shows.
+2. In A2Flow's **Admin Settings**, choose **SAML 2.0** under **Protocol**, paste the document into **IdP metadata (XML)**, tick **Trust e-mail addresses from this IdP** and save. Keep **Groups attribute** at `groups`.
+3. Sign out and sign in as in step 2 above. Accounts linked through OpenID Connect are linked again by e-mail address.

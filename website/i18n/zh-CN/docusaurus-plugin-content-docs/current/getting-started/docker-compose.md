@@ -35,7 +35,7 @@ docker compose up --build
 
 ## HTTPS 与证书 {#https}
 
-[Caddy](https://caddyserver.com/) 在 `APP_BASE_URL` 中的地址（未设置时为 `https://localhost`）上提供应用，为其获取证书，并把明文 HTTP 重定向到 HTTPS。登录用的 Cookie 也因这个地址而带上 Secure，[单点登录](../guides/single-sign-on.md)的**重定向 URI** 也由它生成。若要以公网主机名提供服务，请在 `.env` 中设置：
+[Caddy](https://caddyserver.com/) 在 `APP_BASE_URL` 中的地址（未设置时为 `https://localhost`）上提供应用，为其获取证书，并把明文 HTTP 重定向到 HTTPS。登录用的 Cookie 也因这个地址而带上 Secure，[单点登录](../guides/single-sign-on.md)的**重定向 URI** 和 **ACS URL** 也由它生成。若要以公网主机名提供服务，请在 `.env` 中设置：
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
@@ -141,4 +141,10 @@ Keycloak 发布在 [http://keycloak.localhost:8180](http://keycloak.localhost:81
 2. 在 Keycloak 的登录页面以 `alice` / `password` 登录。你会以 Alice 的身份回到 A2Flow 并处于已登录状态，并且是第 1 步中那个组的成员。
 3. 也试试 `bob`：他唯一的组 `a2flow-users` 没有映射到任何用户组，因此登录会被拒绝，直到你把它映射到某个用户组为止。
 
-Keycloak 也支持 SAML，但 A2Flow 只通过 OpenID Connect 登录。
+### 改用 SAML 试试 {#keycloak-saml}
+
+该 realm 中还有一个面向 `default` 租户的 SAML 应用，发送相同的用户和组。
+
+1. 打开 [http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor](http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor)，复制显示的整个 XML 文档。
+2. 在 A2Flow 的**管理员设置**中，在**协议**中选择 **SAML 2.0**，把文档粘贴到 **IdP 元数据（XML）**，勾选**信任此 IdP 的电子邮件地址**并保存。**组属性**保持为 `groups`。
+3. 退出登录，然后按上面第 2 步登录。通过 OpenID Connect 关联的账户会按电子邮件地址重新关联。

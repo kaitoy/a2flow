@@ -35,7 +35,7 @@ Le premier démarrage prend plus de temps que les suivants : les images sont co
 
 ## HTTPS et certificats {#https}
 
-[Caddy](https://caddyserver.com/) sert l'application à l'adresse de `APP_BASE_URL` — `https://localhost` si elle n'est pas définie —, obtient un certificat pour elle et redirige le HTTP en clair vers HTTPS. Cette adresse rend aussi les cookies de connexion sécurisés, et l'[authentification unique](../guides/single-sign-on.md) en dérive son **URI de redirection**. Pour servir un nom d'hôte public, définissez-le dans `.env` :
+[Caddy](https://caddyserver.com/) sert l'application à l'adresse de `APP_BASE_URL` — `https://localhost` si elle n'est pas définie —, obtient un certificat pour elle et redirige le HTTP en clair vers HTTPS. Cette adresse rend aussi les cookies de connexion sécurisés, et l'[authentification unique](../guides/single-sign-on.md) en dérive son **URI de redirection** et son **URL ACS**. Pour servir un nom d'hôte public, définissez-le dans `.env` :
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
@@ -141,4 +141,10 @@ Il démarre avec ceci déjà en place :
 2. Sur la page de connexion de Keycloak, connectez-vous en tant que `alice` / `password`. Vous revenez dans A2Flow, connecté en tant qu'Alice, membre du groupe de l'étape 1.
 3. Essayez aussi `bob` : son seul groupe, `a2flow-users`, n'est associé à aucun groupe d'utilisateurs, donc la connexion est refusée — jusqu'à ce que vous l'associiez à l'un d'eux.
 
-Keycloak parle aussi SAML, mais A2Flow se connecte uniquement via OpenID Connect.
+### Essayer SAML à la place {#keycloak-saml}
+
+Le realm contient aussi une application SAML pour le tenant `default`, qui envoie les mêmes utilisateurs et groupes.
+
+1. Ouvrez [http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor](http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor) et copiez tout le document XML affiché.
+2. Dans **Paramètres administrateur** d'A2Flow, choisissez **SAML 2.0** sous **Protocole**, collez le document dans **Métadonnées de l'IdP (XML)**, cochez **Faire confiance aux adresses e-mail de cet IdP** et enregistrez. Laissez **Attribut de groupes** sur `groups`.
+3. Déconnectez-vous et connectez-vous comme à l'étape 2 ci-dessus. Les comptes rattachés via OpenID Connect sont rattachés de nouveau par adresse e-mail.

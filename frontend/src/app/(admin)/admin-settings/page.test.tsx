@@ -154,12 +154,12 @@ describe("AdminSettingsPage", () => {
     const OIDC_SETTINGS = {
       loginMaxFailures: 5,
       loginLockoutMinutes: 15,
-      oidcEnabled: true,
+      ssoEnabled: true,
       oidcIssuer: "https://idp.acme.example.com",
       oidcClientId: "a2flow",
       oidcClientSecretSet: true,
-      oidcGroupsClaim: "groups",
-      oidcTrustEmail: false,
+      ssoGroupsClaim: "groups",
+      ssoTrustEmail: false,
       oidcRedirectUri: "https://a2flow.example.com/api/v1/auth/oidc/callback",
     };
 
@@ -188,11 +188,11 @@ describe("AdminSettingsPage", () => {
 
       await waitFor(() => expect(captured.body).not.toBeNull());
       expect(captured.body).toMatchObject({
-        oidcEnabled: true,
+        ssoEnabled: true,
         oidcIssuer: "https://login.acme.example.com",
         oidcClientId: "a2flow",
-        oidcGroupsClaim: "groups",
-        oidcTrustEmail: false,
+        ssoGroupsClaim: "groups",
+        ssoTrustEmail: false,
       });
       expect(captured.body).not.toHaveProperty("oidcClientSecret");
     });
