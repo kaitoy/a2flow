@@ -15,7 +15,7 @@ sidebar_position: 2
 | `PORT` | `8000` | 백엔드가 바인딩하는 포트 |
 | `RELOAD` | `false` | 로컬 개발용 uvicorn 자동 리로드입니다. 백엔드를 `python -m backend.main`으로 시작할 때만 읽으며, Docker 이미지 자체의 시작 명령은 어느 쪽이든 영향을 받지 않습니다 |
 | `TIMEZONE` | `UTC` | 배포의 현지 시간대를 나타내는 IANA 이름입니다. [운영 메트릭](./metrics.md)에서 달력상의 하루가 시작되는 시점, 즉 "오늘" 집계와 리드 타임 추세의 일별 버킷을 결정하며, 작업의 시간 요구 사항에 시간대가 명시되지 않았을 때 워크플로 에이전트가 그 요구 사항을 해석하는 시간대이기도 합니다. 인식할 수 없는 이름은 시작 실패 대신 `UTC`로 대체되므로, 오타가 있으면 앱이 멈추는 대신 현지 시간이 어긋납니다 |
-| `APP_BASE_URL` | — | 사용자가 브라우저에서 이 배포를 여는 주소입니다. 스킴, 호스트, 필요하면 포트만 쓰고 경로는 붙이지 않습니다(예: `https://a2flow.example.com`). 알림 이메일의 링크가 이 주소 아래의 받는 사람 테넌트 주소를 가리키고, [싱글 사인온](#single-sign-on)의 **리디렉션 URI**도 이 주소로 만들어지며, `CORS_ORIGINS`와 `SESSION_COOKIE_SECURE`의 기본값도 정해집니다. 다른 형태이면 백엔드가 시작되지 않습니다. 없으면 앱으로 돌아가는 링크 없이 메시지가 전송되고 싱글 사인온을 사용할 수 없습니다. 각 테넌트는 그 아래의 전용 주소(테넌트 이름, 점, 호스트를 이은 것. 예: `acme.a2flow.example.com`)로도 열 수 있습니다. 그 호스트 아래의 모든 이름(`*.a2flow.example.com`)을 다루는 DNS와 TLS 인증서가 필요합니다([테넌트 주소에서 로그인하기](../guides/single-sign-on.md#tenant-address) 참고). 호스트가 IP 주소이면 사용할 수 없습니다 |
+| `APP_BASE_URL` | — | 사용자가 브라우저에서 이 배포를 여는 주소입니다. 스킴, 호스트, 필요하면 포트만 쓰고 경로는 붙이지 않습니다(예: `https://a2flow.example.com`). 알림 이메일의 링크가 이 주소 아래의 받는 사람 테넌트 주소를 가리키고, [싱글 사인온](#single-sign-on)의 **리디렉션 URI**와 **ACS URL**도 이 주소로 만들어지며, `CORS_ORIGINS`와 `SESSION_COOKIE_SECURE`의 기본값도 정해집니다. 다른 형태이면 백엔드가 시작되지 않습니다. 없으면 앱으로 돌아가는 링크 없이 메시지가 전송되고 싱글 사인온을 사용할 수 없습니다. 각 테넌트는 그 아래의 전용 주소(테넌트 이름, 점, 호스트를 이은 것. 예: `acme.a2flow.example.com`)로도 열 수 있습니다. 그 호스트 아래의 모든 이름(`*.a2flow.example.com`)을 다루는 DNS와 TLS 인증서가 필요합니다([테넌트 주소에서 로그인하기](../guides/single-sign-on.md#tenant-address) 참고). 호스트가 IP 주소이면 사용할 수 없습니다 |
 
 ## 프런트엔드 설정 {#frontend-settings}
 
@@ -109,9 +109,9 @@ CORS_ORIGINS=https://app.example.com,http://localhost:3000
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `OIDC_ALLOWED_PRIVATE_HOSTS` | 비어 있음 | 쉼표로 구분한 호스트 이름(예: `keycloak.internal,localhost`). 테넌트의 [싱글 사인온](../guides/single-sign-on.md) 발급자 URL이 사설 주소로 확인되더라도 이 호스트는 쓸 수 있습니다. 온프레미스 IdP용입니다. 그 밖의 발급자는 공개 주소로 확인되어야 합니다 |
+| `OIDC_ALLOWED_PRIVATE_HOSTS` | 비어 있음 | 쉼표로 구분한 호스트 이름(예: `keycloak.internal,localhost`). 테넌트의 [싱글 사인온](../guides/single-sign-on.md) 발급자 URL이 사설 주소로 확인되더라도 이 호스트는 쓸 수 있습니다. 온프레미스 IdP용입니다. 그 밖의 발급자는 공개 주소로 확인되어야 합니다. OpenID Connect에만 해당합니다. SAML에서는 A2Flow가 ID 공급자에 접속하지 않습니다 |
 
-싱글 사인온은 배포의 기본 URL인 `APP_BASE_URL`에도 의존합니다([서버 설정](#server-settings) 참조). 없으면 싱글 사인온을 사용할 수 없고 **관리자 설정**에 **리디렉션 URI** 대신 경고가 표시됩니다. 요건은 두 가지입니다.
+싱글 사인온은 배포의 기본 URL인 `APP_BASE_URL`에도 의존합니다([서버 설정](#server-settings) 참조). 없으면 싱글 사인온을 사용할 수 없고 **관리자 설정**에 **리디렉션 URI**나 **ACS URL** 대신 경고가 표시됩니다. 요건은 두 가지입니다.
 
 - **기본 URL은 오리진만** — 스킴, 호스트, 필요하면 포트만 쓰고(예: `https://a2flow.example.com`) 경로는 붙이지 않습니다. 다른 값이면 백엔드가 시작되지 않습니다.
 - **백엔드가 공개 오리진을 볼 수 있어야 합니다.** 리버스 프록시 뒤에서는 프록시가 요청을 전달할 때 원래의 `Host` 헤더를 유지하고 `X-Forwarded-Proto`를 원래 스킴으로 설정하게 하며, 프록시 주소를 `FORWARDED_ALLOW_IPS`에 적어 백엔드가 프록시를 신뢰하게 하세요(기본값으로는 `127.0.0.1`만 신뢰합니다). 그러지 않으면 SSO 로그인마다 리디렉션이 한 번 더 일어납니다.

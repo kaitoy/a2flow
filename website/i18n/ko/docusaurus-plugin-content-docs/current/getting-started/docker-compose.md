@@ -35,7 +35,7 @@ docker compose up --build
 
 ## HTTPS와 인증서 {#https}
 
-[Caddy](https://caddyserver.com/)가 `APP_BASE_URL` 주소(설정하지 않으면 `https://localhost`)로 앱을 제공하고, 그 인증서를 받으며, 평문 HTTP를 HTTPS로 리디렉션합니다. 이 주소로 로그인 쿠키에도 Secure가 붙고, [싱글 사인온](../guides/single-sign-on.md)의 **리디렉션 URI**도 이 주소로 만들어집니다. 공개 호스트 이름으로 제공하려면 `.env`에 설정합니다.
+[Caddy](https://caddyserver.com/)가 `APP_BASE_URL` 주소(설정하지 않으면 `https://localhost`)로 앱을 제공하고, 그 인증서를 받으며, 평문 HTTP를 HTTPS로 리디렉션합니다. 이 주소로 로그인 쿠키에도 Secure가 붙고, [싱글 사인온](../guides/single-sign-on.md)의 **리디렉션 URI**와 **ACS URL**도 이 주소로 만들어집니다. 공개 호스트 이름으로 제공하려면 `.env`에 설정합니다.
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
@@ -141,4 +141,10 @@ Keycloak은 [http://keycloak.localhost:8180](http://keycloak.localhost:8180)에 
 2. Keycloak 로그인 페이지에서 `alice` / `password`로 로그인합니다. 1단계의 그룹 멤버인 Alice로 A2Flow에 로그인된 상태로 돌아옵니다.
 3. `bob`으로도 해 보세요. 그의 유일한 그룹 `a2flow-users`는 어떤 사용자 그룹에도 매핑되어 있지 않으므로 로그인이 거부됩니다. 사용자 그룹에 매핑하면 로그인할 수 있게 됩니다.
 
-Keycloak은 SAML도 지원하지만, A2Flow는 OpenID Connect로만 로그인합니다.
+### 대신 SAML 사용해 보기 {#keycloak-saml}
+
+realm에는 `default` 테넌트용 SAML 애플리케이션도 있으며, 같은 사용자와 그룹을 보냅니다.
+
+1. [http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor](http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor)를 열고 표시되는 XML 문서 전체를 복사합니다.
+2. A2Flow의 **관리자 설정**에서 **프로토콜**의 **SAML 2.0**을 고르고, 문서를 **IdP 메타데이터 (XML)** 필드에 붙여 넣은 뒤 **이 IdP의 이메일 주소 신뢰**를 선택하고 저장합니다. **그룹 속성**은 `groups` 그대로 둡니다.
+3. 로그아웃하고 위의 2단계처럼 로그인합니다. OpenID Connect로 연결되어 있던 계정은 이메일 주소로 다시 연결됩니다.

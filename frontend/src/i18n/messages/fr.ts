@@ -320,27 +320,44 @@ export const fr = {
     other:
       "Données de démonstration effacées. {count} enregistrements ont été conservés, car d'autres enregistrements les utilisent.",
   },
-  "adminSettings.oidc.title": "Authentification unique",
-  "adminSettings.oidc.enable": "Activer l'authentification unique",
-  "adminSettings.oidc.issuerUrl": "URL de l'émetteur",
-  "adminSettings.oidc.issuerUrlHint": "L'émetteur OpenID Connect de votre fournisseur d'identité.",
-  "adminSettings.oidc.clientId": "ID client",
-  "adminSettings.oidc.clientSecret": "Secret client",
-  "adminSettings.oidc.groupsClaim": "Claim de groupes",
-  "adminSettings.oidc.groupsClaimHint":
+  "adminSettings.sso.title": "Authentification unique",
+  "adminSettings.sso.enable": "Activer l'authentification unique",
+  "adminSettings.sso.issuerUrl": "URL de l'émetteur",
+  "adminSettings.sso.issuerUrlHint": "L'émetteur OpenID Connect de votre fournisseur d'identité.",
+  "adminSettings.sso.clientId": "ID client",
+  "adminSettings.sso.clientSecret": "Secret client",
+  "adminSettings.sso.groupsClaim": "Claim de groupes",
+  "adminSettings.sso.groupsClaimHint":
     "Le claim du jeton d'ID qui liste les groupes IdP d'un utilisateur. Un utilisateur dont le jeton ne le contient pas quitte tous les groupes associés à un groupe IdP.",
-  "adminSettings.oidc.trustEmail": "Faire confiance aux adresses e-mail de cet IdP",
-  "adminSettings.oidc.trustEmailHint":
+  "adminSettings.sso.trustEmail": "Faire confiance aux adresses e-mail de cet IdP",
+  "adminSettings.sso.trustEmailHint":
     "Associe un compte existant par adresse e-mail, même si l'IdP ne marque pas l'adresse comme vérifiée.",
-  "adminSettings.oidc.redirectUri": "URI de redirection",
-  "adminSettings.oidc.redirectUriHint":
+  "adminSettings.sso.redirectUri": "URI de redirection",
+  "adminSettings.sso.redirectUriHint":
     "Enregistrez cette URL comme URI de redirection auprès de votre IdP.",
-  "adminSettings.oidc.subdomainRedirectUri": "URI de redirection (adresse du tenant)",
-  "adminSettings.oidc.subdomainRedirectUriHint":
+  "adminSettings.sso.subdomainRedirectUri": "URI de redirection (adresse du tenant)",
+  "adminSettings.sso.subdomainRedirectUriHint":
     "Enregistrez-la aussi si vos utilisateurs ouvrent A2Flow à l'adresse propre de votre tenant.",
-  "adminSettings.oidc.copy": "Copier",
-  "adminSettings.oidc.copied": "URI de redirection copiée",
-  "adminSettings.oidc.baseUrlMissing":
+  "adminSettings.sso.copy": "Copier",
+  "adminSettings.sso.copied": "Copié dans le presse-papiers",
+  "adminSettings.sso.protocol": "Protocole",
+  "adminSettings.sso.protocolOidc": "OpenID Connect",
+  "adminSettings.sso.protocolSaml": "SAML 2.0",
+  "adminSettings.sso.groupsAttribute": "Attribut de groupes",
+  "adminSettings.sso.groupsAttributeHint":
+    "L'attribut de l'assertion qui liste les groupes IdP d'un utilisateur. Un utilisateur dont l'assertion ne le contient pas quitte tous les groupes associés à un groupe IdP.",
+  "adminSettings.sso.samlMetadata": "Métadonnées de l'IdP (XML)",
+  "adminSettings.sso.samlMetadataExample": "<md:EntityDescriptor …>",
+  "adminSettings.sso.samlMetadataHint":
+    "Collez le document de métadonnées SAML que publie votre fournisseur d'identité. Collez-le à nouveau lorsque l'IdP renouvelle son certificat de signature.",
+  "adminSettings.sso.spEntityId": "ID d'entité du SP",
+  "adminSettings.sso.spEntityIdHint":
+    "Enregistrez-le auprès de votre IdP comme ID d'entité (audience) d'A2Flow.",
+  "adminSettings.sso.acsUrl": "URL ACS",
+  "adminSettings.sso.acsUrlHint":
+    "Enregistrez cette URL auprès de votre IdP comme service consommateur d'assertions (URL de réponse).",
+  "adminSettings.sso.subdomainAcsUrl": "URL ACS (adresse du tenant)",
+  "adminSettings.sso.baseUrlMissing":
     "L'URL de base du déploiement n'est pas définie : l'authentification unique ne peut pas encore être utilisée. Demandez à votre opérateur de la définir.",
   "adminSettings.theAdminSettingsCouldNotBeLoaded":
     "Impossible de charger les paramètres administrateur.",

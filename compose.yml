@@ -396,7 +396,7 @@ services:
       openbao-db-init:
         condition: service_completed_successfully
 
-  # Keycloak, an OpenID Connect (and SAML) identity provider, for trying single
+  # Keycloak, an OpenID Connect and SAML identity provider, for trying single
   # sign-on locally. Opt-in (`--profile keycloak`). Dev mode keeps its data in
   # the container, so recreating it starts over from the realm imported from
   # the `keycloak-realm` config below.
@@ -470,9 +470,10 @@ configs:
         current_key    = "file:///openbao/file/unseal.key"
       }
   # The `a2flow` realm for the `keycloak` service: a confidential client whose
-  # ID tokens carry a `groups` claim (A2Flow's default groups claim), two groups,
-  # and one user in each. The redirect URIs are APP_BASE_URL and the Default
-  # tenant's own address on localhost.
+  # ID tokens carry a `groups` claim (A2Flow's default groups claim), a SAML
+  # client for the Default tenant whose assertions carry `email`, `givenName`,
+  # `sn` and `groups` attributes, two groups, and one user in each. The redirect
+  # URIs are APP_BASE_URL and the Default tenant's own address on localhost.
   keycloak-realm:
     content: |
       {
@@ -504,6 +505,53 @@ configs:
                   "access.token.claim": "true",
                   "userinfo.token.claim": "true"
                 }
+              }
+            ]
+          },
+          {
+            "clientId": "${APP_BASE_URL:-https://localhost}/api/v1/auth/saml/default",
+            "name": "A2Flow (SAML)",
+            "protocol": "saml",
+            "enabled": true,
+            "frontchannelLogout": false,
+            "redirectUris": [
+              "${APP_BASE_URL:-https://localhost}/api/v1/auth/saml/acs",
+              "https://default.localhost/api/v1/auth/saml/acs"
+            ],
+            "attributes": {
+              "saml.client.signature": "false",
+              "saml.server.signature": "true",
+              "saml.assertion.signature": "true",
+              "saml.encrypt": "false",
+              "saml.authnstatement": "true",
+              "saml.signature.algorithm": "RSA_SHA256",
+              "saml_force_name_id_format": "true",
+              "saml_name_id_format": "persistent"
+            },
+            "protocolMappers": [
+              {
+                "name": "email",
+                "protocol": "saml",
+                "protocolMapper": "saml-user-property-mapper",
+                "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" }
+              },
+              {
+                "name": "givenName",
+                "protocol": "saml",
+                "protocolMapper": "saml-user-property-mapper",
+                "config": { "user.attribute": "firstName", "attribute.name": "givenName", "attribute.nameformat": "Basic" }
+              },
+              {
+                "name": "sn",
+                "protocol": "saml",
+                "protocolMapper": "saml-user-property-mapper",
+                "config": { "user.attribute": "lastName", "attribute.name": "sn", "attribute.nameformat": "Basic" }
+              },
+              {
+                "name": "groups",
+                "protocol": "saml",
+                "protocolMapper": "saml-group-membership-mapper",
+                "config": { "attribute.name": "groups", "full.path": "false", "single": "false", "attribute.nameformat": "Basic" }
               }
             ]
           }

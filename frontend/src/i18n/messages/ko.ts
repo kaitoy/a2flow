@@ -311,26 +311,41 @@ export const ko = {
   "adminSettings.demoData.keptToast": {
     other: "데모 데이터를 지웠습니다. 다른 레코드가 사용 중이어서 {count}개는 남겨 두었습니다.",
   },
-  "adminSettings.oidc.title": "싱글 사인온",
-  "adminSettings.oidc.enable": "싱글 사인온 사용",
-  "adminSettings.oidc.issuerUrl": "발급자 URL",
-  "adminSettings.oidc.issuerUrlHint": "ID 공급자의 OpenID Connect 발급자입니다.",
-  "adminSettings.oidc.clientId": "클라이언트 ID",
-  "adminSettings.oidc.clientSecret": "클라이언트 시크릿",
-  "adminSettings.oidc.groupsClaim": "그룹 클레임",
-  "adminSettings.oidc.groupsClaimHint":
+  "adminSettings.sso.title": "싱글 사인온",
+  "adminSettings.sso.enable": "싱글 사인온 사용",
+  "adminSettings.sso.issuerUrl": "발급자 URL",
+  "adminSettings.sso.issuerUrlHint": "ID 공급자의 OpenID Connect 발급자입니다.",
+  "adminSettings.sso.clientId": "클라이언트 ID",
+  "adminSettings.sso.clientSecret": "클라이언트 시크릿",
+  "adminSettings.sso.groupsClaim": "그룹 클레임",
+  "adminSettings.sso.groupsClaimHint":
     "사용자의 IdP 그룹을 나열하는 ID 토큰 클레임입니다. 토큰에 이 클레임이 없는 사용자는 IdP 그룹에 매핑된 모든 그룹에서 제외됩니다.",
-  "adminSettings.oidc.trustEmail": "이 IdP의 이메일 주소 신뢰",
-  "adminSettings.oidc.trustEmailHint":
+  "adminSettings.sso.trustEmail": "이 IdP의 이메일 주소 신뢰",
+  "adminSettings.sso.trustEmailHint":
     "IdP가 이메일 주소를 확인된 것으로 표시하지 않아도 이메일 주소로 기존 계정을 연결합니다.",
-  "adminSettings.oidc.redirectUri": "리디렉션 URI",
-  "adminSettings.oidc.redirectUriHint": "이 URL을 IdP의 리디렉션 URI로 등록하세요.",
-  "adminSettings.oidc.subdomainRedirectUri": "리디렉션 URI (테넌트 주소)",
-  "adminSettings.oidc.subdomainRedirectUriHint":
+  "adminSettings.sso.redirectUri": "리디렉션 URI",
+  "adminSettings.sso.redirectUriHint": "이 URL을 IdP의 리디렉션 URI로 등록하세요.",
+  "adminSettings.sso.subdomainRedirectUri": "리디렉션 URI (테넌트 주소)",
+  "adminSettings.sso.subdomainRedirectUriHint":
     "사용자가 테넌트 전용 주소에서 A2Flow를 연다면 이 주소도 등록하세요.",
-  "adminSettings.oidc.copy": "복사",
-  "adminSettings.oidc.copied": "리디렉션 URI를 복사했습니다",
-  "adminSettings.oidc.baseUrlMissing":
+  "adminSettings.sso.copy": "복사",
+  "adminSettings.sso.copied": "클립보드에 복사했습니다",
+  "adminSettings.sso.protocol": "프로토콜",
+  "adminSettings.sso.protocolOidc": "OpenID Connect",
+  "adminSettings.sso.protocolSaml": "SAML 2.0",
+  "adminSettings.sso.groupsAttribute": "그룹 속성",
+  "adminSettings.sso.groupsAttributeHint":
+    "사용자의 IdP 그룹을 나열하는 어설션 속성입니다. 어설션에 이 속성이 없는 사용자는 IdP 그룹에 매핑된 모든 그룹에서 제외됩니다.",
+  "adminSettings.sso.samlMetadata": "IdP 메타데이터 (XML)",
+  "adminSettings.sso.samlMetadataExample": "<md:EntityDescriptor …>",
+  "adminSettings.sso.samlMetadataHint":
+    "ID 공급자가 게시하는 SAML 메타데이터 문서를 붙여 넣으세요. IdP가 서명 인증서를 갱신하면 다시 붙여 넣으세요.",
+  "adminSettings.sso.spEntityId": "SP 엔터티 ID",
+  "adminSettings.sso.spEntityIdHint": "IdP에 A2Flow의 엔터티 ID(대상)로 등록하세요.",
+  "adminSettings.sso.acsUrl": "ACS URL",
+  "adminSettings.sso.acsUrlHint": "이 URL을 IdP의 어설션 소비자 서비스(회신 URL)로 등록하세요.",
+  "adminSettings.sso.subdomainAcsUrl": "ACS URL (테넌트 주소)",
+  "adminSettings.sso.baseUrlMissing":
     "배포의 기본 URL이 설정되지 않아 아직 싱글 사인온을 사용할 수 없습니다. 운영자에게 설정을 요청하세요.",
   "adminSettings.theAdminSettingsCouldNotBeLoaded": "관리자 설정을 불러올 수 없습니다.",
   "adminSettings.theHashicorpVaultThisTenantsVaultType":

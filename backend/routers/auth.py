@@ -1,4 +1,4 @@
-"""Authentication endpoints: login, sign-up, logout, password change, current-user lookup, and OIDC sign-in.
+"""Authentication endpoints: login, sign-up, logout, password change, current-user lookup, and SSO sign-in.
 
 Login establishes a server-side session and sets two cookies: an HttpOnly
 ``a2flow_session`` cookie carrying the opaque session token, and a readable
@@ -11,16 +11,18 @@ A user who must also enter an authenticator code gets no session from
 cookie, which ``/login/totp`` exchanges, together with the code, for the
 session cookies.
 
-The two ``/oidc/*`` routes are browser redirects, not API calls: they answer
-``302`` with no envelope, and report every refusal as ``/login?sso_error=<code>``,
-keeping the page the sign-in was to return to as ``&next=``.
+The SSO routes -- ``/sso/start``, ``/oidc/callback`` and ``/saml/acs`` -- are
+browser redirects, not API calls: they answer ``302`` with no envelope, and
+report every refusal as ``/login?sso_error=<code>``, keeping the page the
+sign-in was to return to as ``&next=``.
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Literal
 from urllib.parse import quote, urlencode, urlsplit
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
@@ -40,23 +42,29 @@ from dependencies.context import ApiMetaDep
 from dependencies.repository import EffectiveRoleRepositoryDep
 from dependencies.service import (
     OidcLoginServiceDep,
+    SamlLoginServiceDep,
     SignupServiceDep,
+    SsoLoginServiceDep,
     SystemSettingsServiceDep,
 )
 from models.constraints import Password, TenantSlug
 from models.response import ApiResponse
+from models.tenant import SsoProtocol
 from models.user import Role, User, UserRead
 from repositories.effective_roles import EffectiveRoleRepository
 from repositories.exceptions import ForbiddenError
 from services.auth import TOTP_CHALLENGE_TTL_SECONDS, AuthService, TotpChallenge
-from services.oidc_login import (
-    STATE_COOKIE_NAME,
+from services.oidc_login import STATE_COOKIE_NAME as OIDC_STATE_COOKIE
+from services.saml_login import STATE_COOKIE_NAME as SAML_STATE_COOKIE
+from services.signup import SignupCompletion, SignupRequest
+from services.sso import (
     STATE_TTL_SECONDS,
     SsoErrorCode,
     SsoLoginError,
+    SsoLoginResult,
     safe_next_path,
+    sign_in_origin,
 )
-from services.signup import SignupCompletion, SignupRequest
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +73,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 #: Cookie carrying the encrypted, password-verified sign-in that awaits its
 #: authenticator code (see :class:`services.auth.TotpChallenge`).
 TOTP_COOKIE_NAME = "a2flow_totp"
+
+#: Each protocol's state cookie: its name, the route it is scoped to, and
+#: whether it must survive a cross-site request (the IdP POSTs to the SAML ACS
+#: from its own page, so that cookie is ``SameSite=None``).
+_STATE_COOKIES: dict[SsoProtocol, tuple[str, str, bool]] = {
+    SsoProtocol.oidc: (OIDC_STATE_COOKIE, "oidc_callback", False),
+    SsoProtocol.saml: (SAML_STATE_COOKIE, "saml_acs", True),
+}
 
 
 async def _to_read(repo: EffectiveRoleRepository, user: User) -> UserRead:
@@ -248,28 +264,45 @@ def _clear_auth_cookies(response: Response) -> None:
 
 
 def _set_scoped_cookie(
-    response: Response, name: str, value: str, *, max_age: int, path: str
+    response: Response,
+    name: str,
+    value: str,
+    *,
+    max_age: int,
+    path: str,
+    cross_site: bool = False,
 ) -> None:
     """Set a short-lived HttpOnly cookie sent only to the route at ``path``.
 
-    For the sign-in state carried between two requests (the OIDC state and the
+    For the sign-in state carried between two requests (the SSO state and the
     TOTP challenge); :func:`_delete_scoped_cookie` removes it again.
+
+    With ``cross_site`` the cookie is ``SameSite=None; Secure`` whatever
+    ``SESSION_COOKIE_SECURE`` says: the SAML state must ride along on the
+    identity provider's cross-site POST to the ACS, which a ``Lax`` cookie does
+    not. Browsers accept a ``Secure`` cookie from ``http://localhost`` too.
     """
     response.set_cookie(
         name,
         value,
         max_age=max_age,
         httponly=True,
-        secure=_cookie_secure(),
-        samesite="lax",
+        secure=cross_site or _cookie_secure(),
+        samesite="none" if cross_site else "lax",
         path=path,
     )
 
 
-def _delete_scoped_cookie(response: Response, name: str, *, path: str) -> None:
+def _delete_scoped_cookie(
+    response: Response, name: str, *, path: str, cross_site: bool = False
+) -> None:
     """Delete a cookie :func:`_set_scoped_cookie` set, with the same attributes."""
     response.delete_cookie(
-        name, path=path, secure=_cookie_secure(), httponly=True, samesite="lax"
+        name,
+        path=path,
+        secure=cross_site or _cookie_secure(),
+        httponly=True,
+        samesite="none" if cross_site else "lax",
     )
 
 
@@ -590,7 +623,7 @@ def _sso_error(code: SsoErrorCode, next_path: str = "/") -> str:
 @router.get("/login-options", response_model=ApiResponse[LoginOptions])
 async def login_options(
     host: str,
-    service: OidcLoginServiceDep,
+    service: SsoLoginServiceDep,
     signup_service: SignupServiceDep,
     system_settings: SystemSettingsServiceDep,
     meta: ApiMetaDep,
@@ -622,33 +655,34 @@ async def login_options(
 
 
 @router.get(
-    "/oidc/start",
+    "/sso/start",
     status_code=302,
     response_class=RedirectResponse,
     responses={
         302: {"description": "Redirect to the identity provider or login page."}
     },
 )
-async def oidc_start(
+async def sso_start(
     request: Request,
-    service: OidcLoginServiceDep,
+    service: SsoLoginServiceDep,
     tenant: str = "",
     hop: str | None = None,
     subdomain: bool = False,
     next: str = "/",  # noqa: A002 -- the query parameter's public name
 ) -> RedirectResponse:
-    """Begin an OpenID Connect sign-in for the tenant named ``tenant``.
+    """Begin an SSO sign-in for the tenant named ``tenant``, over its protocol.
 
     Unguarded browser redirect (no envelope). The sign-in ends where it
     started: on ``app_base_url``, or -- with ``subdomain`` -- on the tenant's
     own subdomain of it, so the session cookie lands on the host the user is
     on. If that origin is another origin than this request's, the browser is
     first sent to the same path on that origin, so the state cookie is set where
-    the identity provider will call back. That hop happens at most once: it adds
+    the identity provider will return to. That hop happens at most once: it adds
     ``hop=1`` to the query, and a request carrying ``hop`` skips the origin
     comparison, so a backend that never sees the public origin (no trusted proxy
     headers) costs one extra redirect rather than a redirect loop. Otherwise it is sent to the identity
-    provider with the encrypted state cookie, scoped to the callback path.
+    provider with the encrypted state cookie, scoped to the OIDC callback or
+    SAML ACS path.
     A request the browser marks ``Sec-Fetch-Site: cross-site`` is refused the
     same way, so another site cannot sign a visitor in to an account it chose.
     Every failure -- including an unexpected one -- redirects to the login page
@@ -668,10 +702,7 @@ async def oidc_start(
             _sso_error(SsoErrorCode.unavailable, next), status_code=302
         )
     try:
-        settings = get_settings()
-        base_url = (
-            settings.tenant_origin(tenant) if subdomain else settings.app_base_url
-        )
+        base_url = sign_in_origin(tenant, subdomain)
         if subdomain and base_url is None:
             # Not a valid tenant name, so not a host to send the browser to.
             return RedirectResponse(
@@ -695,12 +726,62 @@ async def oidc_start(
             _sso_error(SsoErrorCode.unavailable, next), status_code=302
         )
     response = RedirectResponse(begun.authorization_url, status_code=302)
+    name, route, cross_site = _STATE_COOKIES[begun.protocol]
     _set_scoped_cookie(
         response,
-        STATE_COOKIE_NAME,
+        name,
         begun.state_cookie,
         max_age=STATE_TTL_SECONDS,
-        path=request.url_for("oidc_callback").path,
+        path=request.url_for(route).path,
+        cross_site=cross_site,
+    )
+    return response
+
+
+async def _finish_sso(
+    request: Request,
+    protocol: SsoProtocol,
+    complete: Callable[[str | None], Awaitable[SsoLoginResult]],
+    next_path_of: Callable[[str | None], str],
+    status_code: int,
+) -> RedirectResponse:
+    """Finish an SSO sign-in from the identity provider's return, over ``protocol``.
+
+    On success sets the session and CSRF cookies and redirects to the page the
+    sign-in started from; on any refusal -- including an unexpected error,
+    logged under the request id -- redirects to ``/login?sso_error=<code>``,
+    with the ``next`` page read back from the state cookie when it is readable.
+    The state cookie is always deleted.
+
+    Args:
+        request: The incoming request.
+        protocol: The protocol, which names the state cookie.
+        complete: Finishes the sign-in from the state cookie, if sent.
+        next_path_of: Reads the return page from the state cookie.
+        status_code: The redirect status.
+    """
+    name, route, cross_site = _STATE_COOKIES[protocol]
+    state_cookie = request.cookies.get(name)
+    try:
+        result = await complete(state_cookie)
+        response = RedirectResponse(result.next_path, status_code=status_code)
+        _set_auth_cookies(
+            response,
+            session_token=result.session_token,
+            csrf_token=result.csrf_token,
+        )
+    except SsoLoginError as exc:
+        response = RedirectResponse(
+            _sso_error(exc.code, next_path_of(state_cookie)), status_code=status_code
+        )
+    except Exception:
+        logger.exception("Unexpected error completing an SSO sign-in over %s", protocol)
+        response = RedirectResponse(
+            _sso_error(SsoErrorCode.failed, next_path_of(state_cookie)),
+            status_code=status_code,
+        )
+    _delete_scoped_cookie(
+        response, name, path=request.url_for(route).path, cross_site=cross_site
     )
     return response
 
@@ -720,12 +801,9 @@ async def oidc_callback(
 ) -> RedirectResponse:
     """Finish an OpenID Connect sign-in from the identity provider's redirect.
 
-    Unguarded browser redirect (no envelope). On success sets the session and
-    CSRF cookies and redirects to the page the sign-in started from (``/``
-    unless :func:`oidc_start` was given ``next``); on any refusal -- including an
-    unexpected error, logged under the request id -- redirects to
-    ``/login?sso_error=<code>``, with the ``next`` page read back from the state
-    cookie when it is readable. The state cookie is always deleted.
+    Unguarded browser redirect (no envelope), answered by :func:`_finish_sso`:
+    to the page the sign-in started from (``/`` unless :func:`sso_start` was
+    given ``next``), or to ``/login?sso_error=<code>``.
 
     Args:
         request: The incoming request.
@@ -734,31 +812,46 @@ async def oidc_callback(
         state: The ``state`` echoed by the identity provider.
         error: Set when the identity provider refused the sign-in.
     """
-    state_cookie = request.cookies.get(STATE_COOKIE_NAME)
-    try:
-        result = await service.complete(
-            state_cookie=state_cookie,
-            state=state,
-            code=code,
-            error=error,
-        )
-        response = RedirectResponse(result.next_path, status_code=302)
-        _set_auth_cookies(
-            response,
-            session_token=result.session_token,
-            csrf_token=result.csrf_token,
-        )
-    except SsoLoginError as exc:
-        response = RedirectResponse(
-            _sso_error(exc.code, service.next_path_of(state_cookie)), status_code=302
-        )
-    except Exception:
-        logger.exception("Unexpected error completing an SSO sign-in")
-        response = RedirectResponse(
-            _sso_error(SsoErrorCode.failed, service.next_path_of(state_cookie)),
-            status_code=302,
-        )
-    _delete_scoped_cookie(
-        response, STATE_COOKIE_NAME, path=request.url_for("oidc_callback").path
+    return await _finish_sso(
+        request,
+        SsoProtocol.oidc,
+        lambda cookie: service.complete(
+            state_cookie=cookie, state=state, code=code, error=error
+        ),
+        service.next_path_of,
+        302,
     )
-    return response
+
+
+@router.post(
+    "/saml/acs",
+    status_code=303,
+    response_class=RedirectResponse,
+    responses={303: {"description": "Redirect to the app or login page."}},
+)
+async def saml_acs(
+    request: Request,
+    service: SamlLoginServiceDep,
+    saml_response: Annotated[str | None, Form(alias="SAMLResponse")] = None,
+) -> RedirectResponse:
+    """Finish a SAML sign-in from the ``SAMLResponse`` the identity provider POSTs.
+
+    The Assertion Consumer Service. Unguarded browser redirect (303, no envelope),
+    answered by :func:`_finish_sso` like :func:`oidc_callback`. The state cookie
+    is the only thing binding the response to this browser, so a response
+    the identity provider sends unasked (IdP-initiated) is refused.
+
+    Args:
+        request: The incoming request.
+        service: The SAML sign-in service.
+        saml_response: The base64 ``SAMLResponse`` form field.
+    """
+    return await _finish_sso(
+        request,
+        SsoProtocol.saml,
+        lambda cookie: service.complete(
+            state_cookie=cookie, saml_response=saml_response
+        ),
+        service.next_path_of,
+        303,  # the browser follows a POST's redirect with a GET
+    )

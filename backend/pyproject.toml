@@ -57,6 +57,8 @@ dependencies = [
     # and slim container images ship no system zoneinfo database.
     "tzdata>=2026.6",
     "regex>=2026.12.2",
+    "signxml>=5.4.0",
+    "lxml>=6.2.1",
 ]
 
 [project.scripts]

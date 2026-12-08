@@ -291,26 +291,41 @@ export const zhCN = {
   "adminSettings.demoData.keptToast": {
     other: "已清除演示数据。有 {count} 条记录因被其他记录使用而保留。",
   },
-  "adminSettings.oidc.title": "单点登录",
-  "adminSettings.oidc.enable": "启用单点登录",
-  "adminSettings.oidc.issuerUrl": "颁发者 URL",
-  "adminSettings.oidc.issuerUrlHint": "身份提供商的 OpenID Connect 颁发者。",
-  "adminSettings.oidc.clientId": "客户端 ID",
-  "adminSettings.oidc.clientSecret": "客户端密钥",
-  "adminSettings.oidc.groupsClaim": "组声明",
-  "adminSettings.oidc.groupsClaimHint":
+  "adminSettings.sso.title": "单点登录",
+  "adminSettings.sso.enable": "启用单点登录",
+  "adminSettings.sso.issuerUrl": "颁发者 URL",
+  "adminSettings.sso.issuerUrlHint": "身份提供商的 OpenID Connect 颁发者。",
+  "adminSettings.sso.clientId": "客户端 ID",
+  "adminSettings.sso.clientSecret": "客户端密钥",
+  "adminSettings.sso.groupsClaim": "组声明",
+  "adminSettings.sso.groupsClaimHint":
     "ID 令牌中列出用户 IdP 组的声明。令牌中没有该声明的用户会退出所有已映射到 IdP 组的用户组。",
-  "adminSettings.oidc.trustEmail": "信任此 IdP 的电子邮件地址",
-  "adminSettings.oidc.trustEmailHint":
+  "adminSettings.sso.trustEmail": "信任此 IdP 的电子邮件地址",
+  "adminSettings.sso.trustEmailHint":
     "即使 IdP 未将邮件地址标记为已验证，也按邮件地址关联现有账号。",
-  "adminSettings.oidc.redirectUri": "重定向 URI",
-  "adminSettings.oidc.redirectUriHint": "请在 IdP 中将此 URL 注册为重定向 URI。",
-  "adminSettings.oidc.subdomainRedirectUri": "重定向 URI（租户地址）",
-  "adminSettings.oidc.subdomainRedirectUriHint":
+  "adminSettings.sso.redirectUri": "重定向 URI",
+  "adminSettings.sso.redirectUriHint": "请在 IdP 中将此 URL 注册为重定向 URI。",
+  "adminSettings.sso.subdomainRedirectUri": "重定向 URI（租户地址）",
+  "adminSettings.sso.subdomainRedirectUriHint":
     "如果用户通过租户专属地址打开 A2Flow，也请登记此地址。",
-  "adminSettings.oidc.copy": "复制",
-  "adminSettings.oidc.copied": "已复制重定向 URI",
-  "adminSettings.oidc.baseUrlMissing":
+  "adminSettings.sso.copy": "复制",
+  "adminSettings.sso.copied": "已复制到剪贴板",
+  "adminSettings.sso.protocol": "协议",
+  "adminSettings.sso.protocolOidc": "OpenID Connect",
+  "adminSettings.sso.protocolSaml": "SAML 2.0",
+  "adminSettings.sso.groupsAttribute": "组属性",
+  "adminSettings.sso.groupsAttributeHint":
+    "断言中列出用户 IdP 组的属性。断言中没有该属性的用户会退出所有已映射到 IdP 组的用户组。",
+  "adminSettings.sso.samlMetadata": "IdP 元数据（XML）",
+  "adminSettings.sso.samlMetadataExample": "<md:EntityDescriptor …>",
+  "adminSettings.sso.samlMetadataHint":
+    "粘贴身份提供商发布的 SAML 元数据文档。IdP 更新签名证书后，请重新粘贴。",
+  "adminSettings.sso.spEntityId": "SP 实体 ID",
+  "adminSettings.sso.spEntityIdHint": "请在 IdP 中将其注册为 A2Flow 的实体 ID（受众）。",
+  "adminSettings.sso.acsUrl": "ACS URL",
+  "adminSettings.sso.acsUrlHint": "请在 IdP 中将此 URL 注册为断言使用者服务（回复 URL）。",
+  "adminSettings.sso.subdomainAcsUrl": "ACS URL（租户地址）",
+  "adminSettings.sso.baseUrlMissing":
     "尚未设置部署的基础 URL，因此暂时无法使用单点登录。请联系运维人员设置。",
   "adminSettings.theAdminSettingsCouldNotBeLoaded": "无法加载管理员设置。",
   "adminSettings.theHashicorpVaultThisTenantsVaultType":

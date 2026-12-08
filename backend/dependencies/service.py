@@ -15,6 +15,7 @@ from infrastructure.llm_settings import LlmSettingsResolver
 from infrastructure.secret_resolver import SecretResolver, tenant_secret_resolver
 from infrastructure.tenant_cipher import TenantCiphers
 from infrastructure.vault_client import TenantVaults
+from repositories.saml_used_request import SqlSamlUsedRequestRepository
 from repositories.secret import SqlSecretRepository
 from repositories.session_file import SessionFileRepository
 from repositories.session_stream import SessionStreamRepository
@@ -37,9 +38,11 @@ from services.notification import NotificationService
 from services.notification_dispatch import NotificationDispatcher
 from services.oidc_login import OidcLoginService
 from services.outbound_email import OutboundEmailService
+from services.saml_login import SamlLoginService
 from services.secret import SecretService
 from services.session_file import SessionFileService, SessionFileStore
 from services.signup import SignupService
+from services.sso_login import SsoLoginService
 from services.system_settings import SystemSettingsService
 from services.tag import TagService
 from services.tenant import TenantService
@@ -432,6 +435,44 @@ def get_oidc_login_service(
 
 
 OidcLoginServiceDep = Annotated[OidcLoginService, Depends(get_oidc_login_service)]
+
+
+def get_saml_login_service(
+    db: DBSessionDep,
+    tenants: TenantRepositoryDep,
+    users: UserRepositoryDep,
+    auth: AuthServiceDep,
+    cipher: SecretCipherDep,
+) -> SamlLoginService:
+    """Create a SamlLoginService for the unauthenticated SSO redirects.
+
+    Built like :func:`get_oidc_login_service`, for the same reason.
+    """
+    return SamlLoginService(
+        tenants=tenants,
+        users=users,
+        auth=auth,
+        cipher=cipher,
+        groups_for_tenant=lambda tenant_id: SqlUserGroupRepository(
+            db, users, tenant_id=tenant_id
+        ),
+        used_requests=SqlSamlUsedRequestRepository(db),
+    )
+
+
+SamlLoginServiceDep = Annotated[SamlLoginService, Depends(get_saml_login_service)]
+
+
+def get_sso_login_service(
+    tenants: TenantRepositoryDep,
+    oidc: OidcLoginServiceDep,
+    saml: SamlLoginServiceDep,
+) -> SsoLoginService:
+    """Create the SsoLoginService that starts a sign-in over the tenant's protocol."""
+    return SsoLoginService(tenants=tenants, oidc=oidc, saml=saml)
+
+
+SsoLoginServiceDep = Annotated[SsoLoginService, Depends(get_sso_login_service)]
 
 
 def get_user_avatar_service(repo: UserAvatarRepositoryDep) -> UserAvatarService:

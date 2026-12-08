@@ -51,7 +51,7 @@ function startSso(tenant: string, onSubdomain: boolean, next: string) {
   const query = new URLSearchParams({ tenant });
   if (onSubdomain) query.set("subdomain", "true");
   if (next !== "/") query.set("next", next);
-  window.location.assign(`${API_BASE}/api/v1/auth/oidc/start?${query}`);
+  window.location.assign(`${API_BASE}/api/v1/auth/sso/start?${query}`);
 }
 
 /**

@@ -3,73 +3,83 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import type { CredentialSource } from "@/components/admin/credential-source-field";
+import type { SsoProtocol } from "@/lib/api";
 import { render, screen, waitFor } from "@/test/test-utils";
 import {
-  type OidcFormValues,
-  OidcSettingsFields,
-  type OidcSettingsFieldsProps,
-  toOidcBody,
-  toOidcFormValues,
-} from "./oidc-settings-fields";
+  type SsoFormValues,
+  SsoSettingsFields,
+  type SsoSettingsFieldsProps,
+  toSsoBody,
+  toSsoFormValues,
+} from "./sso-settings-fields";
 
 /** Mounts the fields on a real form, as the Admin Settings page does. */
 function Harness(
-  props: Pick<OidcSettingsFieldsProps, "redirectUri" | "subdomainRedirectUri" | "secretSaved">
+  props: Pick<
+    SsoSettingsFieldsProps,
+    "redirectUri" | "subdomainRedirectUri" | "secretSaved" | "spEntityId" | "acsUrl"
+  > & { initialProtocol?: SsoProtocol }
 ) {
+  const { initialProtocol = "oidc", ...rest } = props;
+  const [protocol, setProtocol] = useState<SsoProtocol>(initialProtocol);
   const { register } = useForm({
     defaultValues: {
-      oidcEnabled: false,
+      ssoEnabled: false,
+      samlIdpMetadata: "",
       oidcIssuer: "",
       oidcClientId: "",
       oidcClientSecret: "",
-      oidcGroupsClaim: "groups",
-      oidcTrustEmail: false,
+      ssoGroupsClaim: "groups",
+      ssoTrustEmail: false,
     },
   });
   const [source, setSource] = useState<CredentialSource>("value");
   return (
-    <OidcSettingsFields
-      enabled={register("oidcEnabled")}
+    <SsoSettingsFields
+      enabled={register("ssoEnabled")}
+      protocol={protocol}
+      onProtocolChange={setProtocol}
+      samlMetadata={register("samlIdpMetadata")}
       issuer={register("oidcIssuer")}
       clientId={register("oidcClientId")}
       clientSecret={register("oidcClientSecret")}
-      groupsClaim={register("oidcGroupsClaim")}
-      trustEmail={register("oidcTrustEmail")}
+      groupsClaim={register("ssoGroupsClaim")}
+      trustEmail={register("ssoTrustEmail")}
       secretSource={{
         source,
         onSourceChange: setSource,
         secretRef: "",
         onSecretRefChange: () => {},
       }}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** Form values of a configured tenant, overridable per test. */
-function values(overrides: Partial<OidcFormValues> = {}): OidcFormValues {
+function values(overrides: Partial<SsoFormValues> = {}): SsoFormValues {
   return {
-    ...toOidcFormValues({ oidcIssuer: "https://idp", oidcClientId: "a2flow" }),
+    ...toSsoFormValues({ oidcIssuer: "https://idp", oidcClientId: "a2flow" }),
     ...overrides,
   };
 }
 
-describe("toOidcFormValues", () => {
+describe("toSsoFormValues", () => {
   it("starts on the secret when the client secret is referenced", () => {
-    expect(toOidcFormValues({ oidcClientSecretRef: "idp/secret" })).toMatchObject({
+    expect(toSsoFormValues({ oidcClientSecretRef: "idp/secret" })).toMatchObject({
       oidcClientSecretSource: "secret",
       oidcClientSecretRef: "idp/secret",
     });
-    expect(toOidcFormValues({})).toMatchObject({
+    expect(toSsoFormValues({})).toMatchObject({
       oidcClientSecretSource: "value",
       oidcClientSecretRef: "",
     });
   });
 });
 
-describe("toOidcBody", () => {
+describe("toSsoBody", () => {
   it("sends only the reference when the client secret comes from a secret", () => {
-    const body = toOidcBody(
+    const body = toSsoBody(
       values({
         oidcClientSecret: "typed",
         oidcClientSecretSource: "secret",
@@ -81,14 +91,21 @@ describe("toOidcBody", () => {
   });
 
   it("clears the reference when the client secret is entered", () => {
-    const body = toOidcBody(values({ oidcClientSecret: "typed" }));
+    const body = toSsoBody(values({ oidcClientSecret: "typed" }));
     expect(body).toMatchObject({ oidcClientSecret: "typed", oidcClientSecretRef: null });
+  });
+
+  it("sends the protocol and the trimmed SAML metadata, blank as null", () => {
+    expect(
+      toSsoBody(values({ ssoProtocol: "saml", samlIdpMetadata: "  <md:EntityDescriptor/> " }))
+    ).toMatchObject({ ssoProtocol: "saml", samlIdpMetadata: "<md:EntityDescriptor/>" });
+    expect(toSsoBody(values()).samlIdpMetadata).toBeNull();
   });
 });
 
 const URI = "https://a2flow.example.com/api/v1/auth/oidc/callback";
 
-describe("OidcSettingsFields", () => {
+describe("SsoSettingsFields", () => {
   it("shows the redirect URI and copies it", async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
@@ -143,5 +160,28 @@ describe("OidcSettingsFields", () => {
 
     expect(screen.queryByLabelText("Client secret")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Select secret…" })).toBeInTheDocument();
+  });
+
+  it("switches to the SAML fields and shows the addresses to register", async () => {
+    const user = userEvent.setup();
+    const entity = "https://a2flow.example.com/api/v1/auth/saml/acme";
+    const acs = "https://a2flow.example.com/api/v1/auth/saml/acs";
+    render(<Harness redirectUri={URI} spEntityId={entity} acsUrl={acs} secretSaved={false} />);
+
+    expect(screen.getByLabelText("Issuer URL")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "SAML 2.0" }));
+
+    expect(screen.queryByLabelText("Issuer URL")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("IdP metadata (XML)")).toBeInTheDocument();
+    expect(screen.getByText("Groups attribute")).toBeInTheDocument();
+    expect(screen.getByText(entity)).toBeInTheDocument();
+    expect(screen.getByText(acs)).toBeInTheDocument();
+    expect(screen.queryByText(URI)).not.toBeInTheDocument();
+  });
+
+  it("warns about the base URL for SAML when there is no ACS URL", () => {
+    render(<Harness redirectUri={URI} initialProtocol="saml" secretSaved={false} />);
+
+    expect(screen.getByText(/base URL is not set/)).toBeInTheDocument();
   });
 });

@@ -35,7 +35,7 @@ docker compose up --build
 
 ## HTTPS と証明書 {#https}
 
-[Caddy](https://caddyserver.com/) が `APP_BASE_URL` のアドレス(未設定なら `https://localhost`)でアプリを公開し、その証明書を取得して、平文の HTTP を HTTPS にリダイレクトします。サインインの Cookie もこのアドレスによって Secure になり、[シングルサインオン](../guides/single-sign-on.md)の **リダイレクト URI** もこのアドレスから作られます。公開ホスト名で動かすときは `.env` に設定します。
+[Caddy](https://caddyserver.com/) が `APP_BASE_URL` のアドレス(未設定なら `https://localhost`)でアプリを公開し、その証明書を取得して、平文の HTTP を HTTPS にリダイレクトします。サインインの Cookie もこのアドレスによって Secure になり、[シングルサインオン](../guides/single-sign-on.md)の **リダイレクト URI** と **ACS URL** もこのアドレスから作られます。公開ホスト名で動かすときは `.env` に設定します。
 
 ```bash
 echo APP_BASE_URL=https://a2flow.example.com >> .env
@@ -141,4 +141,10 @@ Keycloak は [http://keycloak.localhost:8180](http://keycloak.localhost:8180) �
 2. Keycloak のログイン画面で `alice` / `password` でログインします。手順 1 のグループのメンバーとして、Alice で A2Flow にログインした状態で戻ってきます。
 3. `bob` も試してみてください。所属グループ `a2flow-users` はどのユーザーグループにも割り当てられていないので、ログインは拒否されます。どれかのユーザーグループに割り当てれば通るようになります。
 
-Keycloak は SAML にも対応していますが、A2Flow のログインは OpenID Connect だけを使います。
+### 代わりに SAML を試す {#keycloak-saml}
+
+レルムには `default` テナント用の SAML アプリケーションもあり、同じユーザーとグループを送ります。
+
+1. [http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor](http://keycloak.localhost:8180/realms/a2flow/protocol/saml/descriptor) を開き、表示される XML 文書全体をコピーします。
+2. A2Flow の**管理者設定**で、**プロトコル**の **SAML 2.0** を選び、文書を **IdP メタデータ (XML)** に貼り付けて、**この IdP のメールアドレスを信頼する**にチェックを入れて保存します。**グループ属性**は `groups` のままにします。
+3. ログアウトし、上の手順 2 と同じようにログインします。OpenID Connect で紐付いていたアカウントは、メールアドレスで再び紐付けられます。

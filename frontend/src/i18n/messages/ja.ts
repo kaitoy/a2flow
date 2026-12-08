@@ -314,27 +314,44 @@ export const ja = {
   "adminSettings.demoData.keptToast": {
     other: "デモデータをクリアしました。{count} 件は他のレコードが使っているため残しました。",
   },
-  "adminSettings.oidc.title": "シングルサインオン",
-  "adminSettings.oidc.enable": "シングルサインオンを有効にする",
-  "adminSettings.oidc.issuerUrl": "発行者 URL",
-  "adminSettings.oidc.issuerUrlHint": "IdP の OpenID Connect 発行者です。",
-  "adminSettings.oidc.clientId": "クライアント ID",
-  "adminSettings.oidc.clientSecret": "クライアントシークレット",
-  "adminSettings.oidc.groupsClaim": "グループクレーム",
-  "adminSettings.oidc.groupsClaimHint":
+  "adminSettings.sso.title": "シングルサインオン",
+  "adminSettings.sso.enable": "シングルサインオンを有効にする",
+  "adminSettings.sso.issuerUrl": "発行者 URL",
+  "adminSettings.sso.issuerUrlHint": "IdP の OpenID Connect 発行者です。",
+  "adminSettings.sso.clientId": "クライアント ID",
+  "adminSettings.sso.clientSecret": "クライアントシークレット",
+  "adminSettings.sso.groupsClaim": "グループクレーム",
+  "adminSettings.sso.groupsClaimHint":
     "ユーザーの IdP グループを列挙する ID トークンのクレームです。トークンにこのクレームがないユーザーは、IdP グループに対応付けられたすべてのグループから外れます。",
-  "adminSettings.oidc.trustEmail": "この IdP のメールアドレスを信頼する",
-  "adminSettings.oidc.trustEmailHint":
+  "adminSettings.sso.trustEmail": "この IdP のメールアドレスを信頼する",
+  "adminSettings.sso.trustEmailHint":
     "IdP がメールアドレスを確認済みとしていない場合でも、メールアドレスで既存のアカウントを紐付けます。",
-  "adminSettings.oidc.redirectUri": "リダイレクト URI",
-  "adminSettings.oidc.redirectUriHint":
+  "adminSettings.sso.redirectUri": "リダイレクト URI",
+  "adminSettings.sso.redirectUriHint":
     "この URL を IdP のリダイレクト URI として登録してください。",
-  "adminSettings.oidc.subdomainRedirectUri": "リダイレクト URI (テナントのアドレス)",
-  "adminSettings.oidc.subdomainRedirectUriHint":
+  "adminSettings.sso.subdomainRedirectUri": "リダイレクト URI (テナントのアドレス)",
+  "adminSettings.sso.subdomainRedirectUriHint":
     "利用者がテナント専用のアドレスで A2Flow を開く場合は、こちらも登録してください。",
-  "adminSettings.oidc.copy": "コピー",
-  "adminSettings.oidc.copied": "リダイレクト URI をコピーしました",
-  "adminSettings.oidc.baseUrlMissing":
+  "adminSettings.sso.copy": "コピー",
+  "adminSettings.sso.copied": "クリップボードにコピーしました",
+  "adminSettings.sso.protocol": "プロトコル",
+  "adminSettings.sso.protocolOidc": "OpenID Connect",
+  "adminSettings.sso.protocolSaml": "SAML 2.0",
+  "adminSettings.sso.groupsAttribute": "グループ属性",
+  "adminSettings.sso.groupsAttributeHint":
+    "ユーザーの IdP グループを列挙するアサーションの属性です。アサーションにこの属性がないユーザーは、IdP グループに対応付けられたすべてのグループから外れます。",
+  "adminSettings.sso.samlMetadata": "IdP メタデータ (XML)",
+  "adminSettings.sso.samlMetadataExample": "<md:EntityDescriptor …>",
+  "adminSettings.sso.samlMetadataHint":
+    "IdP が公開している SAML メタデータを貼り付けてください。IdP が署名証明書を更新したときは貼り直してください。",
+  "adminSettings.sso.spEntityId": "SP エンティティ ID",
+  "adminSettings.sso.spEntityIdHint":
+    "IdP に A2Flow のエンティティ ID (オーディエンス) として登録してください。",
+  "adminSettings.sso.acsUrl": "ACS URL",
+  "adminSettings.sso.acsUrlHint":
+    "この URL を IdP のアサーションコンシューマーサービス (応答 URL) として登録してください。",
+  "adminSettings.sso.subdomainAcsUrl": "ACS URL (テナントのアドレス)",
+  "adminSettings.sso.baseUrlMissing":
     "デプロイのベース URL が設定されていないため、シングルサインオンはまだ利用できません。運用担当者に設定を依頼してください。",
   "adminSettings.theAdminSettingsCouldNotBeLoaded": "管理者設定を読み込めませんでした。",
   "adminSettings.theHashicorpVaultThisTenantsVaultType":

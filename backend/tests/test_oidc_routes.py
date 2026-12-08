@@ -1,4 +1,4 @@
-"""Tests for ``/auth/oidc/start`` and ``/auth/oidc/callback`` over HTTP.
+"""Tests for ``/auth/sso/start`` and ``/auth/oidc/callback`` over HTTP.
 
 The real auth dependencies run (no header overrides); only the database, the
 OIDC client (pointed at :class:`~tests._oidc_fake.FakeIdp`) and the secret
@@ -59,7 +59,7 @@ async def ctx(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Ctx, None]:
             name="acme",
             display_name="Acme",
             enabled=True,
-            oidc_enabled=True,
+            sso_enabled=True,
             oidc_issuer=ISSUER,
             oidc_client_id=CLIENT_ID,
             created_by=SYSTEM_USER_ID,
@@ -120,7 +120,7 @@ def set_cookies(resp: httpx.Response) -> dict[str, Morsel[str]]:
 
 async def start(c: Ctx, tenant: str = "acme") -> tuple[httpx.Response, str, str]:
     """Start a sign-in; return the response, the state cookie and the ``state``."""
-    resp = await c.client.get("/api/v1/auth/oidc/start", params={"tenant": tenant})
+    resp = await c.client.get("/api/v1/auth/sso/start", params={"tenant": tenant})
     assert resp.status_code == 302
     query = dict(parse_qsl(urlsplit(resp.headers["location"]).query))
     c.fake.next_claims = c.fake.claims(
@@ -179,7 +179,7 @@ async def test_full_sso_round_trip_sets_session(ctx: Ctx) -> None:
 @pytest.mark.asyncio
 async def test_start_unknown_tenant_redirects_unavailable(ctx: Ctx) -> None:
     for params in ({"tenant": "nope"}, {}):
-        resp = await ctx.client.get("/api/v1/auth/oidc/start", params=params)
+        resp = await ctx.client.get("/api/v1/auth/sso/start", params=params)
         assert resp.status_code == 302
         assert resp.headers["location"] == "/login?sso_error=unavailable"
         assert STATE_COOKIE_NAME not in set_cookies(resp)
@@ -190,10 +190,10 @@ async def test_start_redirects_to_app_base_url_origin(
     ctx: Ctx, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     set_app_base_url(monkeypatch, "https://a2.example.com")
-    resp = await ctx.client.get("/api/v1/auth/oidc/start", params={"tenant": "acme"})
+    resp = await ctx.client.get("/api/v1/auth/sso/start", params={"tenant": "acme"})
     assert resp.status_code == 302
     assert resp.headers["location"] == (
-        "https://a2.example.com/api/v1/auth/oidc/start?tenant=acme&hop=1"
+        "https://a2.example.com/api/v1/auth/sso/start?tenant=acme&hop=1"
     )
     assert STATE_COOKIE_NAME not in set_cookies(resp)
     assert ctx.fake.requests == []
@@ -203,7 +203,7 @@ async def test_start_redirects_to_app_base_url_origin(
 async def test_start_refuses_cross_site_navigation(ctx: Ctx) -> None:
     """A page on another site must not be able to start a sign-in (login CSRF)."""
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start",
+        "/api/v1/auth/sso/start",
         params={"tenant": "acme"},
         headers={"Sec-Fetch-Site": "cross-site"},
     )
@@ -217,7 +217,7 @@ async def test_start_refuses_cross_site_navigation(ctx: Ctx) -> None:
 @pytest.mark.parametrize("site", ["same-origin", "same-site", "none"])
 async def test_start_allows_same_site_and_user_initiated(ctx: Ctx, site: str) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start",
+        "/api/v1/auth/sso/start",
         params={"tenant": "acme"},
         headers={"Sec-Fetch-Site": site},
     )
@@ -231,7 +231,7 @@ async def test_start_hops_to_app_base_url_only_once(
 ) -> None:
     set_app_base_url(monkeypatch, "https://a2.example.com")
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start", params={"tenant": "acme", "hop": "1"}
+        "/api/v1/auth/sso/start", params={"tenant": "acme", "hop": "1"}
     )
     assert resp.status_code == 302
     assert resp.headers["location"].startswith(f"{ISSUER}/authorize?")
@@ -244,10 +244,10 @@ async def test_start_from_a_subdomain_hops_to_that_subdomain(
 ) -> None:
     set_app_base_url(monkeypatch, "https://a2.example.com")
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start", params={"tenant": "acme", "subdomain": "true"}
+        "/api/v1/auth/sso/start", params={"tenant": "acme", "subdomain": "true"}
     )
     assert resp.headers["location"] == (
-        "https://acme.a2.example.com/api/v1/auth/oidc/start"
+        "https://acme.a2.example.com/api/v1/auth/sso/start"
         "?tenant=acme&subdomain=true&hop=1"
     )
 
@@ -255,7 +255,7 @@ async def test_start_from_a_subdomain_hops_to_that_subdomain(
 @pytest.mark.asyncio
 async def test_sso_started_on_a_subdomain_ends_there(ctx: Ctx) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start",
+        "/api/v1/auth/sso/start",
         params={"tenant": "acme", "subdomain": "true", "hop": "1"},
     )
     query = dict(parse_qsl(urlsplit(resp.headers["location"]).query))
@@ -290,7 +290,7 @@ async def test_sso_returns_to_the_page_it_started_from(
     ctx: Ctx, asked: str, landed: str
 ) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start", params={"tenant": "acme", "next": asked}
+        "/api/v1/auth/sso/start", params={"tenant": "acme", "next": asked}
     )
     query = dict(parse_qsl(urlsplit(resp.headers["location"]).query))
     ctx.fake.next_claims = ctx.fake.claims(
@@ -309,7 +309,7 @@ async def test_sso_returns_to_the_page_it_started_from(
 @pytest.mark.asyncio
 async def test_a_refused_start_keeps_next_on_the_login_page(ctx: Ctx) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start", params={"tenant": "nope", "next": "/workflows?a=1"}
+        "/api/v1/auth/sso/start", params={"tenant": "nope", "next": "/workflows?a=1"}
     )
     assert resp.headers["location"] == (
         "/login?sso_error=unavailable&next=%2Fworkflows%3Fa%3D1"
@@ -319,7 +319,7 @@ async def test_a_refused_start_keeps_next_on_the_login_page(ctx: Ctx) -> None:
 @pytest.mark.asyncio
 async def test_a_refused_start_drops_a_next_that_leaves_the_site(ctx: Ctx) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start", params={"tenant": "nope", "next": "//evil.example"}
+        "/api/v1/auth/sso/start", params={"tenant": "nope", "next": "//evil.example"}
     )
     assert resp.headers["location"] == "/login?sso_error=unavailable"
 
@@ -327,7 +327,7 @@ async def test_a_refused_start_drops_a_next_that_leaves_the_site(ctx: Ctx) -> No
 @pytest.mark.asyncio
 async def test_a_failed_callback_keeps_next_from_the_state_cookie(ctx: Ctx) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start", params={"tenant": "acme", "next": "/workflows"}
+        "/api/v1/auth/sso/start", params={"tenant": "acme", "next": "/workflows"}
     )
     cookie = set_cookies(resp)[STATE_COOKIE_NAME].value
 
@@ -353,7 +353,7 @@ async def test_start_from_a_subdomain_refuses_a_name_that_is_not_a_host_label(
     ctx: Ctx,
 ) -> None:
     resp = await ctx.client.get(
-        "/api/v1/auth/oidc/start",
+        "/api/v1/auth/sso/start",
         params={"tenant": "evil.example/", "subdomain": "true"},
     )
     assert resp.headers["location"] == "/login?sso_error=unavailable"
@@ -440,6 +440,6 @@ async def test_unexpected_errors_never_become_a_500(
     assert resp.status_code == 302
     assert resp.headers["location"] == "/login?sso_error=failed"
     assert_state_cleared(resp)
-    resp = await ctx.client.get("/api/v1/auth/oidc/start", params={"tenant": "acme"})
+    resp = await ctx.client.get("/api/v1/auth/sso/start", params={"tenant": "acme"})
     assert resp.status_code == 302
     assert resp.headers["location"] == "/login?sso_error=unavailable"

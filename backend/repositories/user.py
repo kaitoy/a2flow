@@ -71,15 +71,13 @@ class UserRepository(Protocol):
 
     async def exists(self, user_id: str) -> bool: ...
 
-    async def clear_oidc_subjects(self, tenant_id: str) -> None: ...
+    async def clear_sso_subjects(self, tenant_id: str) -> None: ...
 
-    async def get_by_oidc_subject(
-        self, tenant_id: str, subject: str
-    ) -> User | None: ...
+    async def get_by_sso_subject(self, tenant_id: str, subject: str) -> User | None: ...
 
     async def list_by_email(self, tenant_id: str, email: str) -> _UserList: ...
 
-    async def set_oidc_subject(self, user_id: str, subject: str) -> User: ...
+    async def set_sso_subject(self, user_id: str, subject: str) -> User: ...
 
     async def record_totp(
         self, user_id: str, *, secret: str | None, last_step: int
@@ -94,7 +92,7 @@ class UserRepository(Protocol):
         last_name: str,
         email: str,
         email_verified: bool,
-        oidc_subject: str,
+        sso_subject: str,
     ) -> User: ...
 
 
@@ -330,7 +328,7 @@ class SqlUserRepository:
         the database raises an IntegrityError; the user is then soft-deleted by
         setting ``deleted_at`` and disabling the account, so existing references
         stay valid and the name can still be resolved. The soft delete also
-        clears ``oidc_subject``, freeing the subject for a fresh SSO account.
+        clears ``sso_subject``, freeing the subject for a fresh SSO account.
 
         Args:
             user_id: Identifier of the user to delete.
@@ -353,15 +351,15 @@ class SqlUserRepository:
             user.enabled = False
             # A soft-deleted row keeps its unique slot otherwise, so the same
             # person could never be re-provisioned by SSO under that subject.
-            user.oidc_subject = None
+            user.sso_subject = None
             self._db.add(user)
             await self._db.commit()
 
-    async def clear_oidc_subjects(self, tenant_id: str) -> None:
-        """Forget every OIDC subject linked to the tenant's users.
+    async def clear_sso_subjects(self, tenant_id: str) -> None:
+        """Forget every SSO subject linked to the tenant's users.
 
-        Subjects are only unique per issuer and client, so they must not
-        survive a change of either: each user re-links at their next SSO
+        Subjects are only unique per identity provider (and OIDC client), so
+        they must not survive a change of provider or protocol: each user re-links at their next SSO
         sign-in.
 
         Does not commit: the caller's next commit (the tenant update that
@@ -374,11 +372,11 @@ class SqlUserRepository:
         await self._db.exec(
             update(User)
             .where(col(User.tenant_id) == tenant_id)
-            .values(oidc_subject=None)
+            .values(sso_subject=None)
         )
 
-    async def get_by_oidc_subject(self, tenant_id: str, subject: str) -> User | None:
-        """Return the tenant's user linked to the OIDC subject ``subject``.
+    async def get_by_sso_subject(self, tenant_id: str, subject: str) -> User | None:
+        """Return the tenant's user linked to the SSO subject ``subject``.
 
         Disabled and soft-deleted users are included, so the caller can refuse
         them explicitly.
@@ -391,7 +389,7 @@ class SqlUserRepository:
             The linked user, or ``None``.
         """
         stmt = select(User).where(
-            col(User.tenant_id) == tenant_id, col(User.oidc_subject) == subject
+            col(User.tenant_id) == tenant_id, col(User.sso_subject) == subject
         )
         return (await self._db.exec(stmt)).first()
 
@@ -405,7 +403,7 @@ class SqlUserRepository:
             email: The e-mail address to match.
 
         Returns:
-            Every matching user, linked to an OIDC subject or not.
+            Every matching user, linked to an SSO subject or not.
         """
         stmt = select(User).where(
             col(User.tenant_id) == tenant_id,
@@ -414,8 +412,8 @@ class SqlUserRepository:
         )
         return list((await self._db.exec(stmt)).all())
 
-    async def set_oidc_subject(self, user_id: str, subject: str) -> User:
-        """Link a user to an OIDC subject and commit.
+    async def set_sso_subject(self, user_id: str, subject: str) -> User:
+        """Link a user to an SSO subject and commit.
 
         Args:
             user_id: The user to link.
@@ -432,13 +430,13 @@ class SqlUserRepository:
         user = await self._db.get(User, user_id)
         if user is None:
             raise NotFoundError("User", user_id)
-        user.oidc_subject = subject
+        user.sso_subject = subject
         self._db.add(user)
         try:
             await self._db.commit()
         except IntegrityError as e:
             await self._db.rollback()
-            raise UniqueViolationError("User", "oidc_subject", subject) from e
+            raise UniqueViolationError("User", "sso_subject", subject) from e
         await self._db.refresh(user)
         return user
 
@@ -447,7 +445,7 @@ class SqlUserRepository:
     ) -> User:
         """Record a sign-in's accepted TOTP code, turning two-factor on, and commit.
 
-        The secret and the last step are table-only, like ``oidc_subject``,
+        The secret and the last step are table-only, like ``sso_subject``,
         so no client request can set them.
 
         Args:
@@ -483,9 +481,9 @@ class SqlUserRepository:
         last_name: str,
         email: str,
         email_verified: bool,
-        oidc_subject: str,
+        sso_subject: str,
     ) -> User:
-        """Create a password-less user provisioned by OIDC single sign-on.
+        """Create a password-less user provisioned by single sign-on.
 
         The user has no direct roles and is owned by the system user.
 
@@ -496,7 +494,7 @@ class SqlUserRepository:
             last_name: Family name.
             email: E-mail address.
             email_verified: Whether the identity provider vouched for ``email``.
-            oidc_subject: The provider's ``sub`` claim.
+            sso_subject: The provider's ``sub`` claim or SAML ``NameID``.
 
         Returns:
             The created user.
@@ -512,7 +510,7 @@ class SqlUserRepository:
             last_name=last_name,
             email=email,
             email_verified=email_verified,
-            oidc_subject=oidc_subject,
+            sso_subject=sso_subject,
             password=None,
             roles=[],
             created_by=SYSTEM_USER_ID,

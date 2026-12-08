@@ -261,7 +261,7 @@ describe("LoginPage", () => {
       await user.type(await screen.findByLabelText(/tenant/i), " acme ");
       await user.click(screen.getByTestId("login-sso"));
 
-      expect(assign).toHaveBeenCalledWith(`${API_BASE}/api/v1/auth/oidc/start?tenant=acme`);
+      expect(assign).toHaveBeenCalledWith(`${API_BASE}/api/v1/auth/sso/start?tenant=acme`);
     });
 
     it("shows a toast for the sso_error in the query and strips it", async () => {
@@ -356,7 +356,7 @@ describe("LoginPage", () => {
 
       await screen.findByRole("status");
       expect(assign).toHaveBeenCalledWith(
-        `${API_BASE}/api/v1/auth/oidc/start?tenant=acme&subdomain=true&next=%2Fworkflows`
+        `${API_BASE}/api/v1/auth/sso/start?tenant=acme&subdomain=true&next=%2Fworkflows`
       );
     });
 
@@ -369,7 +369,7 @@ describe("LoginPage", () => {
         "Redirecting to your organization's sign-in…"
       );
       expect(assign).toHaveBeenCalledWith(
-        `${API_BASE}/api/v1/auth/oidc/start?tenant=acme&subdomain=true`
+        `${API_BASE}/api/v1/auth/sso/start?tenant=acme&subdomain=true`
       );
       expect(screen.queryByTestId("login-username")).not.toBeInTheDocument();
     });
@@ -404,7 +404,7 @@ describe("LoginPage", () => {
 
       await user.click(sso);
       expect(assign).toHaveBeenCalledWith(
-        `${API_BASE}/api/v1/auth/oidc/start?tenant=acme&subdomain=true`
+        `${API_BASE}/api/v1/auth/sso/start?tenant=acme&subdomain=true`
       );
     });
 
@@ -433,7 +433,7 @@ describe("LoginPage", () => {
 
         await screen.findByRole("status");
         expect(assign).toHaveBeenCalledWith(
-          `${API_BASE}/api/v1/auth/oidc/start?tenant=acme&subdomain=true`
+          `${API_BASE}/api/v1/auth/sso/start?tenant=acme&subdomain=true`
         );
       });
     });
