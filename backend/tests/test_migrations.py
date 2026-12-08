@@ -18,12 +18,16 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from sqlalchemy import Connection, inspect, make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 
+import models  # noqa: F401 -- registers every table on SQLModel.metadata
 from infrastructure.database import to_async_url
 
 # The app's own upgrade, not a bare ``command.upgrade``: that would leave
@@ -31,9 +35,6 @@ from infrastructure.database import to_async_url
 # exists and so breaks any ``caplog`` test that runs later in the same process.
 from infrastructure.migrations import _upgrade_to_head
 from tests._engine import PG_URL_ENV, pg_url
-
-#: Reflected alongside the model tables but owned by Alembic, not by the models.
-_ALEMBIC_TABLE = "alembic_version"
 
 
 async def _run_on_server(base_url: str, statement: str) -> None:
@@ -54,50 +55,36 @@ async def _run_on_server(base_url: str, statement: str) -> None:
         await engine.dispose()
 
 
-#: What :func:`_reflect` reports: the table names, then per table its column
-#: names and its index names.
-_Schema = tuple[set[str], dict[str, set[str]], dict[str, set[str]]]
-
-
-def _reflect(conn: Connection) -> _Schema:
-    """Return the connected database's tables, columns, and indexes.
+def _diff(conn: Connection) -> list[Any]:
+    """Return what autogenerate would still emit against the connected database.
 
     Args:
         conn: A synchronous connection, as handed over by ``run_sync``.
 
     Returns:
-        The table names (excluding Alembic's own bookkeeping table), and
-        mappings of table name to its column names and to its index names.
-        Indexes a database creates behind a unique constraint are not listed,
-        just as they are not among a model's ``Table.indexes``.
+        Alembic's autogenerate operations, comparing ``SQLModel.metadata`` to
+        the database: tables, columns, column types, nullability, and indexes.
+        Empty when the migrations build exactly what the models declare.
     """
-    inspector = inspect(conn)
-    tables = set(inspector.get_table_names()) - {_ALEMBIC_TABLE}
-    columns = {t: {c["name"] for c in inspector.get_columns(t)} for t in tables}
-    indexes = {
-        t: {
-            str(ix["name"])
-            for ix in inspector.get_indexes(t)
-            if not ix.get("duplicates_constraint")
-        }
-        for t in tables
-    }
-    return tables, columns, indexes
+    diff: list[Any] = compare_metadata(
+        MigrationContext.configure(conn), SQLModel.metadata
+    )
+    return diff
 
 
-async def _reflect_url(url: str) -> _Schema:
-    """Open ``url`` and reflect its schema through :func:`_reflect`.
+async def _diff_url(url: str) -> list[Any]:
+    """Open ``url`` and compare its schema to the models through :func:`_diff`.
 
     Args:
         url: The database to inspect, in either sync or async driver form.
 
     Returns:
-        Whatever :func:`_reflect` reports for that database.
+        Whatever :func:`_diff` reports for that database.
     """
     engine = create_async_engine(to_async_url(url))
     try:
         async with engine.connect() as conn:
-            return await conn.run_sync(_reflect)
+            return await conn.run_sync(_diff)
     finally:
         await engine.dispose()
 
@@ -148,28 +135,16 @@ def migration_db(
 
 
 def test_upgrade_head_matches_model_metadata(migration_db: str) -> None:
+    """``alembic check`` passes: autogenerate finds nothing left to migrate.
+
+    Column types count too, not just names: a column a migration declares as
+    ``Text`` while its model says ``str`` is invisible to every other test,
+    which run on ``create_all()``, yet makes each later ``--autogenerate``
+    emit a spurious ``alter_column``.
+    """
     _upgrade_to_head()
 
-    actual_tables, actual_columns, actual_indexes = asyncio.run(
-        _reflect_url(migration_db)
-    )
-    expected_tables = set(SQLModel.metadata.tables.keys())
-    assert actual_tables == expected_tables
-
-    # Table names alone would miss a column added to a model without a
-    # migration, which is the far likelier drift, so compare the columns too.
-    for table in sorted(expected_tables):
-        expected_columns = set(SQLModel.metadata.tables[table].columns.keys())
-        assert actual_columns[table] == expected_columns, table
-
-    # An index is invisible to the column check and to most tests, which run on
-    # create_all(), so a model index without a migration would only show up as
-    # a slow query in production.
-    for table in sorted(expected_tables):
-        expected_indexes = {
-            str(ix.name) for ix in SQLModel.metadata.tables[table].indexes
-        }
-        assert actual_indexes[table] == expected_indexes, table
+    assert asyncio.run(_diff_url(migration_db)) == []
 
 
 async def _users_password_nullable(url: str) -> bool:

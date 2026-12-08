@@ -80,16 +80,26 @@ def upgrade() -> None:
             "login_lockout_minutes", sa.Integer(), nullable=False, server_default="15"
         ),
         sa.Column(
-            "oidc_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
+            "sso_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
+        ),
+        sa.Column(
+            "sso_protocol",
+            sa.Enum("oidc", "saml", name="ssoprotocol"),
+            nullable=False,
+            server_default="oidc",
         ),
         sa.Column("oidc_issuer", sa.String(), nullable=True),
         sa.Column("oidc_client_id", sa.String(), nullable=True),
         sa.Column("oidc_client_secret", sa.String(), nullable=True),
+        sa.Column("saml_idp_metadata", sa.String(), nullable=True),
         sa.Column(
-            "oidc_groups_claim", sa.String(), nullable=False, server_default="groups"
+            "sso_groups_claim", sa.String(), nullable=False, server_default="groups"
         ),
         sa.Column(
-            "oidc_trust_email", sa.Boolean(), nullable=False, server_default=sa.false()
+            "sso_trust_email", sa.Boolean(), nullable=False, server_default=sa.false()
+        ),
+        sa.Column(
+            "require_totp", sa.Boolean(), nullable=False, server_default=sa.false()
         ),
         sa.Column(
             "llm_mode",
@@ -144,13 +154,18 @@ def upgrade() -> None:
         ),
         sa.Column("tenant_id", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
         sa.Column("language", sa.String(length=16), nullable=True),
-        sa.Column("oidc_subject", sa.String(length=255), nullable=True),
+        sa.Column("sso_subject", sa.String(length=255), nullable=True),
         sa.Column(
             "must_change_password",
             sa.Boolean(),
             nullable=False,
             server_default=sa.false(),
         ),
+        sa.Column(
+            "totp_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
+        ),
+        sa.Column("totp_secret", sa.String(), nullable=True),
+        sa.Column("totp_last_step", sa.Integer(), nullable=True),
         sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["updated_by"], ["users.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(
@@ -190,12 +205,12 @@ def upgrade() -> None:
         sqlite_where=sa.text("tenant_id IS NULL"),
     )
     op.create_index(
-        "ix_users_tenant_id_oidc_subject",
+        "ix_users_tenant_id_sso_subject",
         "users",
-        ["tenant_id", "oidc_subject"],
+        ["tenant_id", "sso_subject"],
         unique=True,
-        postgresql_where=sa.text("oidc_subject IS NOT NULL"),
-        sqlite_where=sa.text("oidc_subject IS NOT NULL"),
+        postgresql_where=sa.text("sso_subject IS NOT NULL"),
+        sqlite_where=sa.text("sso_subject IS NOT NULL"),
     )
     with op.batch_alter_table("tenants", schema=None) as batch_op:
         # SQLite's batch mode rebuilds the table and requires every
@@ -238,6 +253,34 @@ def upgrade() -> None:
         sa.Column("llm_model", sa.String(), nullable=True),
         sa.Column("llm_api_key", sa.String(), nullable=True),
         sa.Column("max_tenants", sa.Integer(), nullable=True),
+        sa.Column(
+            "default_tenant_llm_mode",
+            # tenants.llm_mode already creates the type; PostgreSQL must not be
+            # asked to create it a second time.
+            sa.Enum(
+                "system_default", "super_admin", "tenant_admin", name="llmmode"
+            ).with_variant(
+                postgresql.ENUM(
+                    "system_default",
+                    "super_admin",
+                    "tenant_admin",
+                    name="llmmode",
+                    create_type=False,
+                ),
+                "postgresql",
+            ),
+            nullable=False,
+            server_default="system_default",
+        ),
+        sa.Column(
+            "privacy_policy_url", sqlmodel.sql.sqltypes.AutoString(), nullable=True
+        ),
+        sa.Column(
+            "knowledge_conversions_per_tenant",
+            sa.Integer(),
+            nullable=False,
+            server_default="2",
+        ),
         sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["updated_by"], ["users.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
@@ -257,8 +300,12 @@ def upgrade() -> None:
         sa.Column("created_by", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("updated_by", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("common_name", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-        sa.Column("certificate_pem", Text(), nullable=False),
-        sa.Column("private_key_encrypted", Text(), nullable=False),
+        sa.Column(
+            "certificate_pem", sqlmodel.sql.sqltypes.AutoString(), nullable=False
+        ),
+        sa.Column(
+            "private_key_encrypted", sqlmodel.sql.sqltypes.AutoString(), nullable=False
+        ),
         sa.Column("not_before", sa.DateTime(timezone=True), nullable=False),
         sa.Column("not_after", sa.DateTime(timezone=True), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
@@ -1774,8 +1821,12 @@ def upgrade() -> None:
         ),
         sa.Column("ca_id", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column("serial_number", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-        sa.Column("certificate_pem", Text(), nullable=False),
-        sa.Column("private_key_encrypted", Text(), nullable=False),
+        sa.Column(
+            "certificate_pem", sqlmodel.sql.sqltypes.AutoString(), nullable=False
+        ),
+        sa.Column(
+            "private_key_encrypted", sqlmodel.sql.sqltypes.AutoString(), nullable=False
+        ),
         sa.Column("not_before", sa.DateTime(timezone=True), nullable=False),
         sa.Column("not_after", sa.DateTime(timezone=True), nullable=False),
         sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
@@ -1890,11 +1941,11 @@ def upgrade() -> None:
             sa.Enum("allowed", "denied", name="mcpauditdecision"),
             nullable=False,
         ),
-        sa.Column("denial_reason", Text(), nullable=True),
+        sa.Column("denial_reason", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
         sa.Column(
             "arguments_digest", sqlmodel.sql.sqltypes.AutoString(), nullable=False
         ),
-        sa.Column("signature", Text(), nullable=True),
+        sa.Column("signature", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
         sa.Column("nonce", sqlmodel.sql.sqltypes.AutoString(), nullable=True),
         sa.Column("signed_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
@@ -1917,12 +1968,19 @@ def upgrade() -> None:
         "mcp_tool_invocations",
         ["certificate_serial"],
     )
+    op.create_table(
+        "saml_used_requests",
+        sa.Column("request_id", sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("request_id"),
+    )
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
+    op.drop_table("saml_used_requests")
     op.drop_index(
         "ix_mcp_tool_invocations_certificate_serial",
         table_name="mcp_tool_invocations",
@@ -2122,7 +2180,7 @@ def downgrade() -> None:
         batch_op.drop_constraint("uq_users_tenant_id_username", type_="unique")
         batch_op.drop_index("ix_users_tenant_id_username")
         batch_op.drop_index("ix_users_username_platform_scoped")
-        batch_op.drop_index("ix_users_tenant_id_oidc_subject")
+        batch_op.drop_index("ix_users_tenant_id_sso_subject")
         # Both CHECK constraints reference tenant_id, so they must be dropped
         # before the column itself or SQLite's batch-mode table rebuild fails
         # with "no such column: tenant_id" while recreating the table.
