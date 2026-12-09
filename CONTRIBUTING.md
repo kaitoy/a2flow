@@ -152,6 +152,7 @@ checks, so a change to one of those pages comes with a change to its test.
 | Test | Flow |
 |---|---|
 | `tests/tags.e2e.ts` | An admin creates, edits, and deletes a tag |
+| `tests/access-tags.e2e.ts` | The tag record's rules, who writes plain and access-control tags, who sees a record carrying access-control tags, the attach guard rail, and renaming and deleting |
 | `tests/account.e2e.ts` | Sign-in lockout, two-factor authentication (personal and tenant-required), the forced first password change, the Password card's rules, the language preference, sign-up through the mailed link, and the privacy policy link |
 | `tests/tenants-impersonation.e2e.ts` | Tenant records (kebab-case name, unique display name, no deleting a tenant with users, disabling one), the tenant switcher and All tenants, who may impersonate whom, the impersonation audit trail, and System Settings (Super Admin only, Vault address, test email, tenant limit) |
 | `tests/roles-navigation.e2e.ts` | Which sidebar entries and welcome cards each role sees, access-denied create forms and Audit Logs, and read-only detail pages without the write role |
