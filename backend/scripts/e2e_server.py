@@ -4,19 +4,37 @@ Usage (from ``backend/``, with ``SYSTEM_DEFAULT_LLM_MODEL=e2e-fake``)::
 
     uv run python -m scripts.e2e_server
 
-The suite loads the demo data from Admin Settings and plays the demo AWS EC2
-launch through with tool mocks, so it needs an agent that behaves the same on
-every run and costs nothing. :class:`E2eFakeLlm` is that agent. It is registered with ADK's :class:`LLMRegistry` under the name
-``e2e-fake`` before the app is imported, and :func:`infrastructure.agent.resolve_model`
-hands any name without the ``litellm:`` prefix to that registry, so every agent
-and the summarizer reach it without a line of production code knowing it exists.
+The suite needs agents that behave the same on every run and cost nothing.
+:class:`E2eFakeLlm` is that agent. It is registered with ADK's
+:class:`LLMRegistry` under the name ``e2e-fake`` before the app is imported, and
+:func:`infrastructure.agent.resolve_model` hands any name without the
+``litellm:`` prefix to that registry, so every agent and the summarizer reach it
+without a line of production code knowing it exists.
+
+It plays one of two scripts, each a two-task workflow -- a task that asks for
+approval, then a task that calls one MCP tool:
+
+* **The demo AWS launch** (the default): the demo data's ``aws___call_aws``
+  tool, approval by the Demo Approvers group. The walkthrough test runs it as a
+  draft with the seeded tool mocks.
+* **A scenario** named by a marker ``[e2e:{...}]`` anywhere in the request: a
+  JSON object whose ``server`` is a script MCP server exposing ``echo`` and
+  whose ``approvers`` is a user group. A test puts the marker in the prompt it
+  generates the workflow with; the summarizer repeats it in the prompt it
+  writes, so the run's agent finds it too. With ``"fail": true`` the design
+  turn ends without registering anything, so the generation fails.
 
 The script is stateless: each call reads which agent is asking from the tools
-it was given, and how far it has got from the function responses already in
-the request.
+it was given, and how far it has got from the function responses already in the
+request. When an approval is really pending (not mocked), the run shows it with
+``render_approval`` and so pauses until the approver decides; the decision
+arrives as that call's result.
 """
 
+import json
+import re
 from collections.abc import AsyncGenerator
+from dataclasses import dataclass
 from typing import Any
 
 import dotenv
@@ -31,24 +49,85 @@ from infrastructure.demo_data import DEMO_APPROVERS_GROUP_ID, DEMO_MCP_SERVER_ID
 
 #: Title of the first task template, which asks for approval.
 APPROVE_TITLE = "Request approval"
-#: Title of the second task template, which launches the instance.
-LAUNCH_TITLE = "Launch instance"
-#: The execution agent's closing message; the e2e suite waits for it.
-FINAL_TEXT = "Launched the EC2 instance."
-#: The tool the launch task is bound to; the demo data mocks it.
-LAUNCH_TOOL = "aws___call_aws"
-#: The command passed to the mocked tool. It never reaches AWS.
-LAUNCH_COMMAND = "aws ec2 run-instances --image-id ami-e2e --instance-type t4g.nano"
+#: Finds a scenario marker, ``[e2e:{...}]``, in any text of a request.
+_MARKER = re.compile(r"\[e2e:(\{[^}]*\})\]")
 
-_TASK_TEMPLATES = [
-    {"key": "approve", "title": APPROVE_TITLE},
-    {
-        "key": "launch",
-        "title": LAUNCH_TITLE,
-        "depends_on": ["approve"],
-        "tools": [{"server_id": DEMO_MCP_SERVER_ID, "tool_name": LAUNCH_TOOL}],
+
+@dataclass(frozen=True)
+class Plan:
+    """What a script's workflow does: one approval, then one tool call.
+
+    Attributes:
+        tool_title: Title of the task that calls the tool.
+        server_id: The MCP server the tool belongs to.
+        tool: The tool's name.
+        arguments: The arguments the tool is called with.
+        approvers: The user group asked for approval.
+        final_text: The run's closing message; the e2e tests wait for it.
+        summary: What the summarizer answers with.
+        fail: Whether the design turn should end without registering templates.
+        declare_arguments: Whether the approval names the tool's arguments. The
+            demo's mocked approval is recorded nowhere, so it declares none.
+    """
+
+    tool_title: str
+    server_id: str
+    tool: str
+    arguments: dict[str, Any]
+    approvers: str
+    final_text: str
+    summary: str
+    fail: bool = False
+    declare_arguments: bool = True
+
+
+#: The demo AWS EC2 launch. The command never reaches AWS: the run is mocked.
+AWS_PLAN = Plan(
+    tool_title="Launch instance",
+    server_id=DEMO_MCP_SERVER_ID,
+    tool="aws___call_aws",
+    arguments={
+        "cli_command": "aws ec2 run-instances --image-id ami-e2e --instance-type t4g.nano"
     },
-]
+    approvers=DEMO_APPROVERS_GROUP_ID,
+    final_text="Launched the EC2 instance.",
+    summary="Request approval, then launch an EC2 instance.",
+    declare_arguments=False,
+)
+
+#: The text a scenario's ``echo`` call sends, and so what its approval authorizes.
+ECHO_TEXT = "hello from the e2e run"
+
+
+def _scenario_plan(marker: str) -> Plan:
+    """Build the plan a scenario marker describes."""
+    scenario = json.loads(marker)
+    return Plan(
+        tool_title="Echo the text",
+        server_id=scenario.get("server", ""),
+        tool="echo",
+        arguments={"text": ECHO_TEXT},
+        approvers=scenario.get("approvers", ""),
+        final_text="Echoed the text.",
+        summary=f"Request approval, then echo the text. [e2e:{marker}]",
+        fail=bool(scenario.get("fail")),
+    )
+
+
+def _plan(llm_request: LlmRequest) -> Plan:
+    """Return the scenario's plan if the request carries a marker, else the AWS one."""
+    texts = [
+        part.text
+        for content in llm_request.contents
+        for part in content.parts or []
+        if part.text
+    ]
+    if llm_request.config is not None and llm_request.config.system_instruction:
+        texts.append(str(llm_request.config.system_instruction))
+    for text in texts:
+        if match := _MARKER.search(text):
+            return _scenario_plan(match.group(1))
+    return AWS_PLAN
 
 
 def _call(name: str, args: dict[str, Any]) -> types.Part:
@@ -71,61 +150,93 @@ def _responses(llm_request: LlmRequest) -> list[tuple[str, dict[str, Any]]]:
     ]
 
 
-def _design_step(responses: list[tuple[str, dict[str, Any]]]) -> types.Part:
+def _design_step(responses: list[tuple[str, dict[str, Any]]], plan: Plan) -> types.Part:
     """Register the two task templates once, then finish the design turn."""
+    if plan.fail:
+        return _text("E2E fake LLM: registering nothing, as the scenario asks.")
     if not any(name == "register_task_templates" for name, _ in responses):
-        return _call("register_task_templates", {"tasks": _TASK_TEMPLATES})
+        return _call(
+            "register_task_templates",
+            {
+                "tasks": [
+                    {"key": "approve", "title": APPROVE_TITLE},
+                    {
+                        "key": "tool",
+                        "title": plan.tool_title,
+                        "depends_on": ["approve"],
+                        "tools": [
+                            {"server_id": plan.server_id, "tool_name": plan.tool}
+                        ],
+                    },
+                ]
+            },
+        )
     return _text("Registered the task templates.")
 
 
-def _execution_step(responses: list[tuple[str, dict[str, Any]]]) -> types.Part:
+def _execution_step(
+    responses: list[tuple[str, dict[str, Any]]], plan: Plan
+) -> types.Part:
     """Work both tasks through to ``completed``, one tool call per model call.
 
     The first call lists the tasks to learn their ids. Every later call counts
     the responses received since then to find its place in the script, and
     stops with a text reply naming the failure if a tool answered with an error.
+    A real (unmocked) approval is shown with ``render_approval``, which pauses
+    the run; a decision other than ``approved`` ends it with a text reply.
     """
     names = [name for name, _ in responses]
     if "list_workflow_tasks" not in names:
         return _call("list_workflow_tasks", {})
     start = names.index("list_workflow_tasks")
-    for name, response in responses[start:]:
+    done = responses[start + 1 :]
+    for name, response in done:
         if "error" in response:
             return _text(f"E2E fake LLM stopped: {name} returned {response}")
+        if name == "render_approval" and "approved" not in json.dumps(response):
+            return _text(f"The approval was not granted: {response}")
 
     ids = {task["title"]: task["id"] for task in responses[start][1]["tasks"]}
-    approve, launch = ids[APPROVE_TITLE], ids[LAUNCH_TITLE]
+    approve, tool = ids[APPROVE_TITLE], ids[plan.tool_title]
     script = [
         _call("update_workflow_task", {"task_id": approve, "status": "in_progress"}),
         _call(
             "request_approval",
             {
-                "title": "Launch an EC2 instance",
+                "title": "Approve the e2e run",
                 "workflow_task_id": approve,
-                "approver_group_id": DEMO_APPROVERS_GROUP_ID,
+                "approver_group_id": plan.approvers,
                 "approved_calls": [
                     {
-                        "mcp_server_id": DEMO_MCP_SERVER_ID,
-                        "tool_name": LAUNCH_TOOL,
-                        "arguments": {},
+                        "mcp_server_id": plan.server_id,
+                        "tool_name": plan.tool,
+                        "arguments": {k: {"eq": v} for k, v in plan.arguments.items()}
+                        if plan.declare_arguments
+                        else {},
                     }
                 ],
             },
         ),
+    ]
+    requested = next((r for n, r in done if n == "request_approval"), None)
+    if requested is not None and requested.get("status") == "pending":
+        script.append(
+            _call("render_approval", {"approvalId": requested["approval_id"]})
+        )
+    script += [
         _call("update_workflow_task", {"task_id": approve, "status": "completed"}),
-        _call("update_workflow_task", {"task_id": launch, "status": "in_progress"}),
+        _call("update_workflow_task", {"task_id": tool, "status": "in_progress"}),
         _call(
             "call_mcp_tool",
             {
-                "server_id": DEMO_MCP_SERVER_ID,
-                "tool_name": LAUNCH_TOOL,
-                "arguments": {"cli_command": LAUNCH_COMMAND},
+                "server_id": plan.server_id,
+                "tool_name": plan.tool,
+                "arguments": plan.arguments,
             },
         ),
-        _call("update_workflow_task", {"task_id": launch, "status": "completed"}),
+        _call("update_workflow_task", {"task_id": tool, "status": "completed"}),
     ]
-    done = len(responses) - start - 1
-    return script[done] if done < len(script) else _text(FINAL_TEXT)
+    return script[len(done)] if len(done) < len(script) else _text(plan.final_text)
 
 
 class E2eFakeLlm(BaseLlm):
@@ -150,12 +261,13 @@ class E2eFakeLlm(BaseLlm):
         """
         tools = llm_request.tools_dict
         responses = _responses(llm_request)
+        plan = _plan(llm_request)
         if "register_task_templates" in tools:
-            part = _design_step(responses)
+            part = _design_step(responses, plan)
         elif "update_workflow_task" in tools:
-            part = _execution_step(responses)
+            part = _execution_step(responses, plan)
         else:
-            part = _text("Request approval, then launch an EC2 instance.")
+            part = _text(plan.summary)
         yield LlmResponse(content=types.Content(role="model", parts=[part]))
 
 

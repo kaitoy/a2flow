@@ -2,6 +2,11 @@ import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { loginAsAdmin } from "./support/login.ts";
 
+/** The demo data's mock of `aws___call_aws` (DEMO_CALL_AWS_MOCK_ID in backend/infrastructure/demo_data.py). */
+const DEMO_CALL_AWS_MOCK_ID = "00000000-0000-0000-0000-00000000d601";
+/** The demo data's mock of `request_approval` (DEMO_REQUEST_APPROVAL_MOCK_ID there). */
+const DEMO_REQUEST_APPROVAL_MOCK_ID = "00000000-0000-0000-0000-00000000d603";
+
 /**
  * The manual's AWS walkthrough on its no-account path: the admin loads the demo
  * data from Admin Settings, then the demo developer generates a workflow from
@@ -59,8 +64,8 @@ test(
     await expect(screen.getByTestId("workflow-status")).toHaveText(/^draft$/i, { timeout: 120_000 });
 
     await screen.getByTestId("workflow-run").click();
-    await screen.getByTestId("run-workflow-mock-aws___call_aws").check();
-    await screen.getByTestId("run-workflow-mock-request_approval").check();
+    await screen.getByTestId(`run-workflow-mock-${DEMO_CALL_AWS_MOCK_ID}`).check();
+    await screen.getByTestId(`run-workflow-mock-${DEMO_REQUEST_APPROVAL_MOCK_ID}`).check();
     await screen.getByTestId("run-workflow-submit").click();
 
     await expect(

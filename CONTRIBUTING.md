@@ -158,6 +158,7 @@ checks, so a change to one of those pages comes with a change to its test.
 | `tests/account.e2e.ts` | Sign-in lockout, two-factor authentication (personal and tenant-required), the forced first password change, the Password card's rules, the language preference, sign-up through the mailed link, and the privacy policy link |
 | `tests/tenants-impersonation.e2e.ts` | Tenant records (kebab-case name, unique display name, no deleting a tenant with users, disabling one), the tenant switcher and All tenants, who may impersonate whom, the impersonation audit trail, and System Settings (Super Admin only, Vault address, test email, tenant limit) |
 | `tests/roles-navigation.e2e.ts` | Which sidebar entries and welcome cards each role sees, access-denied create forms and Audit Logs, and read-only detail pages without the write role |
+| `tests/workflows.e2e.ts` | A workflow generated, published by a Reviewer, run by a Requester, approved by a user group and completed (with notifications and the audit trail); `modified` and Discard changes, version history and restore, deactivating, a failed generation, task-template rules, a bound server's deletion, and a draft run with mocks |
 | `tests/aws-walkthrough.e2e.ts` | The manual's AWS walkthrough on its tool-mock path: load the demo data from Admin Settings, impersonate `demo-aws-developer`, generate a workflow from the demo skill, run the draft with the seeded mocks, and see it complete |
 
 Tests put the data they need in place through the REST API and check the behaviour in
@@ -184,9 +185,16 @@ No LLM API key is involved. [e2e/start.sh](e2e/start.sh) — which the runner la
 starts the backend through [backend/scripts/e2e_server.py](backend/scripts/e2e_server.py)
 with `SYSTEM_DEFAULT_LLM_MODEL=e2e-fake`. That script registers a scripted model with ADK's model
 registry, so every agent and the summarizer get the same tool calls on every run:
-the design agent registers two task templates, and the execution agent works both
-tasks through to `completed`. No production code knows about it. Change the script
-when a flow under test needs different agent behaviour.
+the design agent registers two task templates — one that asks for approval, one that
+calls an MCP tool — and the execution agent works both tasks through to `completed`,
+pausing on `render_approval` while a real approval is pending. By default it plays the
+demo AWS launch; a `[e2e:{"server": …, "approvers": …}]` marker in the generation
+prompt switches it to a script server's `echo` tool and a user group of approvers
+(`scenario()` in [e2e/tests/support/workflow.ts](e2e/tests/support/workflow.ts) builds
+it, and `createCast()` there sets up the users, server, group and skill). No
+production code knows about it. Change the script when a flow under test needs
+different agent behaviour. It also keeps `backend/.env` out of the run, so a
+developer's run sees only what `start.sh` sets, like CI's.
 
 The demo skill is still cloned from GitHub once the test loads the demo data, so the suite needs network
 access. Both servers bind `127.0.0.1` (backend on 8099, frontend on 3099) against a

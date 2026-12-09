@@ -88,7 +88,7 @@ export function ApprovedCallList({ calls }: ApprovedCallListProps) {
   if (!hasCalls) return null;
 
   return (
-    <section className="mt-3">
+    <section className="mt-3" data-testid="approved-calls">
       <h4 className="text-label text-on-surface-variant">{t("app.thisAuthorizes")}</h4>
       <ul className="mt-2 flex flex-col gap-2">
         {calls.map((call) => {

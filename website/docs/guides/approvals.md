@@ -93,7 +93,7 @@ notice.
 
 Every step needs such a certificate, not only the ones somebody was asked to approve. A step no approval covers is granted one the moment it is marked **In Progress**, on the authority of whoever started the run — so the record always says who a tool call was made on behalf of, and there is no unattributed path to a tool. An approval simply replaces that with the approver's own authority.
 
-Two things this buys that an instruction to the model could not:
+Three things this buys that an instruction to the model could not:
 
 - **A prompt injection or a bug cannot skip the approval.** The gate is a rule the server checks, not a sentence in the agent's instructions plus a frontend that declines to resume.
 - **The granted tools are frozen.** A certificate carries the tools its step had bound when the step started, and a covered step's tools can no longer be edited at all. A run's steps and their tools come from the workflow's published design and the agent cannot change them, so nothing that happens after the decision can widen a grant. Approving a step to read a file does not become approval to delete one.

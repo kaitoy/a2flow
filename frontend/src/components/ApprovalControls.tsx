@@ -169,6 +169,7 @@ export function ApprovalControls({
           disabled={action.inFlight}
           status={pendingDecision === "approved" ? action.status : "idle"}
           pendingLabel={t("app.approving")}
+          data-testid="approval-approve"
           onClick={() => resolve("approved")}
         >
           {t("app.approve")}
@@ -178,6 +179,7 @@ export function ApprovalControls({
           disabled={action.inFlight}
           status={pendingDecision === "rejected" ? action.status : "idle"}
           pendingLabel={t("app.rejecting")}
+          data-testid="approval-reject"
           onClick={() => resolve("rejected")}
         >
           {t("app.reject")}
@@ -187,6 +189,7 @@ export function ApprovalControls({
           disabled={action.inFlight}
           status={pendingDecision === "returned" ? action.status : "idle"}
           pendingLabel={t("app.returning")}
+          data-testid="approval-return"
           onClick={() => resolve("returned")}
         >
           {t("app.return")}
@@ -194,7 +197,7 @@ export function ApprovalControls({
       </div>
     </>
   ) : (
-    <p className="mt-3 text-sm text-on-surface-variant">
+    <p className="mt-3 text-sm text-on-surface-variant" data-testid="approval-waiting">
       {approverGroupId != null
         ? t("app.waitingForADecisionFromTheApprover")
         : t("app.waitingForTheApproversDecision")}

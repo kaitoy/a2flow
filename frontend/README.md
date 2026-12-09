@@ -167,7 +167,7 @@ changing an id it uses breaks it. When a test needs a new element, add an id:
 - Kebab-case `<feature>-<element>`: `login-submit`, `workflow-status`.
 - One fixed id for an element that repeats, such as a table row, and let the test pick
   one by its text: `data-table-row`, `workflow-task`. Put a value in the id only when it
-  is a stable key, never a label: `run-workflow-mock-<toolName>`.
+  is a stable key, never a label: `run-workflow-mock-<mockId>`.
 - A shared component carries its own fixed id: `confirm-dialog-confirm`,
   `admin-page-header-add`, `toast`, and every `Dialog` panel's `panelId`.
   `Button`, `ActionIconButton`, `DeleteIconButton`, `HeaderIconButton`, `Checkbox`,

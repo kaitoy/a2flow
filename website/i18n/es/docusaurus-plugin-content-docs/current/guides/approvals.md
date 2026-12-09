@@ -93,7 +93,7 @@ aviso.
 
 Todos los pasos necesitan ese certificado, no solo aquellos para los que se pidió aprobación a alguien. Un paso que no cubre ninguna aprobación recibe uno en el momento en que se marca como **en curso**, con la autoridad de quien inició la ejecución. Así, el registro siempre indica en nombre de quién se hizo una llamada a una herramienta, y no existe ningún camino sin atribuir hacia una herramienta. Una aprobación simplemente sustituye esa autoridad por la del propio aprobador.
 
-Esto aporta dos cosas que una instrucción al modelo no podría dar:
+Esto aporta tres cosas que una instrucción al modelo no podría dar:
 
 - **Ni una inyección de prompt ni un error pueden saltarse la aprobación.** La barrera es una regla que comprueba el servidor, no una frase en las instrucciones del agente más un frontend que se niega a reanudar.
 - **Las herramientas concedidas quedan congeladas.** Un certificado contiene las herramientas que su paso tenía vinculadas cuando empezó, y las herramientas de un paso cubierto ya no se pueden editar en absoluto. Los pasos de una ejecución y sus herramientas proceden del diseño publicado del flujo de trabajo y el agente no puede cambiarlos, así que nada de lo que ocurra después de la decisión puede ampliar una concesión. Aprobar que un paso lea un archivo no se convierte en aprobar que lo elimine.

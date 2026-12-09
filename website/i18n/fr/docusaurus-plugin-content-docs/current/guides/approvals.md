@@ -93,7 +93,7 @@ avis.
 
 Toutes les étapes ont besoin d'un tel certificat, et pas seulement celles pour lesquelles on a sollicité quelqu'un. Une étape qu'aucune approbation ne couvre en reçoit un dès qu'elle est marquée **en cours**, sous l'autorité de la personne qui a lancé l'exécution : l'enregistrement indique donc toujours au nom de qui un outil a été appelé, et aucun chemin ne mène à un outil sans attribution. Une approbation remplace simplement cette autorité par celle de l'approbateur.
 
-Deux choses que cela apporte et qu'une consigne donnée au modèle ne pourrait pas apporter :
+Trois choses que cela apporte et qu'une consigne donnée au modèle ne pourrait pas apporter :
 
 - **Une injection de prompt ou un bogue ne peut pas contourner l'approbation.** Le contrôle est une règle vérifiée par le serveur, et non une phrase dans les instructions de l'agent associée à une interface qui refuse de reprendre.
 - **Les outils accordés sont figés.** Un certificat contient les outils liés à son étape au moment où elle a démarré, et les outils d'une étape couverte ne peuvent plus du tout être modifiés. Les étapes d'une exécution et leurs outils proviennent de la conception publiée du workflow et l'agent ne peut pas les changer : rien de ce qui survient après la décision ne peut donc élargir ce qui a été accordé. Approuver une étape pour lire un fichier ne devient pas une approbation pour en supprimer un.

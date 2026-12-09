@@ -533,6 +533,7 @@ export default function WorkflowDetailPage() {
                 {canViewPrompt && (
                   <HeaderIconButton
                     label={t("workflows.versionHistory")}
+                    data-testid="workflow-versions"
                     onClick={() => router.push(`/workflows/${workflowId}/versions`)}
                     disabled={generating}
                   >
@@ -567,6 +568,7 @@ export default function WorkflowDetailPage() {
                 <ActionIconButton
                   icon={Undo2}
                   label={t("workflows.discardChanges")}
+                  data-testid="workflow-discard"
                   onClick={() => setConfirmDiscardOpen(true)}
                   disabled={discard.inFlight}
                   spinning={discard.inFlight}
@@ -576,6 +578,7 @@ export default function WorkflowDetailPage() {
                 <ActionIconButton
                   icon={PowerOff}
                   label={t("workflows.deactivate")}
+                  data-testid="workflow-deactivate"
                   onClick={() => setConfirmDeactivateOpen(true)}
                   disabled={deactivate.inFlight}
                   spinning={deactivate.inFlight}
@@ -585,6 +588,7 @@ export default function WorkflowDetailPage() {
                 <ActionIconButton
                   icon={Rocket}
                   label={t("workflows.publish")}
+                  data-testid="workflow-publish"
                   onClick={() => setConfirmPublishOpen(true)}
                   disabled={generating || publish.inFlight}
                   spinning={publish.inFlight}

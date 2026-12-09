@@ -244,7 +244,7 @@ export function RunWorkflowDialog({
                     label={mockLabel(mock)}
                     checked={selected.includes(mock.id)}
                     onChange={() => toggle(mock.id)}
-                    data-testid={`run-workflow-mock-${mock.toolName}`}
+                    data-testid={`run-workflow-mock-${mock.id}`}
                   />
                 ))}
               </div>
