@@ -333,6 +333,7 @@ export default function TenantDetailPage() {
 
           <div className="flex gap-2">
             <Button
+              data-testid="tenant-save"
               type="submit"
               variant="primary"
               disabled={save.inFlight}
@@ -341,10 +342,21 @@ export default function TenantDetailPage() {
             >
               {t("common.save")}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => router.push("/tenants")}>
+            <Button
+              data-testid="tenant-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/tenants")}
+            >
               {t("common.cancel")}
             </Button>
-            <Button type="button" variant="danger" onClick={handleDelete} className="ml-auto">
+            <Button
+              data-testid="tenant-delete"
+              type="button"
+              variant="danger"
+              onClick={handleDelete}
+              className="ml-auto"
+            >
               {t("common.delete")}
             </Button>
           </div>

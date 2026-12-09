@@ -199,6 +199,7 @@ export default function McpToolMockDetailPage() {
           <div className="flex gap-2">
             {canEdit && (
               <Button
+                data-testid="mcp-tool-mock-save"
                 type="submit"
                 variant="primary"
                 disabled={save.inFlight}
@@ -208,11 +209,17 @@ export default function McpToolMockDetailPage() {
                 {t("common.save")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => router.push("/mcp-tool-mocks")}>
+            <Button
+              data-testid="mcp-tool-mock-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/mcp-tool-mocks")}
+            >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
             {canEdit && (
               <Button
+                data-testid="mcp-tool-mock-delete"
                 type="button"
                 variant="danger"
                 onClick={() => setConfirmOpen(true)}

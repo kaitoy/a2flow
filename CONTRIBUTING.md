@@ -152,6 +152,7 @@ checks, so a change to one of those pages comes with a change to its test.
 | Test | Flow |
 |---|---|
 | `tests/tags.e2e.ts` | An admin creates, edits, and deletes a tag |
+| `tests/roles-navigation.e2e.ts` | Which sidebar entries and welcome cards each role sees, access-denied create forms and Audit Logs, and read-only detail pages without the write role |
 | `tests/aws-walkthrough.e2e.ts` | The manual's AWS walkthrough on its tool-mock path: load the demo data from Admin Settings, impersonate `demo-aws-developer`, generate a workflow from the demo skill, run the draft with the seeded mocks, and see it complete |
 
 Tests put the data they need in place through the REST API and check the behaviour in

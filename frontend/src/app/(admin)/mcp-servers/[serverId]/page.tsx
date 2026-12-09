@@ -214,6 +214,7 @@ export default function McpServerDetailPage() {
           <div className="flex gap-2">
             {canEdit && (
               <Button
+                data-testid="mcp-server-save"
                 type="submit"
                 variant="primary"
                 disabled={save.inFlight}
@@ -223,11 +224,22 @@ export default function McpServerDetailPage() {
                 {t("common.save")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => router.push("/mcp-servers")}>
+            <Button
+              data-testid="mcp-server-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/mcp-servers")}
+            >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
             {canEdit && (
-              <Button type="button" variant="danger" onClick={handleDelete} className="ml-auto">
+              <Button
+                data-testid="mcp-server-delete"
+                type="button"
+                variant="danger"
+                onClick={handleDelete}
+                className="ml-auto"
+              >
                 {t("common.delete")}
               </Button>
             )}

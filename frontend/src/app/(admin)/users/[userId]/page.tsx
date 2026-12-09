@@ -494,6 +494,7 @@ export default function UserDetailPage() {
           <div className="flex gap-2">
             {canEdit && (
               <Button
+                data-testid="user-save"
                 type="submit"
                 variant="primary"
                 disabled={save.inFlight || tenantMissing}
@@ -503,11 +504,22 @@ export default function UserDetailPage() {
                 {t("common.save")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => router.push("/users")}>
+            <Button
+              data-testid="user-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/users")}
+            >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
             {canEdit && (
-              <Button type="button" variant="danger" onClick={handleDelete} className="ml-auto">
+              <Button
+                data-testid="user-delete"
+                type="button"
+                variant="danger"
+                onClick={handleDelete}
+                className="ml-auto"
+              >
                 {t("common.delete")}
               </Button>
             )}

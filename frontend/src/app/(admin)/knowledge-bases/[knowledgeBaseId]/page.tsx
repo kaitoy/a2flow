@@ -199,6 +199,7 @@ export default function KnowledgeBaseDetailPage() {
           <div className="flex gap-2">
             {canEdit && (
               <Button
+                data-testid="knowledge-base-save"
                 type="submit"
                 variant="primary"
                 disabled={save.inFlight}
@@ -208,11 +209,17 @@ export default function KnowledgeBaseDetailPage() {
                 {t("common.save")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => router.push("/knowledge-bases")}>
+            <Button
+              data-testid="knowledge-base-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/knowledge-bases")}
+            >
               {t("common.back")}
             </Button>
             {canEdit && (
               <Button
+                data-testid="knowledge-base-delete"
                 type="button"
                 variant="danger"
                 onClick={() => setConfirmOpen(true)}

@@ -354,6 +354,7 @@ export default function AgentSkillDetailPage() {
           <div className="flex gap-2">
             {canEdit && (
               <Button
+                data-testid="agent-skill-save"
                 type="submit"
                 variant="primary"
                 disabled={save.inFlight}
@@ -363,11 +364,22 @@ export default function AgentSkillDetailPage() {
                 {t("common.save")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => router.push("/agent-skills")}>
+            <Button
+              data-testid="agent-skill-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/agent-skills")}
+            >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
             {canEdit && (
-              <Button type="button" variant="danger" onClick={handleDelete} className="ml-auto">
+              <Button
+                data-testid="agent-skill-delete"
+                type="button"
+                variant="danger"
+                onClick={handleDelete}
+                className="ml-auto"
+              >
                 {t("common.delete")}
               </Button>
             )}

@@ -263,6 +263,7 @@ export default function UserGroupDetailPage() {
           <div className="flex gap-2">
             {canEdit && (
               <Button
+                data-testid="user-group-save"
                 type="submit"
                 variant="primary"
                 disabled={save.inFlight}
@@ -272,11 +273,17 @@ export default function UserGroupDetailPage() {
                 {t("common.save")}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => router.push("/user-groups")}>
+            <Button
+              data-testid="user-group-cancel"
+              type="button"
+              variant="ghost"
+              onClick={() => router.push("/user-groups")}
+            >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
             {canEdit && (
               <Button
+                data-testid="user-group-delete"
                 type="button"
                 variant="danger"
                 onClick={() => setConfirmOpen(true)}
