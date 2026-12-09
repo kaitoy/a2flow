@@ -19,12 +19,14 @@ the request.
 from collections.abc import AsyncGenerator
 from typing import Any
 
+import dotenv
 import uvicorn
 from google.adk.models import BaseLlm, LLMRegistry
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
+import config
 from infrastructure.demo_data import DEMO_APPROVERS_GROUP_ID, DEMO_MCP_SERVER_ID
 
 #: Title of the first task template, which asks for approval.
@@ -157,8 +159,22 @@ class E2eFakeLlm(BaseLlm):
         yield LlmResponse(content=types.Content(role="model", parts=[part]))
 
 
+def _ignore_dotenv() -> None:
+    """Keep the developer's ``.env`` out of the run, so it sees only what ``e2e/start.sh`` sets.
+
+    ``main`` loads ``backend/.env`` into the environment and :class:`config.Settings`
+    reads it too, so on a developer's machine its SMTP credentials, API keys and
+    the like would otherwise fill every setting ``start.sh`` leaves unset, and the
+    run would differ from CI's, which has no ``.env``.
+    """
+    dotenv.load_dotenv = lambda *args, **kwargs: False
+    config.Settings.model_config["env_file"] = None
+    config.get_settings.cache_clear()
+
+
 def main() -> None:
     """Register :class:`E2eFakeLlm` and serve the app on 127.0.0.1:8099."""
+    _ignore_dotenv()
     LLMRegistry.register(E2eFakeLlm)
     uvicorn.run("main:app", host="127.0.0.1", port=8099)
 

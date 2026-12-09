@@ -28,7 +28,7 @@ export async function waitForMail(to: string, timeout = 30_000): Promise<Mail> {
         const ordered = names.sort((a, b) => Number.parseInt(b) - Number.parseInt(a));
         for (const name of ordered) {
           const raw = await readFile(join(MAIL_DIR, name), "utf8");
-          if (new RegExp(`^To:.*${to.replace(/[.+]/g, "\$&")}`, "mi").test(raw)) {
+          if (new RegExp(`^To:.*${escapeRegExp(to)}`, "mi").test(raw)) {
             found = { raw, body: decode(raw.slice(raw.search(/\r?\n\r?\n/))) };
             return true;
           }
@@ -55,8 +55,12 @@ function decode(text: string): string {
  * @param prefix - The link's start, such as `http://127.0.0.1:3099/signup/verify`.
  */
 export function linkIn(mail: Mail, prefix: string): string {
-  const escaped = prefix.replace(/[.*+?^${}()|[\]\/]/g, "\$&");
-  const match = mail.body.match(new RegExp(`${escaped}[^\s"'<>]*`));
+  const match = mail.body.match(new RegExp(`${escapeRegExp(prefix)}[^\\s"'<>]*`));
   if (!match) throw new Error(`No link starting with ${prefix} in:\n${mail.body}`);
   return match[0];
+}
+
+/** Escapes `text` for use as a literal inside a regular expression. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 }
