@@ -33,6 +33,7 @@ export function AccessDeniedState({
   const router = useRouter();
   return (
     <div
+      data-testid="access-denied"
       className={`flex ${fill === "screen" ? "h-dvh" : "h-full"} flex-col items-center justify-center gap-4`}
     >
       <EmptyState

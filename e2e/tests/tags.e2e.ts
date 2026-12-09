@@ -1,6 +1,6 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { loginAsAdmin } from "./login.ts";
+import { loginAsAdmin } from "./support/login.ts";
 
 test("an admin creates, edits, and deletes a tag", async ({ app, screen }) => {
   // Unique per attempt: a CI retry reuses the same database.

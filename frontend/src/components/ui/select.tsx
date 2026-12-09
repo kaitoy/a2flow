@@ -45,6 +45,11 @@ export interface SelectProps {
   /** Accessible name for the trigger when there is no associated `<label>`. */
   "aria-label"?: string;
   /**
+   * Test id placed on the trigger; each option gets `<id>-option-<value>`, so
+   * an e2e test can pick one by its stable value rather than its label.
+   */
+  "data-testid"?: string;
+  /**
    * Muted text shown on the trigger while `value` matches no option — i.e. for
    * a picker that starts empty. Prefer a leading `{ value: "", label: "…" }`
    * option instead when the empty state is itself a selectable choice.
@@ -100,6 +105,7 @@ export function Select({
   disabled = false,
   id,
   "aria-label": ariaLabel,
+  "data-testid": testId,
   placeholder,
   className,
 }: SelectProps) {
@@ -216,6 +222,7 @@ export function Select({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={ariaLabel}
+        data-testid={testId}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKeyDown}
@@ -271,6 +278,7 @@ export function Select({
                       key={opt.value}
                       id={`${panelId}-option-${index}`}
                       role="option"
+                      data-testid={testId && `${testId}-option-${opt.value}`}
                       aria-selected={opt.value === value}
                       onClick={() => commit(index)}
                       onMouseEnter={() => setHighlighted(index)}

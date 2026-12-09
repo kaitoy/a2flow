@@ -74,6 +74,7 @@ function WelcomeCard({
   return (
     <Link
       href={href}
+      data-testid={`welcome-card-${href.slice(1)}`}
       className={[
         "group flex items-start gap-4 rounded-2xl glass-panel p-5",
         "transition-[border-color] duration-[var(--motion-duration-base)] ease-[var(--motion-ease-standard)]",

@@ -80,6 +80,7 @@ function AdminNavList({
                       <span className="block">
                         <Link
                           href={item.href}
+                          data-testid={`admin-nav-${item.href.slice(1)}`}
                           onClick={onNavigate}
                           className={[
                             "relative block rounded-xl px-3 py-2 text-sm transition-all duration-150",

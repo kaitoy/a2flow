@@ -50,6 +50,7 @@ export function UserProfileButton({ className }: UserProfileButtonProps) {
           onClick={toggle}
           className={cls}
           aria-label={t("common.profile")}
+          data-testid="user-menu-button"
           aria-haspopup="menu"
           aria-expanded={open}
         >

@@ -1,6 +1,6 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { loginAsAdmin } from "./login.ts";
+import { loginAsAdmin } from "./support/login.ts";
 
 /**
  * The manual's AWS walkthrough on its no-account path: the admin loads the demo

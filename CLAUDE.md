@@ -143,6 +143,11 @@ translation match that language's GUI catalog (`frontend/src/i18n/messages/`) ex
 Run `python website/scripts/check-translations.py` to confirm the translations still have
 the shape of the English.
 
+The e2e suite checks the manual's claims against the running app: each file in
+`e2e/tests/` names the manual pages it covers in its doc comment. When a change alters
+what a page says the app does, update the e2e tests that name that page in the same
+change (see [CONTRIBUTING.md](CONTRIBUTING.md#end-to-end-tests)).
+
 Two things to know when editing:
 
 - Cross-page links are relative `.md` links (`../guides/approvals.md`), so Docusaurus

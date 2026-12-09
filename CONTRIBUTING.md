@@ -145,12 +145,30 @@ cd frontend && UPDATE_CLIENT_CONTRACT=1 pnpm vitest run src/lib/clientContract.t
 ### End-to-end tests
 
 [e2e/](e2e/) drives the real app in Chromium with [e2e](https://e2e.com/), a test
-runner built on Playwright. It covers two flows:
+runner built on Playwright. Its main job is to check that the app does what the
+[manual](website/docs/) says: each test file's doc comment names the manual pages it
+checks, so a change to one of those pages comes with a change to its test.
 
 | Test | Flow |
 |---|---|
 | `tests/tags.e2e.ts` | An admin creates, edits, and deletes a tag |
 | `tests/aws-walkthrough.e2e.ts` | The manual's AWS walkthrough on its tool-mock path: load the demo data from Admin Settings, impersonate `demo-aws-developer`, generate a workflow from the demo skill, run the draft with the seeded mocks, and see it complete |
+
+Tests put the data they need in place through the REST API and check the behaviour in
+the browser. [e2e/tests/support/](e2e/tests/support/) holds the helpers:
+
+| File | What it gives a test |
+|---|---|
+| `api.ts` | `Api`, a signed-in REST client (`Api.admin()`, `Api.root()`, `Api.login(...)`) whose `signIn(browser)` hands its session to the browser; `uniq()` for unique names |
+| `seed.ts` | `createUser` (past its forced first password change), `createGroup`, `createTag`, `createTenant` (a throwaway tenant with its own Admin), `createEchoServer` (a stdlib-only Python script MCP server) |
+| `login.ts` | Signing in through the sign-in screen |
+| `mail.ts` | `waitForMail` and `linkIn`, reading what the SMTP sink received |
+| `totp.ts` | The current authenticator code for a key the sign-in screen shows |
+
+The tests share one database and run in parallel (and a CI retry reruns against the
+same state), so every name a test creates goes through `uniq()`. A test that changes a
+setting of a whole tenant — lockout, required two-factor authentication, the tenant's
+LLM, demo data — does it in a tenant from `createTenant()`, never in Default.
 
 [e2e.yml](.github/workflows/e2e.yml) runs it on every push and pull request that
 touches `backend/`, `frontend/`, or `e2e/`; a failed run uploads the traces,
@@ -166,12 +184,17 @@ when a flow under test needs different agent behaviour.
 
 The demo skill is still cloned from GitHub once the test loads the demo data, so the suite needs network
 access. Both servers bind `127.0.0.1` (backend on 8099, frontend on 3099) against a
-throwaway database that `start.sh` deletes on exit.
+throwaway database that `start.sh` deletes on exit. `start.sh` also sets `ROOT_PASSWORD`,
+turns sign-up on, and points the SMTP settings at
+[backend/scripts/e2e_smtp_sink.py](backend/scripts/e2e_smtp_sink.py), a stdlib SMTP
+server on 127.0.0.1:2525 that saves every message under `e2e/.e2e/mail/`.
 
 e2e itself documents Linux, macOS, and WSL. It also runs from Git Bash on native
 Windows, with one catch: when the run ends, the servers `start.sh` launched keep
 running, because stopping Git Bash does not stop its children. Stop the
-`scripts.e2e_server` and `next start` processes by hand before the next run.
+`scripts.e2e_server`, `scripts.e2e_smtp_sink`, and `next start` processes by hand
+before the next run (or keep them for the next run, which reuses them, as long as
+neither the backend nor `start.sh` changed).
 
 ```bash
 cd frontend && pnpm build                          # start.sh serves this build
