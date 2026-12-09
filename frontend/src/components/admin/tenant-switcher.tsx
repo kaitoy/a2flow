@@ -68,7 +68,10 @@ export function TenantSwitcher() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: tenantsVersion is a bump counter that re-triggers the fetch, not a data dependency
   useEffect(() => {
     if (!isSuperAdmin) return;
-    listTenants()
+    // Every tenant, not the API's default first page of 20: a selection missing
+    // from the list is reset by the effect below.
+    // ponytail: one page of the API's maximum (1000), paginate past that many tenants.
+    listTenants({ limit: 1000 })
       .then(setTenants)
       .catch(() => {});
   }, [isSuperAdmin, tenantsVersion]);
@@ -87,6 +90,7 @@ export function TenantSwitcher() {
   return (
     <Select
       aria-label={t("admin.actingTenant")}
+      data-testid="tenant-switcher"
       value={selectedTenantId ?? ""}
       disabled={tenants.length === 0}
       onChange={(next) => {

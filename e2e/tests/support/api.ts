@@ -45,7 +45,7 @@ export class ApiError extends Error {
 export class Api {
   private constructor(
     private readonly cookies: ReadonlyMap<string, string>,
-    private readonly tenantId?: string
+    private readonly extraHeaders: Readonly<Record<string, string>> = {}
   ) {}
 
   /**
@@ -83,7 +83,15 @@ export class Api {
 
   /** Returns a client on the same session that acts in `tenantId` (for a Super Admin). */
   inTenant(tenantId: string): Api {
-    return new Api(this.cookies, tenantId);
+    return new Api(this.cookies, { ...this.extraHeaders, "X-Tenant-Id": tenantId });
+  }
+
+  /**
+   * Returns a client on the same session that acts as `userId`, the way the GUI
+   * does once an impersonation has been started.
+   */
+  actingAs(userId: string): Api {
+    return new Api(this.cookies, { ...this.extraHeaders, "X-Impersonate-User-Id": userId });
   }
 
   /**
@@ -99,7 +107,7 @@ export class Api {
     });
     const csrf = this.cookies.get("a2flow_csrf");
     if (csrf) headers.set("X-CSRF-Token", csrf);
-    if (this.tenantId) headers.set("X-Tenant-Id", this.tenantId);
+    for (const [name, value] of Object.entries(this.extraHeaders)) headers.set(name, value);
     let payload: BodyInit | undefined;
     if (body instanceof FormData) payload = body;
     else if (body !== undefined) {

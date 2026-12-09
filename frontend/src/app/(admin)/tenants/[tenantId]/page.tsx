@@ -268,7 +268,11 @@ export default function TenantDetailPage() {
             <ReadOnlyField>{name || EMPTY_VALUE}</ReadOnlyField>
           </FormField>
 
-          <Checkbox label={t("common.enabled")} {...register("enabled")} />
+          <Checkbox
+            label={t("common.enabled")}
+            data-testid="tenant-enabled"
+            {...register("enabled")}
+          />
 
           <hr className="border-outline-variant" />
 

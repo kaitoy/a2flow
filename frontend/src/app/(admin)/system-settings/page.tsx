@@ -421,6 +421,7 @@ export default function SystemSettingsPage() {
           >
             <Input
               id="vaultAddr"
+              data-testid="system-settings-vault-addr"
               placeholder={t("common.exampleValue", { value: "https://vault.example.com:8200" })}
               {...register("vaultAddr")}
             />
@@ -436,7 +437,12 @@ export default function SystemSettingsPage() {
             label={t("systemSettings.maximumNumberOfTenants")}
             error={errors.maxTenants?.message}
           >
-            <Input id="maxTenants" inputMode="numeric" {...register("maxTenants")} />
+            <Input
+              id="maxTenants"
+              inputMode="numeric"
+              data-testid="system-settings-max-tenants"
+              {...register("maxTenants")}
+            />
             <p className="text-xs text-on-surface-variant">
               {t("systemSettings.leaveEmptyForNoLimitEveryTenantCounts")}
             </p>
@@ -595,6 +601,7 @@ export default function SystemSettingsPage() {
           <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
+              data-testid="system-settings-save"
               variant="primary"
               disabled={save.inFlight}
               status={save.status}
@@ -606,6 +613,7 @@ export default function SystemSettingsPage() {
               type="button"
               variant="ghost"
               onClick={onSendTest}
+              data-testid="system-settings-test-email"
               disabled={test.inFlight}
               status={test.status}
               pendingLabel={t("common.sending")}

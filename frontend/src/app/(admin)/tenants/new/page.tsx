@@ -91,6 +91,7 @@ export default function NewTenantPage() {
           >
             <Input
               id="displayName"
+              data-testid="tenant-display-name"
               placeholder={t("tenants.eGAcmeCorp")}
               {...register("displayName")}
             />
@@ -99,6 +100,7 @@ export default function NewTenantPage() {
           <FormField htmlFor="name" label={t("common.name")} required error={errors.name?.message}>
             <Input
               id="name"
+              data-testid="tenant-name"
               placeholder={t("tenants.lowercaseKebabCaseEGAcmeCorp")}
               {...register("name")}
             />
@@ -109,6 +111,7 @@ export default function NewTenantPage() {
           <div className="flex gap-2">
             <Button
               type="submit"
+              data-testid="tenant-save"
               variant="primary"
               disabled={save.inFlight}
               status={save.status}

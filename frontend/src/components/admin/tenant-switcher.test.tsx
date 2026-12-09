@@ -74,6 +74,18 @@ describe("TenantSwitcher", () => {
     expect(screen.getByRole("option", { name: "Globex" })).toBeInTheDocument();
   });
 
+  it("asks for every tenant, not the API's default first page", async () => {
+    let limit: string | null = null;
+    server.use(
+      http.get(`${BASE}/api/v1/tenants`, ({ request }) => {
+        limit = new URL(request.url).searchParams.get("limit");
+        return envelope([TENANT_1]);
+      })
+    );
+    render(<TenantSwitcher />, { preloadedState: authState(["super_admin"]) });
+    await waitFor(() => expect(limit).toBe("1000"));
+  });
+
   it("renders a leading All tenants option", async () => {
     const user = userEvent.setup();
     server.use(http.get(`${BASE}/api/v1/tenants`, () => envelope([TENANT_1, TENANT_2])));
