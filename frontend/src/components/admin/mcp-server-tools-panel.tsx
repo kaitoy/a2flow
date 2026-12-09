@@ -52,6 +52,7 @@ export function McpServerToolsPanel({ serverId }: McpServerToolsPanelProps) {
   return (
     <section
       aria-label={t("common.tools")}
+      data-testid="mcp-server-tools"
       className="mt-4 flex flex-col gap-4 rounded-2xl glass-panel-strong p-6"
     >
       <div className="flex items-center justify-between gap-3">
@@ -61,6 +62,7 @@ export function McpServerToolsPanel({ serverId }: McpServerToolsPanelProps) {
         </h2>
         <Button
           variant="secondary"
+          data-testid="mcp-server-fetch-tools"
           onClick={handleFetch}
           disabled={fetchAction.inFlight}
           status={fetchAction.status}
@@ -88,7 +90,11 @@ export function McpServerToolsPanel({ serverId }: McpServerToolsPanelProps) {
       ) : (
         <ul className="flex flex-col gap-2">
           {tools.map((tool) => (
-            <li key={tool.name} className="rounded-xl glass-panel p-3">
+            <li
+              key={tool.name}
+              className="rounded-xl glass-panel p-3"
+              data-testid="mcp-server-tool"
+            >
               <p className="font-mono text-sm font-medium text-on-surface">{tool.name}</p>
               {tool.description && (
                 <p className="mt-0.5 line-clamp-2 text-sm text-on-surface-variant">

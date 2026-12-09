@@ -149,6 +149,7 @@ export function ScriptTestPanel({ control }: ScriptTestPanelProps) {
           </p>
           <Button
             variant="secondary"
+            data-testid="script-test-load"
             onClick={handleLoad}
             disabled={loadAction.inFlight || !source.trim()}
             status={loadAction.status}
@@ -158,16 +159,23 @@ export function ScriptTestPanel({ control }: ScriptTestPanelProps) {
           </Button>
         </div>
 
-        {loadError && <JsonBlock value={loadError} tone="error" />}
+        {loadError && (
+          <div data-testid="script-test-load-error">
+            <JsonBlock value={loadError} tone="error" />
+          </div>
+        )}
 
         {tools !== null &&
           (tools.length === 0 ? (
-            <p className="text-sm text-on-surface-variant">{t("admin.thisScriptExposesNoTools")}</p>
+            <p className="text-sm text-on-surface-variant" data-testid="script-test-no-tools">
+              {t("admin.thisScriptExposesNoTools")}
+            </p>
           ) : (
             <>
               <FormField htmlFor="script-test-tool" label={t("common.tool")}>
                 <Select
                   id="script-test-tool"
+                  data-testid="script-test-tool"
                   options={tools.map((tool) => ({ value: tool.name, label: tool.name }))}
                   value={toolName}
                   onChange={(name) => selectTool(name, tools)}
@@ -180,6 +188,7 @@ export function ScriptTestPanel({ control }: ScriptTestPanelProps) {
               >
                 <Textarea
                   id="script-test-args"
+                  data-testid="script-test-args"
                   rows={4}
                   className="font-mono text-xs"
                   value={argsText}
@@ -189,6 +198,7 @@ export function ScriptTestPanel({ control }: ScriptTestPanelProps) {
               <div className="flex justify-end">
                 <Button
                   variant="secondary"
+                  data-testid="script-test-run"
                   onClick={handleRun}
                   disabled={runAction.inFlight || !toolName}
                   status={runAction.status}
@@ -202,10 +212,12 @@ export function ScriptTestPanel({ control }: ScriptTestPanelProps) {
 
         {result && (
           <FormField htmlFor="script-test-output" label={t("admin.output")}>
-            <JsonBlock
-              value={result.structured ?? (result.content ?? []).join("\n")}
-              tone={result.isError ? "error" : "default"}
-            />
+            <div data-testid="script-test-output" data-error={result.isError ? "true" : undefined}>
+              <JsonBlock
+                value={result.structured ?? (result.content ?? []).join("\n")}
+                tone={result.isError ? "error" : "default"}
+              />
+            </div>
           </FormField>
         )}
       </div>

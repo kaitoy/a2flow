@@ -314,7 +314,10 @@ export function SecretFields(props: SecretFieldsProps) {
         ) : (
           <>
             <ReadOnlyField>{formatChoice(SECRET_TYPE_OPTIONS, type)}</ReadOnlyField>
-            <p className="mt-1 text-xs text-on-surface-variant">
+            <p
+              className="mt-1 text-xs text-on-surface-variant"
+              data-testid="secret-vault-admin-only"
+            >
               {t("admin.onlyAnAdminCanRegisterAVaultSecret")}
             </p>
           </>
