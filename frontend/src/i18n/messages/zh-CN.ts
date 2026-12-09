@@ -745,7 +745,7 @@ export const zhCN = {
   "errors.INVALID_SIGNUP_LINK": "此注册链接无效或已过期。请重新注册。",
   "errors.TOO_MANY_SIGNUP_REQUESTS": "刚刚已向此地址发送确认邮件。请等待一分钟后重试。",
   "errors.TENANT_LIMIT_REACHED": "租户数量已达上限。",
-  "errors.TOO_MANY_LOGIN_ATTEMPTS": "登录失败次数过多，请稍后重试。",
+  "errors.TOO_MANY_LOGIN_ATTEMPTS": "登录失败次数过多，请在 {minutes} 分钟后重试。",
   "errors.INVALID_CURRENT_PASSWORD": "当前密码不正确。",
   "errors.PASSWORD_CHANGE_REQUIRED": "继续之前，你必须修改密码。",
   "errors.PASSWORD_UNCHANGED": "新密码必须与当前密码不同。",

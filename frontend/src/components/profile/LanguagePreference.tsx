@@ -49,6 +49,7 @@ export function LanguagePreference({ user }: { user: User }) {
             <>
               <Select
                 aria-label={t("profile.language.label")}
+                data-testid="profile-language"
                 className="max-w-xs"
                 disabled={impersonating || action.inFlight}
                 value={user.language ?? FOLLOW_BROWSER}

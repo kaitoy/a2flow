@@ -805,7 +805,7 @@ export const es = {
     "Se acaba de enviar un correo de confirmación a esta dirección. Espera un minuto e inténtalo de nuevo.",
   "errors.TENANT_LIMIT_REACHED": "Se ha alcanzado el número máximo de Tenants.",
   "errors.TOO_MANY_LOGIN_ATTEMPTS":
-    "Demasiados intentos de inicio de sesión fallidos. Espera un momento e inténtalo de nuevo.",
+    "Demasiados intentos de inicio de sesión fallidos. Vuelve a intentarlo dentro de {minutes} min.",
   "errors.INVALID_CURRENT_PASSWORD": "La contraseña actual no es correcta.",
   "errors.PASSWORD_CHANGE_REQUIRED": "Debes cambiar tu contraseña antes de continuar.",
   "errors.PASSWORD_UNCHANGED": "La nueva contraseña debe ser distinta de la actual.",

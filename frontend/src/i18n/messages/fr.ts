@@ -806,7 +806,7 @@ export const fr = {
     "Un e-mail de confirmation vient d'être envoyé à cette adresse. Patientez une minute et réessayez.",
   "errors.TENANT_LIMIT_REACHED": "Le nombre maximal de Tenants est atteint.",
   "errors.TOO_MANY_LOGIN_ATTEMPTS":
-    "Trop de tentatives de connexion échouées. Patientez un moment, puis réessayez.",
+    "Trop de tentatives de connexion échouées. Réessayez dans {minutes} min.",
   "errors.INVALID_CURRENT_PASSWORD": "Le mot de passe actuel est incorrect.",
   "errors.PASSWORD_CHANGE_REQUIRED": "Vous devez changer votre mot de passe avant de continuer.",
   "errors.PASSWORD_UNCHANGED": "Le nouveau mot de passe doit être différent de l'actuel.",

@@ -781,7 +781,7 @@ export const en = {
   "errors.TOO_MANY_SIGNUP_REQUESTS":
     "A confirmation email was just sent to this address. Wait a minute and try again.",
   "errors.TENANT_LIMIT_REACHED": "The maximum number of tenants has been reached.",
-  "errors.TOO_MANY_LOGIN_ATTEMPTS": "Too many failed sign-in attempts. Wait a while and try again.",
+  "errors.TOO_MANY_LOGIN_ATTEMPTS": "Too many failed sign-in attempts. Try again in {minutes} min.",
   "errors.INVALID_CURRENT_PASSWORD": "The current password is incorrect.",
   "errors.PASSWORD_CHANGE_REQUIRED": "You must change your password before continuing.",
   "errors.PASSWORD_UNCHANGED": "The new password must differ from the current one.",

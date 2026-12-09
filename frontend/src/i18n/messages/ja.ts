@@ -782,7 +782,7 @@ export const ja = {
     "このアドレスには確認メールを送ったばかりです。1 分ほど待ってからやり直してください。",
   "errors.TENANT_LIMIT_REACHED": "テナント数が上限に達しています。",
   "errors.TOO_MANY_LOGIN_ATTEMPTS":
-    "ログインの失敗が多すぎます。しばらく待ってから、もう一度お試しください。",
+    "ログインの失敗が多すぎます。{minutes} 分後にもう一度お試しください。",
   "errors.INVALID_CURRENT_PASSWORD": "現在のパスワードが正しくありません。",
   "errors.PASSWORD_CHANGE_REQUIRED": "続けるにはパスワードを変更してください。",
   "errors.PASSWORD_UNCHANGED": "新しいパスワードは現在のものと異なるものにしてください。",

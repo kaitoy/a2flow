@@ -314,6 +314,7 @@ export default function AdminSettingsPage() {
           <div className="flex gap-2">
             <Button
               type="submit"
+              data-testid="admin-settings-save"
               variant="primary"
               disabled={save.inFlight}
               status={save.status}

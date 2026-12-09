@@ -93,6 +93,15 @@ class TooManyLoginAttemptsError(HttpMappedError):
             f"Try again in {minutes} minute{'s' if minutes != 1 else ''}."
         )
         self.retry_after_seconds = retry_after_seconds
+        self.minutes = minutes
+
+    def details(self) -> dict[str, Any]:
+        """Return the envelope's ``details`` block: the whole minutes to wait.
+
+        The GUI shows them in its translation of the error, which outside
+        English replaces the message above.
+        """
+        return {"minutes": self.minutes}
 
 
 class TooManySignupRequestsError(HttpMappedError):

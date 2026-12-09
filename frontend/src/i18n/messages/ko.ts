@@ -772,7 +772,8 @@ export const ko = {
   "errors.TOO_MANY_SIGNUP_REQUESTS":
     "이 주소로 방금 확인 이메일을 보냈습니다. 1분 정도 기다린 후 다시 시도하세요.",
   "errors.TENANT_LIMIT_REACHED": "테넌트 수가 최대치에 도달했습니다.",
-  "errors.TOO_MANY_LOGIN_ATTEMPTS": "로그인 실패 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+  "errors.TOO_MANY_LOGIN_ATTEMPTS":
+    "로그인 실패 횟수가 너무 많습니다. {minutes}분 후에 다시 시도해 주세요.",
   "errors.INVALID_CURRENT_PASSWORD": "현재 비밀번호가 올바르지 않습니다.",
   "errors.PASSWORD_CHANGE_REQUIRED": "계속하려면 비밀번호를 변경해야 합니다.",
   "errors.PASSWORD_UNCHANGED": "새 비밀번호는 현재 비밀번호와 달라야 합니다.",

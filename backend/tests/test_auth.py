@@ -205,6 +205,8 @@ async def test_login_locks_account_after_repeated_failures(
         status=429,
     )
     assert "15 minutes" in err["message"]
+    # The GUI's translations of the error show the wait from here.
+    assert err["details"] == {"minutes": 15}
 
 
 @pytest.mark.asyncio

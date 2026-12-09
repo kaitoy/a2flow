@@ -246,6 +246,14 @@ describe("getApiErrorMessage", () => {
       expect(getApiErrorMessage(notFound)).toBe("対象が見つかりません。");
     });
 
+    it("fills the translation's placeholders from the error's details", async () => {
+      await useJapanese();
+      const error = new ApiClientError("TOO_MANY_LOGIN_ATTEMPTS", "x", { minutes: 12 });
+      expect(getApiErrorMessage(error)).toBe(
+        "ログインの失敗が多すぎます。12 分後にもう一度お試しください。"
+      );
+    });
+
     it("keeps the backend's reason after the translation", async () => {
       await useJapanese();
       const error = new ApiClientError("INVALID_SECRET", "x", { reason: "missing key" });

@@ -32,7 +32,11 @@ export function FormField({ htmlFor, label, required, error, action, children }:
         {action}
       </div>
       {children}
-      {error && <p className="text-xs text-error">{t.maybe(error)}</p>}
+      {error && (
+        <p className="text-xs text-error" data-testid={`form-field-error-${htmlFor}`}>
+          {t.maybe(error)}
+        </p>
+      )}
     </div>
   );
 }

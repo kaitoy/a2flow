@@ -116,7 +116,12 @@ export function SignInLockoutFields({
         required
         error={errors.loginMaxFailures}
       >
-        <Input id="loginMaxFailures" inputMode="numeric" {...maxFailures} />
+        <Input
+          id="loginMaxFailures"
+          inputMode="numeric"
+          data-testid="login-max-failures"
+          {...maxFailures}
+        />
       </FormField>
       <FormField
         htmlFor="loginLockoutMinutes"
@@ -124,7 +129,12 @@ export function SignInLockoutFields({
         required
         error={errors.loginLockoutMinutes}
       >
-        <Input id="loginLockoutMinutes" inputMode="numeric" {...lockoutMinutes} />
+        <Input
+          id="loginLockoutMinutes"
+          inputMode="numeric"
+          data-testid="login-lockout-minutes"
+          {...lockoutMinutes}
+        />
         <p className="text-xs text-on-surface-variant">
           {t("admin.failuresAreCountedOverThisManyMinutes")}
         </p>

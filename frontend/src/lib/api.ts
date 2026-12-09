@@ -114,7 +114,7 @@ import type {
 } from "@/generated/api/types.gen";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import type { MessageKey } from "@/i18n/messages/en";
-import { getActiveTranslator, type Translator } from "@/i18n/translate";
+import { getActiveTranslator, type MessageParams, type Translator } from "@/i18n/translate";
 import { store } from "@/store";
 import { showToast } from "@/store/toastSlice";
 import basicCatalogJson from "../generated/basic_catalog.json";
@@ -228,11 +228,17 @@ export class ApiClientError extends Error {
 /**
  * The translation of an API failure: the text for its code, plus the backend's
  * reason where it gave one (English, but the only record of what to fix). A code
- * with no translation falls back to the backend's own message.
+ * with no translation falls back to the backend's own message. The error's
+ * string and number details fill the translation's placeholders, such as
+ * `{minutes}` in `errors.TOO_MANY_LOGIN_ATTEMPTS`.
  */
 function translateApiError(error: ApiClientError, t: Translator): string {
   const key = error.code.startsWith("HTTP_") ? "errors.HTTP" : `errors.${error.code}`;
-  const text = t.maybe(key, { status: error.status ?? "" });
+  const params: MessageParams = { status: error.status ?? "" };
+  for (const [name, value] of Object.entries((error.details as object | undefined) ?? {})) {
+    if (typeof value === "string" || typeof value === "number") params[name] = value;
+  }
+  const text = t.maybe(key, params);
   if (text === key) return error.message;
   const reason = (error.details as { reason?: unknown } | undefined)?.reason;
   return typeof reason === "string" ? `${text} (${reason})` : text;
