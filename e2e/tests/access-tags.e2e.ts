@@ -3,6 +3,7 @@ import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
 import { createGroup, createTag, createUser } from "./support/seed.ts";
+import { filterList } from "./support/list.ts";
 
 /**
  * Tags and access-control tags, as website/docs/guides/tags.md describes them:
@@ -80,7 +81,7 @@ describe("an access-control tag", () => {
     // Absent from the list, and a direct link says it was not found.
     await developer.api.signIn(browser);
     await app.open("/secrets");
-    await expect(screen.getByTestId("admin-page-header-add")).toBeVisible({ timeout: 15_000 });
+    await filterList(screen, "name", secret.name);
     await expect(row(screen, secret.name)).toHaveCount(0);
     await app.open(`/secrets/${secret.id}`);
     await expect(screen.getByTestId("toast").filter({ hasText: /not found/i })).toBeVisible({
@@ -91,11 +92,13 @@ describe("an access-control tag", () => {
     const group = await createGroup(admin, { memberIds: [developer.id] });
     await admin.call("PUT", `/user-groups/${group.id}/tags`, { tagIds: [gate.id] });
     await app.open("/secrets");
+    await filterList(screen, "name", secret.name);
     await expect(row(screen, secret.name)).toBeVisible({ timeout: 15_000 });
 
     // An Admin sees it regardless.
     await admin.signIn(browser);
     await app.open("/secrets");
+    await filterList(screen, "name", secret.name);
     await expect(row(screen, secret.name)).toBeVisible({ timeout: 15_000 });
   });
 
@@ -141,6 +144,7 @@ describe("renaming and deleting a tag", () => {
 
     await admin.signIn(browser);
     await app.open("/secrets");
+    await filterList(screen, "name", secret.name);
     await expect(row(screen, secret.name)).toContainText(renamed, { timeout: 15_000 });
   });
 

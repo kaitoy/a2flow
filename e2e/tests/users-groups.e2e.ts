@@ -3,6 +3,7 @@ import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, USER_PASSWORD, uniq } from "./support/api.ts";
 import { createGroup, createTag, createUser } from "./support/seed.ts";
+import { filterList } from "./support/list.ts";
 
 /**
  * Users and user groups, as website/docs/guides/users-and-groups.md describes
@@ -68,6 +69,7 @@ describe("user accounts", () => {
     await admin.call("PATCH", `/users/${user.id}`, { enabled: false });
     await admin.signIn(browser);
     await app.open("/users");
+    await filterList(screen, "username", user.username);
     await expect(row(screen, user.username).getByTestId("user-disabled-badge")).toBeVisible({
       timeout: 15_000,
     });

@@ -171,6 +171,7 @@ the browser. [e2e/tests/support/](e2e/tests/support/) holds the helpers:
 | `api.ts` | `Api`, a signed-in REST client (`Api.admin()`, `Api.root()`, `Api.login(...)`) whose `signIn(browser)` hands its session to the browser; `uniq()` for unique names |
 | `seed.ts` | `createUser` (past its forced first password change), `createGroup`, `createTag`, `createTenant` (a throwaway tenant with its own Admin), `createEchoServer` (a stdlib-only Python script MCP server) |
 | `login.ts` | Signing in through the sign-in screen |
+| `list.ts` | `filterList`, which filters a list by one column so the row a test looks for is on the first page |
 | `mail.ts` | `waitForMail` and `linkIn`, reading what the SMTP sink received |
 | `totp.ts` | The current authenticator code for a key the sign-in screen shows |
 
@@ -178,6 +179,8 @@ The tests share one database and run in parallel (and a CI retry reruns against 
 same state), so every name a test creates goes through `uniq()`. A test that changes a
 setting of a whole tenant — lockout, required two-factor authentication, the tenant's
 LLM, demo data — does it in a tenant from `createTenant()`, never in Default.
+Lists show 20 rows a page and the shared database keeps growing, so a test filters a
+list with `filterList()` before picking a row by its text.
 
 [e2e.yml](.github/workflows/e2e.yml) runs it on every push and pull request that
 touches `backend/`, `frontend/`, or `e2e/`; a failed run uploads the traces,

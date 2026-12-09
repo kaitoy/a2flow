@@ -24,6 +24,8 @@ export interface FilterOption {
 interface TableHeaderMenuProps {
   /** Column header text; the trigger's visible label and the menu's accessible name. */
   label: string;
+  /** Test id of the trigger; the text filter input gets `<id>-filter`. */
+  testId?: string;
   /** Active sort direction on this column, or `null`. Omit when the column is not sortable. */
   sortDirection?: "asc" | "desc" | null;
   /** Sets or clears the column sort. Present iff the column is sortable. */
@@ -93,6 +95,7 @@ const ITEM_CLASSES =
  */
 export function TableHeaderMenu({
   label,
+  testId,
   sortDirection,
   onSortChange,
   filterValue,
@@ -205,6 +208,7 @@ export function TableHeaderMenu({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-testid={testId}
         onClick={() => setOpen((o) => !o)}
         className={`group relative flex w-full min-w-0 cursor-pointer items-center rounded-md py-0.5 pr-2.5 pl-1 text-left transition-colors hover:bg-accent-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${sortDirection ? "text-accent" : "hover:text-on-surface"}`}
       >
@@ -319,6 +323,7 @@ export function TableHeaderMenu({
                       ) : (
                         <Input
                           type="text"
+                          data-testid={testId && `${testId}-filter`}
                           placeholder={t("ui.filterLabel2", { label })}
                           value={draft}
                           onChange={(e) => onText(e.target.value)}

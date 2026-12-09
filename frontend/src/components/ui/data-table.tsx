@@ -634,6 +634,7 @@ export function DataTable<T>({
                   {interactive ? (
                     <TableHeaderMenu
                       label={t.maybe(col.header)}
+                      testId={`data-table-header-${col.filterField ?? col.sortField}`}
                       sortDirection={sortable ? direction : undefined}
                       onSortChange={
                         sortable ? (dir) => setColumnSort(col.sortField as string, dir) : undefined

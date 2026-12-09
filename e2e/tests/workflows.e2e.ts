@@ -3,6 +3,7 @@ import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
 import { createEchoServer } from "./support/seed.ts";
+import { filterList } from "./support/list.ts";
 import {
   type Cast,
   createCast,
@@ -54,6 +55,7 @@ describe("a workflow's life", () => {
       // A Developer generates it from the skill; it lands as a draft and the bell says so.
       await cast.developer.api.signIn(browser);
       await app.open("/agent-skills");
+      await filterList(screen, "name", cast.skillName);
       await row(screen, cast.skillName).getByTestId("agent-skill-generate").click();
       await screen
         .getByTestId("generate-workflow-prompt")

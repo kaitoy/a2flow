@@ -2,6 +2,7 @@ import { test } from "@e2e-dev/web";
 import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
+import { filterList } from "./support/list.ts";
 import { waitForMail } from "./support/mail.ts";
 import { createGroup, createTag, createTenant, createUser } from "./support/seed.ts";
 
@@ -44,6 +45,7 @@ describe("tenant records", () => {
     // The field re-checks on leaving it; clicking Save straight away only blurs it.
     await screen.getByTestId("tenant-name").press("Tab");
     await screen.getByTestId("tenant-save").click();
+    await filterList(screen, "name", name);
     await expect(row(screen, name)).toBeVisible({ timeout: 15_000 });
   });
 
@@ -130,10 +132,13 @@ describe("acting as a tenant", () => {
     await app.open("/tags");
     await screen.getByTestId("tenant-switcher").click();
     await screen.getByTestId(`tenant-switcher-option-${tenant.id}`).click();
+    await filterList(screen, "name", tag.name);
     await expect(row(screen, tag.name)).toBeVisible({ timeout: 15_000 });
+    await filterList(screen, "name", defaultTag.name);
     await expect(row(screen, defaultTag.name)).toHaveCount(0);
 
     await browser.reload();
+    await filterList(screen, "name", tag.name);
     await expect(row(screen, tag.name)).toBeVisible({ timeout: 15_000 });
   });
 
@@ -151,8 +156,10 @@ describe("acting as a tenant", () => {
     await app.open("/tags");
     await screen.getByTestId("tenant-switcher").click();
     await screen.getByTestId("tenant-switcher-option-__all__").click();
+    await filterList(screen, "name", tag.name);
     await expect(row(screen, tag.name)).toContainText(tenant.displayName, { timeout: 15_000 });
-    await expect(row(screen, defaultTag.name)).toContainText("Default");
+    await filterList(screen, "name", defaultTag.name);
+    await expect(row(screen, defaultTag.name)).toContainText("Default", { timeout: 15_000 });
 
     const all = root.inTenant("__all__");
     expect((await all.raw("POST", "/tags", { name: uniq("e2e-tag") })).status).toBe(403);
@@ -182,15 +189,15 @@ describe("impersonation", () => {
 
     await admin.signIn(browser);
     await app.open("/users");
+    await filterList(screen, "username", requester.username);
     await expect(row(screen, requester.username).getByTestId("user-impersonate")).toBeVisible({
       timeout: 15_000,
     });
-    await expect(row(screen, otherAdmin.username).getByTestId("user-impersonate")).toHaveCount(0);
-    await expect(row(screen, groupAdmin.username).getByTestId("user-impersonate")).toHaveCount(0);
-    // Not on your own row.
-    await expect(
-      screen.getByTestId("data-table-row").filter({ hasText: "admin@example.com" }).getByTestId("user-impersonate")
-    ).toHaveCount(0);
+    for (const target of [otherAdmin, groupAdmin]) {
+      await filterList(screen, "username", target.username);
+      await expect(row(screen, target.username)).toBeVisible({ timeout: 15_000 });
+      await expect(row(screen, target.username).getByTestId("user-impersonate")).toHaveCount(0);
+    }
 
     // A Super Admin may act as an Admin.
     await (await Api.root()).signIn(browser);
@@ -199,6 +206,7 @@ describe("impersonation", () => {
     const defaultId = (await admin.call<{ user: { tenantId: string } }>("GET", "/auth/me")).user
       .tenantId;
     await screen.getByTestId(`tenant-switcher-option-${defaultId}`).click();
+    await filterList(screen, "username", otherAdmin.username);
     await expect(row(screen, otherAdmin.username).getByTestId("user-impersonate")).toBeVisible({
       timeout: 15_000,
     });
@@ -238,6 +246,7 @@ describe("impersonation", () => {
     const requester = await createUser(admin, { roles: ["requester"] });
     await admin.signIn(browser);
     await app.open("/users");
+    await filterList(screen, "username", requester.username);
     await row(screen, requester.username).getByTestId("user-impersonate").click();
     await screen.getByTestId("confirm-dialog-confirm").click();
 

@@ -7,6 +7,7 @@ import { login } from "./support/login.ts";
 import { linkIn, waitForMail } from "./support/mail.ts";
 import { createTenant, createUser } from "./support/seed.ts";
 import { totp } from "./support/totp.ts";
+import { filterList } from "./support/list.ts";
 
 /**
  * Signing in and a user's own account, as the manual describes them:
@@ -237,6 +238,7 @@ describe("the language preference", () => {
     const user = await createUser(await Api.admin(), { roles: ["requester"] });
     await (await Api.admin()).signIn(browser);
     await app.open("/users");
+    await filterList(screen, "username", user.username);
     await screen
       .getByTestId("data-table-row")
       .filter({ hasText: user.username })

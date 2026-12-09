@@ -1,6 +1,7 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { loginAsAdmin } from "./support/login.ts";
+import { filterList } from "./support/list.ts";
 
 /** The demo data's mock of `aws___call_aws` (DEMO_CALL_AWS_MOCK_ID in backend/infrastructure/demo_data.py). */
 const DEMO_CALL_AWS_MOCK_ID = "00000000-0000-0000-0000-00000000d601";
@@ -35,6 +36,7 @@ test(
 
     // Act as the demo developer: only a developer may run a draft.
     await app.open("/users");
+    await filterList(screen, "username", "demo-aws-developer");
     await row("demo-aws-developer").getByTestId("user-impersonate").click();
     await screen.getByTestId("confirm-dialog-confirm").click();
     await expect(screen.getByTestId("impersonation-indicator")).toContainText(
@@ -49,6 +51,7 @@ test(
       .poll(
         async () => {
           await browser.reload();
+          await filterList(screen, "name", "Demo AWS EC2 Launch");
           await expect(skill).toBeVisible({ timeout: 15_000 });
           return (await skill.getByTestId("agent-skill-status").textContent())?.toLowerCase();
         },
