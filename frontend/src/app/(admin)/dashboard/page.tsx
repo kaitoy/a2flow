@@ -127,6 +127,7 @@ export default function DashboardPage() {
                 ? t("dashboard.switchToStandardLook")
                 : t("dashboard.switchToConsoleLook")
             }
+            data-testid="dashboard-look-toggle"
             onClick={() => setLook(look === "console" ? "standard" : "console")}
           >
             {look === "console" ? (

@@ -138,10 +138,11 @@ export function NotificationList() {
             <ActionIconButton
               icon={Check}
               label={t("common.markAsRead")}
+              data-testid="notification-mark-read"
               onClick={() => void handleMarkRead(n.id)}
             />
           )}
-          <DeleteIconButton onClick={() => setConfirmTarget(n)} />
+          <DeleteIconButton data-testid="notification-delete" onClick={() => setConfirmTarget(n)} />
         </div>
       ),
     },

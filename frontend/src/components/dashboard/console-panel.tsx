@@ -29,6 +29,7 @@ export function ConsolePanel({ title, hint, aside, children, className }: Consol
   return (
     <section
       aria-labelledby={headingId}
+      data-testid="dashboard-panel"
       className={["console-panel flex min-w-0 flex-col gap-4 p-5", className]
         .filter(Boolean)
         .join(" ")}

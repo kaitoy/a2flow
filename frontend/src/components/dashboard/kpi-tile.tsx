@@ -60,6 +60,7 @@ export function KpiTile({
   return (
     <section
       aria-label={label}
+      data-testid="dashboard-tile"
       className="console-panel flex min-w-0 flex-col gap-2 overflow-hidden p-4"
       style={{ "--glow": TONE_COLOR[tone] } as CSSProperties}
     >

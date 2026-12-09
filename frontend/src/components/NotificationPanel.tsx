@@ -163,7 +163,11 @@ export function NotificationPanel({ anchorRef, open, onClose }: NotificationPane
                 {t("common.notifications")}
               </span>
               {unreadCount > 0 && (
-                <Button variant="ghost" onClick={onMarkAllRead}>
+                <Button
+                  variant="ghost"
+                  data-testid="notification-mark-all-read"
+                  onClick={onMarkAllRead}
+                >
                   {t("app.markAllRead")}
                 </Button>
               )}
@@ -175,7 +179,7 @@ export function NotificationPanel({ anchorRef, open, onClose }: NotificationPane
             ) : (
               <ul className="flex flex-col gap-1">
                 {unread.map((n) => (
-                  <li key={n.id} className="flex items-start gap-1">
+                  <li key={n.id} className="flex items-start gap-1" data-testid="notification-item">
                     <button
                       type="button"
                       onClick={() => onSelect(n.id, n.link)}

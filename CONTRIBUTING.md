@@ -159,6 +159,7 @@ checks, so a change to one of those pages comes with a change to its test.
 | `tests/tenants-impersonation.e2e.ts` | Tenant records (kebab-case name, unique display name, no deleting a tenant with users, disabling one), the tenant switcher and All tenants, who may impersonate whom, the impersonation audit trail, and System Settings (Super Admin only, Vault address, test email, tenant limit) |
 | `tests/roles-navigation.e2e.ts` | Which sidebar entries and welcome cards each role sees, access-denied create forms and Audit Logs, and read-only detail pages without the write role |
 | `tests/workflows.e2e.ts` | A workflow generated, published by a Reviewer, run by a Requester, approved by a user group and completed (with notifications and the audit trail); `modified` and Discard changes, version history and restore, deactivating, a failed generation, task-template rules, a bound server's deletion, and a draft run with mocks |
+| `tests/dashboard-audit-notifications.e2e.ts` | The Dashboard's tiles, panels and remembered look; Audit Logs refusing non-Admins; a notification in the bell, on the Notifications page and in the mailbox, its row in Audit Logs → Emails, and who may delete that row |
 | `tests/aws-walkthrough.e2e.ts` | The manual's AWS walkthrough on its tool-mock path: load the demo data from Admin Settings, impersonate `demo-aws-developer`, generate a workflow from the demo skill, run the draft with the seeded mocks, and see it complete |
 
 Tests put the data they need in place through the REST API and check the behaviour in
