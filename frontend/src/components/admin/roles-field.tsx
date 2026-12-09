@@ -94,6 +94,7 @@ export function RolesField({
       <span className="text-label">{t.maybe(label)}</span>
       <CheckboxGroup
         name="roles"
+        data-testid="roles"
         options={options}
         value={value}
         onChange={(next) => onChange(next as Role[])}

@@ -42,7 +42,7 @@ export function InheritedRoles({ roles }: InheritedRolesProps) {
 export function InheritedRolesField({ roles }: InheritedRolesProps) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-testid="inherited-roles">
       <span className="text-label">{t("admin.rolesFromGroups")}</span>
       {roles.length === 0 ? (
         <p className="text-xs text-on-surface-variant">{t("admin.thisUserBelongsToNoGroupThat")}</p>

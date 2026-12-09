@@ -95,6 +95,7 @@ function buildColumns(
           {!u.enabled && (
             <span
               title={t("users.disabled")}
+              data-testid="user-disabled-badge"
               className="absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full bg-error text-on-error ring-2 ring-surface"
             >
               <Ban size={9} strokeWidth={2.5} aria-hidden="true" />

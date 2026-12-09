@@ -55,6 +55,8 @@ export interface CheckboxGroupProps {
    * back to one column below that.
    */
   columns?: 1 | 2;
+  /** Test id prefix: each option's checkbox gets `<id>-<value>`. */
+  "data-testid"?: string;
 }
 
 const ROW =
@@ -88,6 +90,7 @@ export function CheckboxGroup({
   name,
   flush = false,
   columns = 1,
+  "data-testid": testId,
 }: CheckboxGroupProps) {
   const t = useT();
   if (options.length === 0) {
@@ -130,6 +133,7 @@ export function CheckboxGroup({
           <input
             type="checkbox"
             name={name}
+            data-testid={testId && `${testId}-${option.value}`}
             disabled={option.disabled}
             className="size-4 shrink-0 accent-accent disabled:cursor-not-allowed disabled:opacity-60"
             checked={value.includes(option.value)}
