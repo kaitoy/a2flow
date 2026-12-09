@@ -3,7 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 
-/** Number of quick-action cards on the welcome page: "Start chat" plus each `adminNavItems` entry. */
+/** Placeholder card count: a stand-in only, since the real number of cards depends on the user's roles. */
 const CARD_COUNT = 7;
 
 /** Route loading fallback for the `/` welcome page, mirroring its title/subtitle + quick-action card grid. */

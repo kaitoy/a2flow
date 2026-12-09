@@ -1,4 +1,4 @@
-/** @module admin-nav — Shared admin navigation item list used by the admin sidebar and the welcome page. */
+/** @module admin-nav — Shared, grouped admin navigation used by the admin sidebar and the welcome page. */
 import {
   Activity,
   BookOpen,
@@ -39,136 +39,172 @@ export interface AdminNavItem {
   roles?: Role[];
 }
 
+/** A titled run of {@link AdminNavItem}s shown together in the sidebar and on the welcome page. */
+export interface AdminNavGroup {
+  /** Catalog key of the group's heading, or `null` for the untitled leading group. */
+  label: string | null;
+  /** The group's entries, in display order. */
+  items: AdminNavItem[];
+}
+
 /**
- * Admin section destinations shared between the sidebar navigation
+ * Admin section destinations, grouped, shared between the sidebar navigation
  * (`app/(admin)/layout.tsx`) and the welcome page quick-action cards
  * (`app/(admin)/page.tsx`) so the two stay in sync.
  *
- * Entries carrying `roles` are filtered per user by {@link useVisibleAdminNavItems}.
+ * Entries carrying `roles` are filtered per user by {@link useVisibleAdminNavGroups}.
  */
-export const adminNavItems: AdminNavItem[] = [
+export const adminNavGroups: AdminNavGroup[] = [
   {
-    href: "/dashboard",
-    label: "common.dashboard",
-    icon: Activity,
-    description: "lib.watchRunsApprovalsAndFailuresLive",
-    // The metrics are about runs and approvals, so the entry follows theirs.
-    roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+    label: null,
+    items: [
+      {
+        href: "/dashboard",
+        label: "common.dashboard",
+        icon: Activity,
+        description: "lib.watchRunsApprovalsAndFailuresLive",
+        // The metrics are about runs and approvals, so the entry follows theirs.
+        roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+      },
+    ],
   },
   {
-    href: "/tenants",
-    label: "common.tenants",
-    icon: Building2,
-    description: "lib.manageTenantOrganizations",
-    roles: [Role.SUPER_ADMIN],
-  },
-  {
-    href: "/users",
-    label: "common.users",
-    icon: User,
-    description: "lib.manageAccountsAndRoles",
-    roles: [Role.ADMIN, Role.DEVELOPER, Role.REVIEWER],
-  },
-  {
-    href: "/user-groups",
-    label: "common.userGroups",
-    icon: UsersRound,
-    description: "lib.grantRolesToSeveralAccountsAtOnce",
-    roles: [Role.ADMIN, Role.DEVELOPER, Role.REVIEWER],
-  },
-  {
-    href: "/tags",
-    label: "common.tags",
-    icon: Tags,
-    description: "lib.curateTheLabelsRecordsAreClassifiedBy",
-    roles: [Role.ADMIN, Role.DEVELOPER],
-  },
-  {
-    href: "/secrets",
-    label: "common.secrets",
-    icon: KeyRound,
-    description: "lib.storeCredentialsForToolsAndRepos",
-    roles: [Role.ADMIN, Role.DEVELOPER],
-  },
-  {
-    href: "/agent-skills",
-    label: "common.agentSkills",
-    icon: Wand2,
-    description: "lib.configureAgentCapabilities",
-    roles: [Role.DEVELOPER, Role.ADMIN, Role.REVIEWER],
-  },
-  {
-    href: "/mcp-servers",
-    label: "common.mcpServers",
-    icon: Server,
-    description: "lib.registerToolServers",
-    roles: [Role.DEVELOPER, Role.ADMIN],
-  },
-  {
-    href: "/mcp-tool-mocks",
-    label: "common.toolMocks",
-    icon: FlaskConical,
-    description: "lib.stubToolsForDraftWorkflowRuns",
-    roles: [Role.DEVELOPER, Role.ADMIN],
-  },
-  {
-    href: "/knowledge-bases",
-    label: "common.knowledgeBases",
-    icon: BookOpen,
-    description: "lib.buildWikisYourWorkflowsCanRead",
-    roles: [Role.DEVELOPER, Role.ADMIN, Role.REVIEWER],
-  },
-  {
-    href: "/workflows",
     label: "common.workflows",
-    icon: Workflow,
-    description: "lib.designMultiStepFlows",
-    roles: [Role.DEVELOPER, Role.REVIEWER, Role.REQUESTER, Role.ADMIN],
+    items: [
+      {
+        href: "/workflows",
+        label: "common.workflows",
+        icon: Workflow,
+        description: "lib.designMultiStepFlows",
+        roles: [Role.DEVELOPER, Role.REVIEWER, Role.REQUESTER, Role.ADMIN],
+      },
+      {
+        href: "/workflow-executions",
+        label: "common.workflowExecutions",
+        icon: ListChecks,
+        description: "lib.trackWorkflowRuns",
+        roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+      },
+      {
+        href: "/approvals",
+        label: "common.approvals",
+        icon: CheckCircle2,
+        description: "lib.reviewPendingApprovals",
+        roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+      },
+    ],
   },
   {
-    href: "/workflow-executions",
-    label: "common.workflowExecutions",
-    icon: ListChecks,
-    description: "lib.trackWorkflowRuns",
-    roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+    label: "lib.build",
+    items: [
+      {
+        href: "/agent-skills",
+        label: "common.agentSkills",
+        icon: Wand2,
+        description: "lib.configureAgentCapabilities",
+        roles: [Role.DEVELOPER, Role.ADMIN, Role.REVIEWER],
+      },
+      {
+        href: "/mcp-servers",
+        label: "common.mcpServers",
+        icon: Server,
+        description: "lib.registerToolServers",
+        roles: [Role.DEVELOPER, Role.ADMIN],
+      },
+      {
+        href: "/mcp-tool-mocks",
+        label: "common.toolMocks",
+        icon: FlaskConical,
+        description: "lib.stubToolsForDraftWorkflowRuns",
+        roles: [Role.DEVELOPER, Role.ADMIN],
+      },
+      {
+        href: "/knowledge-bases",
+        label: "common.knowledgeBases",
+        icon: BookOpen,
+        description: "lib.buildWikisYourWorkflowsCanRead",
+        roles: [Role.DEVELOPER, Role.ADMIN, Role.REVIEWER],
+      },
+      {
+        href: "/secrets",
+        label: "common.secrets",
+        icon: KeyRound,
+        description: "lib.storeCredentialsForToolsAndRepos",
+        roles: [Role.ADMIN, Role.DEVELOPER],
+      },
+    ],
   },
   {
-    href: "/approvals",
-    label: "common.approvals",
-    icon: CheckCircle2,
-    description: "lib.reviewPendingApprovals",
-    roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+    label: "lib.access",
+    items: [
+      {
+        href: "/users",
+        label: "common.users",
+        icon: User,
+        description: "lib.manageAccountsAndRoles",
+        roles: [Role.ADMIN, Role.DEVELOPER, Role.REVIEWER],
+      },
+      {
+        href: "/user-groups",
+        label: "common.userGroups",
+        icon: UsersRound,
+        description: "lib.grantRolesToSeveralAccountsAtOnce",
+        roles: [Role.ADMIN, Role.DEVELOPER, Role.REVIEWER],
+      },
+    ],
   },
   {
-    href: "/audit",
-    label: "common.auditLogs",
-    icon: ScrollText,
-    description: "lib.traceToolCallsImpersonationCertificatesAndMail",
-    roles: [Role.ADMIN],
-  },
-  {
-    href: "/admin-settings",
-    label: "common.adminSettings",
-    icon: Settings,
-    description: "lib.configureSettingsForAdmins",
-    roles: [Role.ADMIN],
-  },
-  {
-    href: "/system-settings",
-    label: "common.systemSettings",
-    icon: Settings2,
-    description: "lib.configureSystemSettings",
-    roles: [Role.SUPER_ADMIN],
+    label: "lib.administration",
+    items: [
+      {
+        href: "/tenants",
+        label: "common.tenants",
+        icon: Building2,
+        description: "lib.manageTenantOrganizations",
+        roles: [Role.SUPER_ADMIN],
+      },
+      {
+        href: "/tags",
+        label: "common.tags",
+        icon: Tags,
+        description: "lib.curateTheLabelsRecordsAreClassifiedBy",
+        roles: [Role.ADMIN, Role.DEVELOPER],
+      },
+      {
+        href: "/audit",
+        label: "common.auditLogs",
+        icon: ScrollText,
+        description: "lib.traceToolCallsImpersonationCertificatesAndMail",
+        roles: [Role.ADMIN],
+      },
+      {
+        href: "/admin-settings",
+        label: "common.adminSettings",
+        icon: Settings,
+        description: "lib.configureSettingsForAdmins",
+        roles: [Role.ADMIN],
+      },
+      {
+        href: "/system-settings",
+        label: "common.systemSettings",
+        icon: Settings2,
+        description: "lib.configureSystemSettings",
+        roles: [Role.SUPER_ADMIN],
+      },
+    ],
   },
 ];
 
 /**
- * Return the admin nav entries the signed-in user may act on.
+ * Return the admin nav groups holding the entries the signed-in user may act on.
  *
  * Entries without `roles` are always included; the rest require the user to
- * hold at least one of the listed roles (or `super_admin`).
+ * hold at least one of the listed roles (or `super_admin`). A group left with
+ * no entries is dropped, heading and all.
  */
-export function useVisibleAdminNavItems(): AdminNavItem[] {
+export function useVisibleAdminNavGroups(): AdminNavGroup[] {
   const user = useAppSelector((s) => s.auth.user);
-  return adminNavItems.filter((item) => !item.roles || hasRole(user, ...item.roles));
+  return adminNavGroups
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || hasRole(user, ...i.roles)) }))
+    .filter((g) => g.items.length > 0);
 }

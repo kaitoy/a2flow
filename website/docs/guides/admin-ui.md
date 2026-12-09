@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Admin UI
 
-The admin area is where every record in A2Flow is created, inspected and edited. It is a single shell — an app bar across the top, a section sidebar down the left — and every section inside it works the same way, so learning one list teaches you all fifteen.
+The admin area is where every record in A2Flow is created, inspected and edited. It is a single shell — an app bar across the top, a section sidebar down the left — and every section inside it works the same way, so learning one list teaches you all sixteen.
 
 ## Welcome page {#welcome-page}
 
@@ -18,24 +18,26 @@ The breadcrumb trail above every title mirrors that path — `Home › Workflows
 
 ## The sections
 
-| Section | What it holds | Shown in the sidebar to |
-|---|---|---|
-| **Dashboard** | Live figures for runs, approvals and failures — see [Dashboard](./dashboard.md) | Admin, Developer, Requester, Approver |
-| **Tenants** | Tenant organizations | Super Admin |
-| **Users** | Accounts and their roles | Admin, Developer |
-| **User Groups** | Named bundles that grant roles to several accounts at once | Admin, Developer |
-| **Tags** | The labels records are classified by | Admin, Developer |
-| **Secrets** | Credentials for tools and repositories | Admin, Developer |
-| **Agent Skills** | Agent capabilities, cloned from Git repositories | Developer, Admin |
-| **Knowledge Bases** | Wikis the LLM writes from your documents, for workflows to read | Developer, Admin, Reviewer |
-| **MCP Servers** | Tool servers the agent can call | Developer, Admin |
-| **Tool Mocks** | Stand-ins that stub tools for draft workflow runs | Developer, Admin |
-| **Workflows** | Multi-step flows and their task templates | Developer, Requester, Admin |
-| **Workflow Executions** | Workflow runs and their history | Everyone signed in |
-| **Approvals** | Approval requests and their decisions | Everyone signed in |
-| **Audit Logs** | Tool calls, impersonation, granted authority, and sent mail | Admin, Super Admin |
-| **Admin Settings** | How failed sign-ins lock your tenant's accounts, whether everyone must use two-factor authentication, and your tenant's own Vault — see [Failed sign-ins](./users-and-groups.md#failed-sign-ins), [Two-factor authentication](./users-and-groups.md#requiring-it) and [The tenant's Vault](./users-and-groups.md#tenant-vault). Also where you load or clear the [demo data](../getting-started/demo-data.md) | Admin |
-| **System Settings** | The mail server notifications are sent through, and the global Vault's address | Super Admin |
+The sidebar and the welcome page list the sections under four headings, **Workflows**, **Build**, **Access** and **Administration**, with **Dashboard** above them all. A heading whose sections are all hidden from you is hidden too. A Super Admin sees every section.
+
+| Group | Section | What it holds | Shown in the sidebar to |
+|---|---|---|---|
+|  | **Dashboard** | Live figures for runs, approvals and failures — see [Dashboard](./dashboard.md) | Admin, Developer, Requester, Approver |
+| Workflows | **Workflows** | Multi-step flows and their task templates | Developer, Reviewer, Requester, Admin |
+| Workflows | **Workflow Executions** | Workflow runs and their history | Admin, Developer, Requester, Approver |
+| Workflows | **Approvals** | Approval requests and their decisions | Admin, Developer, Requester, Approver |
+| Build | **Agent Skills** | Agent capabilities, cloned from Git repositories | Developer, Admin, Reviewer |
+| Build | **MCP Servers** | Tool servers the agent can call | Developer, Admin |
+| Build | **Tool Mocks** | Stand-ins that stub tools for draft workflow runs | Developer, Admin |
+| Build | **Knowledge Bases** | Wikis the LLM writes from your documents, for workflows to read | Developer, Admin, Reviewer |
+| Build | **Secrets** | Credentials for tools and repositories | Admin, Developer |
+| Access | **Users** | Accounts and their roles | Admin, Developer, Reviewer |
+| Access | **User Groups** | Named bundles that grant roles to several accounts at once | Admin, Developer, Reviewer |
+| Administration | **Tenants** | Tenant organizations | Super Admin |
+| Administration | **Tags** | The labels records are classified by | Admin, Developer |
+| Administration | **Audit Logs** | Tool calls, impersonation, granted authority, and sent mail | Admin |
+| Administration | **Admin Settings** | How failed sign-ins lock your tenant's accounts, whether everyone must use two-factor authentication, and your tenant's own Vault — see [Failed sign-ins](./users-and-groups.md#failed-sign-ins), [Two-factor authentication](./users-and-groups.md#requiring-it) and [The tenant's Vault](./users-and-groups.md#tenant-vault). Also where you load or clear the [demo data](../getting-started/demo-data.md) | Admin |
+| Administration | **System Settings** | The mail server notifications are sent through, and the global Vault's address | Super Admin |
 
 A section missing from your sidebar is one your roles cannot write to. Reads stay open, so a colleague can still send you a direct link to a record inside it — see [Roles and authorization](../concepts/authorization.md).
 

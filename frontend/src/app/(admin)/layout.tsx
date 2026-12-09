@@ -11,21 +11,23 @@
 import { ChevronLeft, ExternalLink, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useId, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { SidebarDrawer } from "@/components/ui/sidebar-drawer";
 import { SlidingIndicator } from "@/components/ui/sliding-indicator";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useT } from "@/i18n/provider";
-import { useVisibleAdminNavItems } from "@/lib/admin-nav";
+import { useVisibleAdminNavGroups } from "@/lib/admin-nav";
 import { Role, useHasRole } from "@/lib/roles";
 
 /**
  * The admin section's navigation link list, shared by the static desktop
  * sidebar and the mobile drawer so the two can't drift apart. Owns its own
  * item-ref map so each instance's sliding active indicator tracks its own DOM.
- * Takes the height left over by the header and footer and scrolls on its own
+ * Items are listed in their nav groups: each titled group gets a small heading,
+ * which the icon-only rail swaps for a divider between groups (keeping the
+ * title for screen readers). Takes the height left over by the header and footer and scrolls on its own
  * when the items outgrow it, so the footer link is never pushed off-screen.
  */
 function AdminNavList({
@@ -39,64 +41,87 @@ function AdminNavList({
 }) {
   const t = useT();
   const pathname = usePathname();
+  const idPrefix = useId();
   const itemMap = useRef<Map<string, HTMLElement | null>>(new Map());
-  const navItems = useVisibleAdminNavItems();
-  const activeKey = navItems.find((n) => pathname?.startsWith(n.href))?.href ?? null;
+  const navGroups = useVisibleAdminNavGroups();
+  const activeKey =
+    navGroups.flatMap((g) => g.items).find((n) => pathname?.startsWith(n.href))?.href ?? null;
 
   return (
-    <ul className="relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
-      {navItems.map((item) => {
-        const isActive = pathname?.startsWith(item.href);
+    <div className="relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
+      {navGroups.map((group, gi) => {
+        const headingId = `${idPrefix}-group-${gi}`;
         return (
-          <li
-            key={item.href}
-            ref={(el) => {
-              if (el) itemMap.current.set(item.href, el);
-              else itemMap.current.delete(item.href);
-            }}
-          >
-            <Tooltip label={t.maybe(item.label)} placement="right" disabled={!collapsed}>
-              <span className="block">
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  className={[
-                    "relative block rounded-xl px-3 py-2 text-sm transition-all duration-150",
-                    isActive
-                      ? "bg-accent-soft text-on-surface shadow-[inset_0_1px_0_var(--inner-top-highlight)]"
-                      : "text-on-surface-variant hover:bg-glass hover:text-on-surface",
-                  ].join(" ")}
-                >
-                  <span
-                    className={[
-                      "flex items-center gap-2.5",
-                      collapsed ? "justify-center" : "",
-                    ].join(" ")}
-                  >
-                    <item.icon
-                      size={18}
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                      className="shrink-0"
-                    />
-                    {!collapsed && t.maybe(item.label)}
-                  </span>
-                </Link>
+          <Fragment key={group.label ?? "top"}>
+            {gi > 0 && collapsed && <hr className="mx-2 mt-2 mb-1 border-glass-border" />}
+            {group.label && (
+              <span
+                id={headingId}
+                className={collapsed ? "sr-only" : "block px-3 pt-3 pb-1 text-label"}
+              >
+                {t.maybe(group.label)}
               </span>
-            </Tooltip>
-          </li>
+            )}
+            <ul
+              aria-labelledby={group.label ? headingId : undefined}
+              className="flex flex-col gap-1"
+            >
+              {group.items.map((item) => {
+                const isActive = pathname?.startsWith(item.href);
+                return (
+                  <li
+                    key={item.href}
+                    ref={(el) => {
+                      if (el) itemMap.current.set(item.href, el);
+                      else itemMap.current.delete(item.href);
+                    }}
+                  >
+                    <Tooltip label={t.maybe(item.label)} placement="right" disabled={!collapsed}>
+                      <span className="block">
+                        <Link
+                          href={item.href}
+                          onClick={onNavigate}
+                          className={[
+                            "relative block rounded-xl px-3 py-2 text-sm transition-all duration-150",
+                            isActive
+                              ? "bg-accent-soft text-on-surface shadow-[inset_0_1px_0_var(--inner-top-highlight)]"
+                              : "text-on-surface-variant hover:bg-glass hover:text-on-surface",
+                          ].join(" ")}
+                        >
+                          <span
+                            className={[
+                              "flex items-center gap-2.5",
+                              collapsed ? "justify-center" : "",
+                            ].join(" ")}
+                          >
+                            <item.icon
+                              size={18}
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                              className="shrink-0"
+                            />
+                            {!collapsed && t.maybe(item.label)}
+                          </span>
+                        </Link>
+                      </span>
+                    </Tooltip>
+                  </li>
+                );
+              })}
+            </ul>
+          </Fragment>
         );
       })}
-      <SlidingIndicator itemMap={itemMap} activeKey={activeKey} deps={[pathname]} />
-    </ul>
+      <SlidingIndicator itemMap={itemMap} activeKey={activeKey} deps={[pathname, collapsed]} />
+    </div>
   );
 }
 
 /**
  * Bottom-pinned link to the interactive API reference (`/api-doc`), opened in
  * a new tab. Visible only to admins and super admins (super_admin bypasses via
- * {@link useHasRole}, mirroring every role-gated entry in `adminNavItems`).
- * Kept out of `adminNavItems` deliberately: it isn't a route this section
+ * {@link useHasRole}, mirroring every role-gated entry in `adminNavGroups`).
+ * Kept out of `adminNavGroups` deliberately: it isn't a route this section
  * navigates into (no active-state highlighting applies) and must not appear
  * among the welcome page's quick-action cards.
  */

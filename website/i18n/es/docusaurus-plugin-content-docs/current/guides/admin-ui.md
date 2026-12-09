@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Interfaz de administración
 
-El área de administración es donde se crea, consulta y edita cada registro de A2Flow. Es un único marco, con una barra de aplicación en la parte superior y una barra lateral de secciones a la izquierda, y todas sus secciones funcionan igual: cuando aprendes a usar una lista, ya sabes usar las quince.
+El área de administración es donde se crea, consulta y edita cada registro de A2Flow. Es un único marco, con una barra de aplicación en la parte superior y una barra lateral de secciones a la izquierda, y todas sus secciones funcionan igual: cuando aprendes a usar una lista, ya sabes usar las dieciséis.
 
 ## Página de bienvenida {#welcome-page}
 
@@ -18,24 +18,26 @@ La ruta de navegación situada sobre cada título refleja ese recorrido (`Inicio
 
 ## Las secciones {#the-sections}
 
-| Sección | Qué contiene | Se muestra en la barra lateral a |
-|---|---|---|
-| **Panel** | Cifras en vivo de ejecuciones, aprobaciones y fallos: consulta [Panel](./dashboard.md) | Administrador, Desarrollador, Solicitante, Aprobador |
-| **Tenants** | Organizaciones tenant | Superadministrador |
-| **Usuarios** | Cuentas y sus roles | Administrador, Desarrollador |
-| **Grupos de usuarios** | Conjuntos con nombre que conceden roles a varias cuentas a la vez | Administrador, Desarrollador |
-| **Etiquetas** | Las etiquetas con las que se clasifican los registros | Administrador, Desarrollador |
-| **Secretos** | Credenciales para herramientas y repositorios | Administrador, Desarrollador |
-| **Skills de agente** | Capacidades de los agentes, clonadas desde repositorios Git | Desarrollador, Administrador |
-| **Bases de conocimiento** | Wikis que el LLM escribe a partir de tus documentos para que los consulten los flujos de trabajo | Desarrollador, Administrador, Revisor |
-| **Servidores MCP** | Servidores de herramientas a los que el agente puede llamar | Desarrollador, Administrador |
-| **Mocks de herramientas** | Sustitutos que simulan herramientas en las ejecuciones de flujos de trabajo en borrador | Desarrollador, Administrador |
-| **Flujos de trabajo** | Flujos de varios pasos y sus plantillas de tareas | Desarrollador, Solicitante, Administrador |
-| **Ejecuciones de flujos de trabajo** | Las ejecuciones de los flujos de trabajo y su historial | Todos los que han iniciado sesión |
-| **Aprobaciones** | Solicitudes de aprobación y sus decisiones | Todos los que han iniciado sesión |
-| **Registros de auditoría** | Llamadas a herramientas, suplantaciones, autoridad concedida y correos enviados | Administrador, Superadministrador |
-| **Configuración de administrador** | Cómo bloquean los inicios de sesión fallidos las cuentas de tu tenant, si todos deben usar la autenticación en dos pasos, y el Vault propio de tu tenant: consulta [Inicios de sesión fallidos](./users-and-groups.md#failed-sign-ins), [Autenticación en dos pasos](./users-and-groups.md#requiring-it) y [El Vault del tenant](./users-and-groups.md#tenant-vault). También es donde cargas o borras los [datos de demostración](../getting-started/demo-data.md) | Administrador |
-| **Configuración del sistema** | El servidor de correo por el que se envían las notificaciones y la dirección del Vault global | Superadministrador |
+La barra lateral y la página de bienvenida agrupan las secciones bajo cuatro encabezados, **Flujos de trabajo**, **Construcción**, **Acceso** y **Administración**, con **Panel** encima de todos ellos. Un encabezado cuyas secciones están todas ocultas para ti también se oculta. Un Superadministrador ve todas las secciones.
+
+| Grupo | Sección | Qué contiene | Se muestra en la barra lateral a |
+|---|---|---|---|
+|  | **Panel** | Cifras en vivo de ejecuciones, aprobaciones y fallos: consulta [Panel](./dashboard.md) | Administrador, Desarrollador, Solicitante, Aprobador |
+| Flujos de trabajo | **Flujos de trabajo** | Flujos de varios pasos y sus plantillas de tareas | Desarrollador, Revisor, Solicitante, Administrador |
+| Flujos de trabajo | **Ejecuciones de flujos de trabajo** | Las ejecuciones de los flujos de trabajo y su historial | Administrador, Desarrollador, Solicitante, Aprobador |
+| Flujos de trabajo | **Aprobaciones** | Solicitudes de aprobación y sus decisiones | Administrador, Desarrollador, Solicitante, Aprobador |
+| Construcción | **Skills de agente** | Capacidades de los agentes, clonadas desde repositorios Git | Desarrollador, Administrador, Revisor |
+| Construcción | **Servidores MCP** | Servidores de herramientas a los que el agente puede llamar | Desarrollador, Administrador |
+| Construcción | **Mocks de herramientas** | Sustitutos que simulan herramientas en las ejecuciones de flujos de trabajo en borrador | Desarrollador, Administrador |
+| Construcción | **Bases de conocimiento** | Wikis que el LLM escribe a partir de tus documentos para que los consulten los flujos de trabajo | Desarrollador, Administrador, Revisor |
+| Construcción | **Secretos** | Credenciales para herramientas y repositorios | Administrador, Desarrollador |
+| Acceso | **Usuarios** | Cuentas y sus roles | Administrador, Desarrollador, Revisor |
+| Acceso | **Grupos de usuarios** | Conjuntos con nombre que conceden roles a varias cuentas a la vez | Administrador, Desarrollador, Revisor |
+| Administración | **Tenants** | Organizaciones tenant | Superadministrador |
+| Administración | **Etiquetas** | Las etiquetas con las que se clasifican los registros | Administrador, Desarrollador |
+| Administración | **Registros de auditoría** | Llamadas a herramientas, suplantaciones, autoridad concedida y correos enviados | Administrador |
+| Administración | **Configuración de administrador** | Cómo bloquean los inicios de sesión fallidos las cuentas de tu tenant, si todos deben usar la autenticación en dos pasos, y el Vault propio de tu tenant: consulta [Inicios de sesión fallidos](./users-and-groups.md#failed-sign-ins), [Autenticación en dos pasos](./users-and-groups.md#requiring-it) y [El Vault del tenant](./users-and-groups.md#tenant-vault). También es donde cargas o borras los [datos de demostración](../getting-started/demo-data.md) | Administrador |
+| Administración | **Configuración del sistema** | El servidor de correo por el que se envían las notificaciones y la dirección del Vault global | Superadministrador |
 
 Si una sección no aparece en tu barra lateral, es que tus roles no pueden escribir en ella. La lectura sigue abierta, así que un compañero aún puede enviarte un enlace directo a un registro de esa sección: consulta [Roles y autorización](../concepts/authorization.md).
 

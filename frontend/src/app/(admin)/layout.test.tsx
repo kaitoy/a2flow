@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { User } from "@/lib/api";
 import type { Role } from "@/lib/roles";
@@ -34,14 +35,19 @@ function authState(roles: Role[]): Partial<RootState> {
   };
 }
 
+/** Render the layout for a signed-in user holding the given roles. */
+function renderAs(roles: Role[]) {
+  render(
+    <AdminLayout>
+      <div />
+    </AdminLayout>,
+    { preloadedState: authState(roles) }
+  );
+}
+
 describe("AdminLayout", () => {
   it("shows the API Docs link for an admin, opening /api-doc in a new tab", () => {
-    render(
-      <AdminLayout>
-        <div />
-      </AdminLayout>,
-      { preloadedState: authState(["admin"]) }
-    );
+    renderAs(["admin"]);
     const link = screen.getByRole("link", { name: /API Docs/ });
     expect(link).toHaveAttribute("href", "/api-doc");
     expect(link).toHaveAttribute("target", "_blank");
@@ -49,35 +55,50 @@ describe("AdminLayout", () => {
   });
 
   it("shows the API Docs link for a super_admin", () => {
-    render(
-      <AdminLayout>
-        <div />
-      </AdminLayout>,
-      { preloadedState: authState(["super_admin"]) }
-    );
+    renderAs(["super_admin"]);
     expect(screen.getByRole("link", { name: /API Docs/ })).toBeInTheDocument();
   });
 
   it.each(["developer", "requester", "approver"] as const)(
     "hides the API Docs link from a %s",
     (role) => {
-      render(
-        <AdminLayout>
-          <div />
-        </AdminLayout>,
-        { preloadedState: authState([role]) }
-      );
+      renderAs([role]);
       expect(screen.queryByRole("link", { name: /API Docs/ })).not.toBeInTheDocument();
     }
   );
 
-  it("still renders regular nav items alongside the footer", () => {
-    render(
-      <AdminLayout>
-        <div />
-      </AdminLayout>,
-      { preloadedState: authState(["admin"]) }
+  it("groups a super_admin's nav items under headed lists", () => {
+    renderAs(["super_admin"]);
+    for (const name of ["Workflows", "Build", "Access", "Administration"]) {
+      expect(screen.getByRole("list", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("list", { name: "Access" })).toContainElement(
+      screen.getByRole("link", { name: /User Groups/ })
     );
+  });
+
+  it("drops groups left empty by the user's roles", () => {
+    renderAs(["requester"]);
+    expect(screen.getByRole("list", { name: "Workflows" })).toBeInTheDocument();
+    for (const name of ["Build", "Access", "Administration"]) {
+      expect(screen.queryByRole("list", { name })).not.toBeInTheDocument();
+      expect(screen.queryByText(name)).not.toBeInTheDocument();
+    }
+  });
+
+  it("draws dividers only between groups in the collapsed rail, keeping group names for screen readers", async () => {
+    // A reviewer cannot see Dashboard, so Workflows is the first group shown.
+    renderAs(["reviewer"]);
+    await userEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(document.querySelectorAll("hr")).toHaveLength(2);
+    expect(screen.getByRole("list", { name: "Workflows" }).previousElementSibling).toHaveClass(
+      "sr-only"
+    );
+    expect(screen.getByRole("list", { name: "Access" })).toBeInTheDocument();
+  });
+
+  it("still renders regular nav items alongside the footer", () => {
+    renderAs(["admin"]);
     expect(screen.getByRole("link", { name: /Users/ })).toBeInTheDocument();
   });
 });

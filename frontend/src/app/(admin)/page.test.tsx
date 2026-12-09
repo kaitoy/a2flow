@@ -40,6 +40,19 @@ describe("AdminPage (welcome)", () => {
     );
   });
 
+  it("lays a super admin's cards out under group headings", () => {
+    render(<AdminPage />, { preloadedState: authState(["super_admin"]) });
+    for (const name of ["Workflows", "Build", "Access", "Administration"]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
+    }
+  });
+
+  it("omits the heading of a group the user can see nothing in", () => {
+    render(<AdminPage />, { preloadedState: authState(["requester"]) });
+    expect(screen.getByRole("heading", { level: 2, name: "Workflows" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Administration" })).not.toBeInTheDocument();
+  });
+
   it("hides the chat card from a non-super-admin", () => {
     render(<AdminPage />, { preloadedState: authState([]) });
     expect(screen.queryByRole("link", { name: /Start chat/ })).not.toBeInTheDocument();
@@ -54,7 +67,7 @@ describe("AdminPage (welcome)", () => {
     expect(screen.getByRole("link", { name: /Users/ })).toHaveAttribute("href", "/users");
   });
 
-  it("never renders an API Docs card (it's a sidebar-only footer link, not an adminNavItems entry)", () => {
+  it("never renders an API Docs card (it's a sidebar-only footer link, not an adminNavGroups entry)", () => {
     render(<AdminPage />, { preloadedState: authState(["super_admin"]) });
     expect(screen.queryByRole("link", { name: /API Docs/ })).not.toBeInTheDocument();
   });

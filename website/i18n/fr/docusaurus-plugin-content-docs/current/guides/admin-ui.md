@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Interface d'administration
 
-C'est dans l'espace d'administration que tout enregistrement d'A2Flow se crée, se consulte et se modifie. Il tient dans un cadre unique, avec une barre d'application en haut et une barre latérale de sections à gauche, et toutes ses sections fonctionnent de la même façon : une fois que vous savez utiliser une liste, vous savez utiliser les quinze.
+C'est dans l'espace d'administration que tout enregistrement d'A2Flow se crée, se consulte et se modifie. Il tient dans un cadre unique, avec une barre d'application en haut et une barre latérale de sections à gauche, et toutes ses sections fonctionnent de la même façon : une fois que vous savez utiliser une liste, vous savez utiliser les seize.
 
 ## Page de bienvenue {#welcome-page}
 
@@ -18,24 +18,26 @@ Le fil d'Ariane au-dessus de chaque titre reflète ce parcours, par exemple `Acc
 
 ## Les sections {#the-sections}
 
-| Section | Contenu | Affichée dans la barre latérale pour |
-|---|---|---|
-| **Tableau de bord** | Les chiffres en direct des exécutions, des approbations et des échecs : voir [Tableau de bord](./dashboard.md) | Administrateur, Développeur, Demandeur, Approbateur |
-| **Tenants** | Les organisations de tenants | Super administrateur |
-| **Utilisateurs** | Les comptes et leurs rôles | Administrateur, Développeur |
-| **Groupes d'utilisateurs** | Des ensembles nommés qui accordent des rôles à plusieurs comptes à la fois | Administrateur, Développeur |
-| **Étiquettes** | Les libellés qui servent à classer les enregistrements | Administrateur, Développeur |
-| **Secrets** | Les identifiants des outils et des dépôts | Administrateur, Développeur |
-| **Compétences d'agent** | Les capacités des agents, clonées depuis des dépôts Git | Développeur, Administrateur |
-| **Bases de connaissances** | Des wikis que le LLM rédige à partir de vos documents, et que les workflows consultent | Développeur, Administrateur, Relecteur |
-| **Serveurs MCP** | Les serveurs d'outils que l'agent peut appeler | Développeur, Administrateur |
-| **Simulacres d'outils** | Des substituts qui simulent des outils pour les exécutions de workflows en brouillon | Développeur, Administrateur |
-| **Workflows** | Les flux en plusieurs étapes et leurs modèles de tâches | Développeur, Demandeur, Administrateur |
-| **Exécutions de workflows** | Les exécutions de workflows et leur historique | Toute personne connectée |
-| **Approbations** | Les demandes d'approbation et leurs décisions | Toute personne connectée |
-| **Journaux d'audit** | Les appels d'outils, les emprunts d'identité, l'autorité accordée et les e-mails envoyés | Administrateur, Super administrateur |
-| **Paramètres administrateur** | La façon dont les échecs de connexion verrouillent les comptes de votre tenant, si tout le monde doit utiliser l'authentification à deux facteurs, et le Vault propre à votre tenant : voir [Échecs de connexion](./users-and-groups.md#failed-sign-ins), [Authentification à deux facteurs](./users-and-groups.md#requiring-it) et [Le Vault du tenant](./users-and-groups.md#tenant-vault). C'est aussi là que vous chargez ou effacez les [données de démonstration](../getting-started/demo-data.md) | Administrateur |
-| **Paramètres système** | Le serveur de messagerie par lequel partent les notifications, et l'adresse du Vault global | Super administrateur |
+La barre latérale et la page d'accueil rangent les sections sous quatre intitulés, **Workflows**, **Conception**, **Accès** et **Administration**, avec le **Tableau de bord** au-dessus de tous. Un intitulé dont toutes les sections vous sont masquées est masqué lui aussi. Un Super administrateur voit toutes les sections.
+
+| Groupe | Section | Contenu | Affichée dans la barre latérale pour |
+|---|---|---|---|
+|  | **Tableau de bord** | Les chiffres en direct des exécutions, des approbations et des échecs : voir [Tableau de bord](./dashboard.md) | Administrateur, Développeur, Demandeur, Approbateur |
+| Workflows | **Workflows** | Les flux en plusieurs étapes et leurs modèles de tâches | Développeur, Relecteur, Demandeur, Administrateur |
+| Workflows | **Exécutions de workflows** | Les exécutions de workflows et leur historique | Administrateur, Développeur, Demandeur, Approbateur |
+| Workflows | **Approbations** | Les demandes d'approbation et leurs décisions | Administrateur, Développeur, Demandeur, Approbateur |
+| Conception | **Compétences d'agent** | Les capacités des agents, clonées depuis des dépôts Git | Développeur, Administrateur, Relecteur |
+| Conception | **Serveurs MCP** | Les serveurs d'outils que l'agent peut appeler | Développeur, Administrateur |
+| Conception | **Simulacres d'outils** | Des substituts qui simulent des outils pour les exécutions de workflows en brouillon | Développeur, Administrateur |
+| Conception | **Bases de connaissances** | Des wikis que le LLM rédige à partir de vos documents, et que les workflows consultent | Développeur, Administrateur, Relecteur |
+| Conception | **Secrets** | Les identifiants des outils et des dépôts | Administrateur, Développeur |
+| Accès | **Utilisateurs** | Les comptes et leurs rôles | Administrateur, Développeur, Relecteur |
+| Accès | **Groupes d'utilisateurs** | Des ensembles nommés qui accordent des rôles à plusieurs comptes à la fois | Administrateur, Développeur, Relecteur |
+| Administration | **Tenants** | Les organisations de tenants | Super administrateur |
+| Administration | **Étiquettes** | Les libellés qui servent à classer les enregistrements | Administrateur, Développeur |
+| Administration | **Journaux d'audit** | Les appels d'outils, les emprunts d'identité, l'autorité accordée et les e-mails envoyés | Administrateur |
+| Administration | **Paramètres administrateur** | La façon dont les échecs de connexion verrouillent les comptes de votre tenant, si tout le monde doit utiliser l'authentification à deux facteurs, et le Vault propre à votre tenant : voir [Échecs de connexion](./users-and-groups.md#failed-sign-ins), [Authentification à deux facteurs](./users-and-groups.md#requiring-it) et [Le Vault du tenant](./users-and-groups.md#tenant-vault). C'est aussi là que vous chargez ou effacez les [données de démonstration](../getting-started/demo-data.md) | Administrateur |
+| Administration | **Paramètres système** | Le serveur de messagerie par lequel partent les notifications, et l'adresse du Vault global | Super administrateur |
 
 Une section absente de votre barre latérale est une section dans laquelle vos rôles ne permettent pas d'écrire. La lecture reste ouverte : un collègue peut donc toujours vous envoyer un lien direct vers un enregistrement qu'elle contient. Voir [Rôles et autorisations](../concepts/authorization.md).
 

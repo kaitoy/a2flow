@@ -4,10 +4,10 @@
 import { type LucideIcon, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useT } from "@/i18n/provider";
-import { type AdminNavItem, useVisibleAdminNavItems } from "@/lib/admin-nav";
+import { type AdminNavGroup, type AdminNavItem, useVisibleAdminNavGroups } from "@/lib/admin-nav";
 import { Role, useHasRole } from "@/lib/roles";
 
-/** The chat card, shown first and only to `super_admin`; the admin destinations follow it. */
+/** The chat card, shown only to `super_admin`, always first in the untitled leading group. */
 const CHAT_CARD: AdminNavItem = {
   href: "/sessions/new",
   label: "admin.startChat",
@@ -18,16 +18,18 @@ const CHAT_CARD: AdminNavItem = {
 /**
  * Welcome page shown at `/`. Renders inside the admin shell (sidebar +
  * app bar) and greets the user with quick-action cards that link to the chat
- * and each admin section the user's roles allow. This is the landing page
+ * and each admin section the user's roles allow, laid out in the same headed
+ * groups as the sidebar. This is the landing page
  * reached from `/`, after login, and by clicking the A2Flow logo.
  */
 export default function AdminPage() {
   const t = useT();
   const isSuperAdmin = useHasRole(Role.SUPER_ADMIN);
-  const cards: AdminNavItem[] = [
-    ...(isSuperAdmin ? [CHAT_CARD] : []),
-    ...useVisibleAdminNavItems(),
-  ];
+  const visible = useVisibleAdminNavGroups();
+  const untitled = visible.find((g) => g.label === null)?.items ?? [];
+  const groups: AdminNavGroup[] = isSuperAdmin
+    ? [{ label: null, items: [CHAT_CARD, ...untitled] }, ...visible.filter((g) => g.label !== null)]
+    : visible;
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-10">
@@ -40,9 +42,16 @@ export default function AdminPage() {
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => (
-          <WelcomeCard key={card.href} {...card} />
+      <div className="flex flex-col gap-8">
+        {groups.map((group) => (
+          <section key={group.label ?? "top"}>
+            {group.label && <h2 className="mb-3 text-label">{t.maybe(group.label)}</h2>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {group.items.map((card) => (
+                <WelcomeCard key={card.href} {...card} />
+              ))}
+            </div>
+          </section>
         ))}
       </div>
     </div>
