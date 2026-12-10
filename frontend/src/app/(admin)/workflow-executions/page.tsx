@@ -38,7 +38,7 @@ import {
   type Tag,
   type WorkflowExecution,
 } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 
 const LIMIT = 20;
 
@@ -243,7 +243,7 @@ export default function WorkflowExecutionsPage() {
     reload,
   } = useTableQuery<WorkflowExecution>(listWorkflowExecutions, { limit: LIMIT });
   const [confirmTarget, setConfirmTarget] = useState<{ id: string; name: string } | null>(null);
-  const isAdmin = useHasRole(Role.ADMIN);
+  const isAdmin = useCanWrite(Role.ADMIN);
   const canViewPrompt = useHasRole(Role.ADMIN, Role.DEVELOPER, Role.REVIEWER);
 
   function handleDelete(id: string, name: string) {

@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import { createAgentSkill, setAgentSkillTags } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -31,7 +31,7 @@ export default function NewAgentSkillPage() {
   const t = useT();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
 
   // Tags live outside the form state: the picker is a controlled
   // multi-select rather than a registered input.

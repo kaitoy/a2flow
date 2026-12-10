@@ -29,7 +29,7 @@ import { zUserGroupCreate } from "@/generated/api/zod.gen";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import { createUserGroup, setUserGroupTags } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -48,7 +48,7 @@ export default function NewUserGroupPage() {
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const isSuperAdminViewer = useHasRole(Role.SUPER_ADMIN);
-  const canEdit = useHasRole(Role.ADMIN);
+  const canEdit = useCanWrite(Role.ADMIN);
   const selectedTenantId = useAppSelector((s) => s.auth.selectedTenantId);
   // A plain admin's own tenant is applied server-side regardless, so only a
   // super admin's app-bar selection is ever meaningful here.

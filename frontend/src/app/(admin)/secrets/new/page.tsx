@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import { createSecret, setSecretTags } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -34,7 +34,7 @@ export default function NewSecretPage() {
   const t = useT();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.ADMIN, Role.DEVELOPER);
   // Only an admin may write a Vault secret; anyone else creates a local one.
   const vaultAllowed = useHasRole(Role.ADMIN);
 

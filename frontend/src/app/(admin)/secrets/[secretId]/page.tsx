@@ -35,7 +35,7 @@ import {
   updateSecret,
 } from "@/lib/api";
 import { sameIds } from "@/lib/ids";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -63,7 +63,7 @@ export default function SecretDetailPage() {
   const { secretId } = useParams<{ secretId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canWriteSecrets = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canWriteSecrets = useCanWrite(Role.ADMIN, Role.DEVELOPER);
   const isAdmin = useHasRole(Role.ADMIN);
   // The stored type, not the watched one: a developer may not edit a Vault
   // secret at all, and cannot switch a local one to Vault in the form.

@@ -31,7 +31,7 @@ import { useTags } from "@/hooks/useTags";
 import { useT } from "@/i18n/provider";
 import type { Translator } from "@/i18n/translate";
 import { deleteMcpToolMock, listMcpServers, listMcpToolMocks, type McpToolMock } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 
 const LIMIT = 20;
 /** Upper bound used to fetch the MCP server registry for the Server column. */
@@ -100,7 +100,7 @@ function buildColumns(
 
 export default function McpToolMocksPage() {
   const t = useT();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const {
     rows,
     loading,

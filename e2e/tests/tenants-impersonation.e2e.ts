@@ -161,6 +161,12 @@ describe("acting as a tenant", () => {
     await expect(row(screen, tag.name)).toContainText(tenant.displayName, { timeout: 15_000 });
     await filterList(screen, "name", defaultTag.name);
     await expect(row(screen, defaultTag.name)).toContainText("Default", { timeout: 15_000 });
+    // Read-only: no Add button, and a detail page without Save or Delete.
+    await expect(screen.getByTestId("admin-page-header-add")).toHaveCount(0);
+    await row(screen, defaultTag.name).getByTestId("tag-link").click();
+    await expect(screen.getByTestId("tag-name")).toHaveCount(0, { timeout: 15_000 });
+    await expect(screen.getByTestId("tag-save")).toHaveCount(0);
+    await expect(screen.getByTestId("tag-delete")).toHaveCount(0);
 
     const all = root.inTenant("__all__");
     expect((await all.raw("POST", "/tags", { name: uniq("e2e-tag") })).status).toBe(403);

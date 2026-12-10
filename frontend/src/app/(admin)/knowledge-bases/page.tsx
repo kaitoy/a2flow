@@ -29,14 +29,14 @@ import { useTableQuery } from "@/hooks/useTableQuery";
 import { useTags } from "@/hooks/useTags";
 import { useT } from "@/i18n/provider";
 import { deleteKnowledgeBase, type KnowledgeBase, listKnowledgeBases } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 
 const LIMIT = 20;
 
 /** Admin page listing the tenant's knowledge bases. */
 export default function KnowledgeBasesPage() {
   const t = useT();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const {
     rows,
     loading,

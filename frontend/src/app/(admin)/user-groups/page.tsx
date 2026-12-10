@@ -31,7 +31,7 @@ import { useTableQuery } from "@/hooks/useTableQuery";
 import { useTags } from "@/hooks/useTags";
 import { useT } from "@/i18n/provider";
 import { deleteUserGroup, listUserGroups, type Tag, type UserGroup } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 
 const LIMIT = 20;
 
@@ -77,7 +77,7 @@ function buildColumns(
 
 export default function UserGroupsPage() {
   const t = useT();
-  const canEdit = useHasRole(Role.ADMIN);
+  const canEdit = useCanWrite(Role.ADMIN);
   const {
     rows,
     loading,

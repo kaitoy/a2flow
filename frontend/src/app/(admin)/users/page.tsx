@@ -52,7 +52,7 @@ import {
   type UserGroup,
 } from "@/lib/api";
 import { canImpersonate, persistImpersonatedUserId } from "@/lib/impersonation";
-import { Role, roleLabel, useHasRole } from "@/lib/roles";
+import { Role, roleLabel, useCanWrite, useHasRole } from "@/lib/roles";
 import { setMe } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
@@ -222,6 +222,8 @@ export default function UsersPage() {
   // matters below `isSuperAdmin` has already been checked first, so here it
   // can only mean "genuinely holds admin, not super_admin".
   const isAdmin = useHasRole(Role.ADMIN);
+  // Deleting and adding are writes, refused under All tenants; impersonating is not.
+  const canWrite = useCanWrite(Role.ADMIN);
 
   function handleDelete(id: string, name: string) {
     setConfirmTarget({ id, name });
@@ -278,7 +280,9 @@ export default function UsersPage() {
                     onClick={() => handleImpersonate(user.id, user.username)}
                   />
                 )}
-                <DeleteIconButton onClick={() => handleDelete(user.id, user.username)} />
+                {canWrite && (
+                  <DeleteIconButton onClick={() => handleDelete(user.id, user.username)} />
+                )}
               </div>
             ),
           },
@@ -297,7 +301,7 @@ export default function UsersPage() {
       <AdminPageHeader
         title={t("common.users")}
         icon={UsersIcon}
-        addHref={isAdmin ? "/users/new" : undefined}
+        addHref={canWrite ? "/users/new" : undefined}
         addLabel={t("users.addUser")}
         onRefresh={reload}
         refreshing={loading || refreshing}

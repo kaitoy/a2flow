@@ -29,7 +29,7 @@ import { zUserCreate } from "@/generated/api/zod.gen";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import { createUser, setUserGroups } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -48,7 +48,7 @@ export default function NewUserPage() {
   // is platform-scoped and can never be a member, so the picker is hidden then.
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const isSuperAdminViewer = useHasRole(Role.SUPER_ADMIN);
-  const canEdit = useHasRole(Role.ADMIN);
+  const canEdit = useCanWrite(Role.ADMIN);
   const selectedTenantId = useAppSelector((s) => s.auth.selectedTenantId);
   const targetIsSuperAdmin = roles.includes(Role.SUPER_ADMIN);
   // A plain admin's own tenant is applied server-side regardless of what's

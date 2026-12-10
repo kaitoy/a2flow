@@ -27,7 +27,7 @@ import {
   type WorkflowTaskTemplate,
 } from "@/lib/api";
 import { toBindings } from "@/lib/mcp-tool-options";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -57,7 +57,7 @@ export default function NewWorkflowTaskTemplatePage() {
   const { workflowId } = useParams<{ workflowId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const [candidates, setCandidates] = useState<WorkflowTaskTemplate[]>([]);
 
   const save = useAsyncAction({ showDone: false });

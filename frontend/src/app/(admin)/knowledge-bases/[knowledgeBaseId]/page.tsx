@@ -39,7 +39,7 @@ import {
   updateKnowledgeBase,
 } from "@/lib/api";
 import { sameIds } from "@/lib/ids";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -57,7 +57,7 @@ export default function KnowledgeBaseDetailPage() {
   const { knowledgeBaseId } = useParams<{ knowledgeBaseId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const isAllTenantsView = useIsAllTenantsView();
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);

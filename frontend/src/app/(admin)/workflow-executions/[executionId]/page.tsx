@@ -33,7 +33,7 @@ import {
   type WorkflowExecution,
 } from "@/lib/api";
 import { EMPTY_VALUE } from "@/lib/read-only-display";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { resolveTagColor } from "@/lib/tag-palette";
 
 /**
@@ -65,7 +65,7 @@ export default function WorkflowExecutionDetailPage() {
   const [userName, setUserName] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditMetaProps | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const isAdmin = useHasRole(Role.ADMIN);
+  const isAdmin = useCanWrite(Role.ADMIN);
   // The backend blanks a run's prompt for anyone else, so the row would be empty.
   const canViewPrompt = useHasRole(Role.ADMIN, Role.DEVELOPER, Role.REVIEWER);
   const isAllTenantsView = useIsAllTenantsView();

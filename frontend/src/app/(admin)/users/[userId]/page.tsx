@@ -57,7 +57,7 @@ import {
 import { sameIds } from "@/lib/ids";
 import { canImpersonate, persistImpersonatedUserId } from "@/lib/impersonation";
 import { EMPTY_VALUE, formatFlag } from "@/lib/read-only-display";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { setMe } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
@@ -147,7 +147,7 @@ export default function UserDetailPage() {
   // Admin is exactly what `UserService.update`/`delete` require to act on
   // another user; its self-service exemption covers only `avatarConfig`, which
   // this form never sends.
-  const canEdit = isAdmin;
+  const canEdit = useCanWrite(Role.ADMIN);
   const viewer = useAppSelector((s) => s.auth.user);
   const selectedTenantId = useAppSelector((s) => s.auth.selectedTenantId);
   const tenantLocked = originalTenantId !== null;

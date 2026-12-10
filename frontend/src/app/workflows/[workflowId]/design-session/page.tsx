@@ -39,7 +39,7 @@ import {
   type Workflow,
   type WorkflowTaskTemplate,
 } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { clearError } from "@/store/chatSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
@@ -76,7 +76,7 @@ function DesignSessionView({
 }) {
   const t = useT();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const currentUser = useAppSelector((s) => s.auth.user);
   const generatePrompt = useAsyncAction({ showDone: false });
   const [diffOpen, setDiffOpen] = useState(false);

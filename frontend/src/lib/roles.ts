@@ -7,6 +7,7 @@
  */
 
 import { Role } from "@/generated/api/types.gen";
+import { useIsAllTenantsView } from "@/hooks/useIsAllTenantsView";
 import type { MessageKey } from "@/i18n/messages/en";
 import { getActiveTranslator } from "@/i18n/translate";
 import type { User } from "@/lib/api";
@@ -79,4 +80,19 @@ export function hasRole(user: User | null | undefined, ...roles: Role[]): boolea
 export function useHasRole(...roles: Role[]): boolean {
   const user = useAppSelector((s) => s.auth.user);
   return hasRole(user, ...roles);
+}
+
+/**
+ * React hook returning whether the signed-in user may *write* where any of the
+ * given roles may: they hold one, and they are not browsing **All tenants**.
+ *
+ * A Super Admin's All tenants selection is read-only — the backend refuses
+ * every write and agent call made under it — so the pages it reaches render as
+ * they would for a reader: no Add button, no row actions, and read-only detail
+ * forms. Gate reads on {@link useHasRole} and writes on this.
+ */
+export function useCanWrite(...roles: Role[]): boolean {
+  const holds = useHasRole(...roles);
+  const allTenants = useIsAllTenantsView();
+  return holds && !allTenants;
 }

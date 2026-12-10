@@ -70,7 +70,7 @@ import {
   type WorkflowStatus,
 } from "@/lib/api";
 import { sameIds } from "@/lib/ids";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import {
   canExecuteWorkflow,
   formatWorkflowStatusLabel,
@@ -184,12 +184,13 @@ export default function WorkflowDetailPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const isSuperAdmin = useHasRole(Role.SUPER_ADMIN);
-  const canRun = useHasRole(Role.REQUESTER, Role.DEVELOPER);
-  const canEdit = useHasRole(Role.DEVELOPER);
-  const canPublish = useHasRole(Role.REVIEWER);
+  const canRun = useCanWrite(Role.REQUESTER, Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
+  const canPublish = useCanWrite(Role.REVIEWER);
   const canViewDesign = useHasRole(Role.DEVELOPER, Role.REVIEWER);
   const canViewTemplates = useHasRole(Role.REQUESTER, Role.DEVELOPER, Role.REVIEWER);
   const canViewPrompt = useHasRole(Role.ADMIN, Role.DEVELOPER, Role.REVIEWER);
+  const canEditNotes = useCanWrite(Role.ADMIN, Role.DEVELOPER, Role.REVIEWER);
   const isAllTenantsView = useIsAllTenantsView();
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
@@ -737,13 +738,15 @@ export default function WorkflowDetailPage() {
               htmlFor="internalNotes"
               label={t("workflows.internalNotes")}
               action={
-                <ActionIconButton
-                  icon={Save}
-                  label={t("workflows.saveInternalNotes")}
-                  onClick={handleSaveNotes}
-                  disabled={notes === savedNotes || saveNotes.inFlight}
-                  spinning={saveNotes.inFlight}
-                />
+                canEditNotes && (
+                  <ActionIconButton
+                    icon={Save}
+                    label={t("workflows.saveInternalNotes")}
+                    onClick={handleSaveNotes}
+                    disabled={notes === savedNotes || saveNotes.inFlight}
+                    spinning={saveNotes.inFlight}
+                  />
+                )
               }
             >
               <Textarea
@@ -751,6 +754,7 @@ export default function WorkflowDetailPage() {
                 rows={3}
                 maxLength={10000}
                 placeholder={t("workflows.eGWhyAVersionWasRestored")}
+                readOnly={!canEditNotes}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />

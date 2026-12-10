@@ -42,7 +42,7 @@ import {
   type McpServer,
 } from "@/lib/api";
 import { buildPrefillHref } from "@/lib/mcp-registry-prefill";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 
 const LIMIT = 20;
 
@@ -110,7 +110,7 @@ function buildColumns(
 
 export default function McpServersPage() {
   const t = useT();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const {
     rows,
     loading,

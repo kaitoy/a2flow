@@ -37,7 +37,7 @@ import {
   type WorkflowTaskTemplate,
 } from "@/lib/api";
 import { askingValues, bindingToValue, exemptValues, toBindings } from "@/lib/mcp-tool-options";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -84,7 +84,7 @@ export default function WorkflowTaskTemplateDetailPage() {
   const { workflowId, templateId } = useParams<{ workflowId: string; templateId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);

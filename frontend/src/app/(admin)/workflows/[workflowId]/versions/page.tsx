@@ -24,7 +24,7 @@ import {
   type SortSpec,
   type WorkflowVersion,
 } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -106,7 +106,7 @@ export default function WorkflowVersionsPage() {
   const { workflowId } = useParams<{ workflowId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canRestore = useHasRole(Role.DEVELOPER);
+  const canRestore = useCanWrite(Role.DEVELOPER);
   const canViewPrompt = useHasRole(Role.ADMIN, Role.DEVELOPER, Role.REVIEWER);
   const [versions, setVersions] = useState<WorkflowVersion[]>([]);
   const [loading, setLoading] = useState(false);

@@ -38,7 +38,7 @@ import { useTenantNames, useUserNames } from "@/hooks/useNames";
 import { useTableQuery } from "@/hooks/useTableQuery";
 import { useT } from "@/i18n/provider";
 import { deleteTag, listTags, type Tag } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { resolveTagColor, tagColorLabel } from "@/lib/tag-palette";
 
 const LIMIT = 20;
@@ -109,7 +109,7 @@ function buildColumns(
 
 export default function TagsPage() {
   const t = useT();
-  const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.ADMIN, Role.DEVELOPER);
   const isAdmin = useHasRole(Role.ADMIN);
   const {
     rows,

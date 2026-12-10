@@ -29,7 +29,7 @@ import {
   type SortSpec,
   type WorkflowTaskTemplate,
 } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 
 /**
  * Upper bound (the backend maximum) used to fetch every template in one go.
@@ -163,7 +163,7 @@ export default function WorkflowTaskTemplatesPage() {
   const t = useT();
   const { workflowId } = useParams<{ workflowId: string }>();
   const router = useRouter();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
   const [templates, setTemplates] = useState<WorkflowTaskTemplate[]>([]);
   const [loading, setLoading] = useState(false);
   const [sort, setSort] = useState<SortSpec | null>(null);

@@ -34,7 +34,7 @@ import {
   type TagColor,
   updateTag,
 } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { DEFAULT_TAG_COLOR, resolveTagColor } from "@/lib/tag-palette";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
@@ -58,7 +58,7 @@ export default function TagDetailPage() {
   const { tagId } = useParams<{ tagId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEditRole = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canEditRole = useCanWrite(Role.ADMIN, Role.DEVELOPER);
   // Only an admin may set or clear the access-control flag, and only an admin
   // may write to a tag that already has it set.
   const canSetAccessControl = useHasRole(Role.ADMIN);

@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import { createTag, type TagColor } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { DEFAULT_TAG_COLOR } from "@/lib/tag-palette";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
@@ -40,7 +40,7 @@ export default function NewTagPage() {
   const dispatch = useAppDispatch();
   const [color, setColor] = useState<TagColor>(DEFAULT_TAG_COLOR);
   const isSuperAdminViewer = useHasRole(Role.SUPER_ADMIN);
-  const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.ADMIN, Role.DEVELOPER);
   // Only an admin may turn a tag into an access-control gate; a developer sees
   // the flag as a fixed "No" and the backend would 403 anything else.
   const canSetAccessControl = useHasRole(Role.ADMIN);

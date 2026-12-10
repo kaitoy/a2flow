@@ -24,7 +24,7 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import { createMcpServer, setMcpServerTags } from "@/lib/api";
 import { parsePrefill } from "@/lib/mcp-registry-prefill";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -34,7 +34,7 @@ function NewMcpServerForm() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const searchParams = useSearchParams();
-  const canEdit = useHasRole(Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
 
   // Seed the form from registry prefill query params (set by the registry search
   // dialog); falls back to empty values for a manual entry.

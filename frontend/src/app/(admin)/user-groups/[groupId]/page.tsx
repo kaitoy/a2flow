@@ -37,7 +37,7 @@ import {
 } from "@/lib/api";
 import { sameIds } from "@/lib/ids";
 import { EMPTY_VALUE } from "@/lib/read-only-display";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite } from "@/lib/roles";
 import { useAppDispatch } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
@@ -67,7 +67,7 @@ export default function UserGroupDetailPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const canEdit = useHasRole(Role.ADMIN);
+  const canEdit = useCanWrite(Role.ADMIN);
   const isAllTenantsView = useIsAllTenantsView();
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);

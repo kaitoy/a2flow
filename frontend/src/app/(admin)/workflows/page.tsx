@@ -38,7 +38,7 @@ import {
   type Workflow,
   type WorkflowStatus,
 } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import {
   canExecuteWorkflow,
   formatWorkflowStatusLabel,
@@ -208,9 +208,9 @@ function buildColumns(
 export default function WorkflowsPage() {
   const t = useT();
   const router = useRouter();
-  const canRun = useHasRole(Role.REQUESTER, Role.DEVELOPER);
-  const canEdit = useHasRole(Role.DEVELOPER);
-  const canPublish = useHasRole(Role.REVIEWER);
+  const canRun = useCanWrite(Role.REQUESTER, Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.DEVELOPER);
+  const canPublish = useCanWrite(Role.REVIEWER);
   const canViewPrompt = useHasRole(Role.ADMIN, Role.DEVELOPER, Role.REVIEWER);
   const {
     rows,

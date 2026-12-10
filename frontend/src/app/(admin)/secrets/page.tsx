@@ -34,7 +34,7 @@ import { useTags } from "@/hooks/useTags";
 import { useT } from "@/i18n/provider";
 import type { Translator } from "@/i18n/translate";
 import { deleteSecret, listSecrets, type Secret } from "@/lib/api";
-import { Role, useHasRole } from "@/lib/roles";
+import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 
 const LIMIT = 20;
 
@@ -95,7 +95,7 @@ function buildColumns(
 
 export default function SecretsPage() {
   const t = useT();
-  const canEdit = useHasRole(Role.ADMIN, Role.DEVELOPER);
+  const canEdit = useCanWrite(Role.ADMIN, Role.DEVELOPER);
   const isAdmin = useHasRole(Role.ADMIN);
   const {
     rows,
