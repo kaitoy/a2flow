@@ -75,6 +75,12 @@ services:
     image: ${DOCKERHUB_USER:?set DOCKERHUB_USER in .env}/a2flow-backend:${IMAGE_TAG:-latest}
     build: !reset null
     restart: unless-stopped
+    # On an e2-small the backend takes ~45 s to come up after a pull, longer
+    # after the daily reset runs every migration on an empty database. With
+    # compose.yml's 10 s, `up -d` gives up on it and never starts frontend,
+    # caddy or mcp-proxy. Checks still run, so a fast start is healthy early.
+    healthcheck:
+      start_period: 180s
     environment:
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env to the public https address}
       # Fixed here so a reset does not print a new random password to the log.
