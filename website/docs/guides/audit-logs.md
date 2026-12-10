@@ -92,6 +92,6 @@ The notification messages A2Flow has queued for delivery, and how each fared.
 | **Sent At** | When it went out |
 | **Last Error** | Why the most recent attempt failed |
 
-A message that could not be delivered lands in `failed` and is **kept** rather than removed, so a notification that never arrived stays visible with its reason recorded. The message body is frozen when the notification is produced, not composed at send time — the detail page shows it in full, exactly as delivered.
+A message that could not be delivered lands in `failed` and is **kept** rather than removed, so a notification that never arrived stays visible with its reason recorded. The message body is frozen when the notification is produced, not composed at send time — the detail page shows it in full, exactly as delivered. Deleting the notification a message announced — or the account, run or workflow that notification belonged to — leaves the message here.
 
 A Super Admin can delete a `sent` or `failed` row; an Admin cannot, and a row still `pending` or `sending` is refused for either, since the mail worker may be holding it. See [Notifications](./notifications.md) for how these messages come to be queued, and [System Settings](./system-settings.md) for the mail server they go through.

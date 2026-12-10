@@ -92,6 +92,6 @@ Los mensajes de notificación que A2Flow ha puesto en cola para su entrega y có
 | **Enviado el** | Cuándo salió |
 | **Último error** | Por qué falló el intento más reciente |
 
-Un mensaje que no se pudo entregar pasa a `fallido` y se **conserva** en lugar de eliminarse, de modo que una notificación que nunca llegó sigue visible con el motivo registrado. El cuerpo del mensaje se congela cuando se genera la notificación, no se redacta en el momento del envío; la página de detalle lo muestra completo, exactamente como se entregó.
+Un mensaje que no se pudo entregar pasa a `fallido` y se **conserva** en lugar de eliminarse, de modo que una notificación que nunca llegó sigue visible con el motivo registrado. El cuerpo del mensaje se congela cuando se genera la notificación, no se redacta en el momento del envío; la página de detalle lo muestra completo, exactamente como se entregó. Eliminar la notificación que anunciaba un mensaje (o la cuenta, la ejecución o el flujo de trabajo a los que pertenecía) no lo quita de aquí.
 
 Un Superadministrador puede eliminar una fila `enviado` o `fallido`; un Administrador no. A ambos se les rechaza eliminar una fila que aún esté `pendiente` o `enviando`, ya que el proceso de envío de correo podría tenerla en sus manos. Consulta [Notificaciones](./notifications.md) para saber cómo llegan estos mensajes a la cola, y [Configuración del sistema](./system-settings.md) para el servidor de correo por el que pasan.

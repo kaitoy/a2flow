@@ -17,6 +17,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from dependencies.auth import ALL_TENANTS_SENTINEL, TENANT_HEADER_NAME
 from infrastructure.bootstrap import seed_system_user
+from models.notification import Notification, NotificationType
 from models.outbound_email import (
     OutboundEmail,
     OutboundEmailCreate,
@@ -98,6 +99,48 @@ async def _get_row(engine: AsyncEngine, email_id: str) -> OutboundEmail | None:
     """Return the row freshly read from the database, or None."""
     async with AsyncSession(engine) as session:
         return await session.get(OutboundEmail, email_id)
+
+
+async def test_deleting_the_notification_keeps_the_email_on_record(
+    outbound_email_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    """The row is the audit record of the mail: losing its notification only clears the link."""
+    _client, engine = outbound_email_env
+    async with AsyncSession(engine) as session:
+        notification = Notification(
+            user_id=SYSTEM_USER_ID,
+            type=NotificationType.execution_completed,
+            title="Run completed",
+            tenant_id=DEFAULT_TEST_TENANT_ID,
+            created_by=SYSTEM_USER_ID,
+            updated_by=SYSTEM_USER_ID,
+        )
+        session.add(notification)
+        await session.flush()
+        email = SqlOutboundEmailRepository(
+            session, tenant_id=DEFAULT_TEST_TENANT_ID
+        ).stage(
+            OutboundEmailCreate(
+                notification_id=notification.id,
+                to_email="recipient@example.com",
+                subject="Run completed",
+                body="Your run completed.",
+            ),
+            user_id=SYSTEM_USER_ID,
+        )
+        email.status = OutboundEmailStatus.sent
+        # Read the ids before the commit expires the instances.
+        email_id, notification_id = str(email.id), str(notification.id)
+        await session.commit()
+
+    async with AsyncSession(engine) as session:
+        await session.delete(await session.get(Notification, notification_id))
+        await session.commit()
+
+    kept = await _get_row(engine, email_id)
+    assert kept is not None
+    assert kept.notification_id is None
+    assert kept.status is OutboundEmailStatus.sent
 
 
 # ---------- authorization ----------

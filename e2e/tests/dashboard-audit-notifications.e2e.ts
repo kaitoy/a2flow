@@ -2,6 +2,7 @@ import { test } from "@e2e-dev/web";
 import type { Screen } from "e2e";
 import { expect } from "e2e";
 import { Api } from "./support/api.ts";
+import { filterList } from "./support/list.ts";
 import { waitForMail } from "./support/mail.ts";
 import { createUser } from "./support/seed.ts";
 import { createCast, generateWorkflow } from "./support/workflow.ts";
@@ -84,10 +85,21 @@ test(
       timeout: 15_000,
     });
 
-    // It was also mailed, and the message is in Audit Logs → Emails as sent.
+    // The Notifications page keeps it, read, and is where it is deleted.
+    await cast.developer.api.signIn(browser);
+    await app.open("/notifications");
+    const listed = row(screen, "workflow_draft_ready");
+    await expect(listed).toHaveCount(1, { timeout: 15_000 });
+    await listed.getByTestId("notification-delete").click();
+    await screen.getByTestId("confirm-dialog-confirm").click();
+    await expect(listed).toHaveCount(0, { timeout: 15_000 });
+
+    // It was also mailed, and the message stays in Audit Logs → Emails as sent,
+    // even though its notification is gone.
     await waitForMail(email, 60_000);
     await admin.signIn(browser);
     await app.open("/audit/outbound-emails");
+    await filterList(screen, "toEmail", email);
     await expect(row(screen, email)).toContainText(/sent/i, { timeout: 30_000 });
 
     // A Super Admin can delete a sent row; an Admin cannot.
@@ -101,14 +113,5 @@ test(
       .tenantId;
     const root = (await Api.root()).inTenant(defaultId);
     expect((await root.raw("DELETE", `/outbound-emails/${sent?.id}`)).status).toBe(200);
-
-    // The Notifications page keeps it, read, and is where it is deleted.
-    await cast.developer.api.signIn(browser);
-    await app.open("/notifications");
-    const listed = row(screen, "workflow_draft_ready");
-    await expect(listed).toHaveCount(1, { timeout: 15_000 });
-    await listed.getByTestId("notification-delete").click();
-    await screen.getByTestId("confirm-dialog-confirm").click();
-    await expect(listed).toHaveCount(0, { timeout: 15_000 });
   }
 );

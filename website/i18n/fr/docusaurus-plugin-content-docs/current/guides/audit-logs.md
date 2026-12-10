@@ -92,6 +92,6 @@ Les messages de notification qu'A2Flow a mis en file d'attente pour envoi, et ce
 | **Envoyé le** | Le moment où il est parti |
 | **Dernière erreur** | La raison de l'échec de la dernière tentative |
 
-Un message qui n'a pas pu être remis passe à `échec` et est **conservé** plutôt que supprimé : une notification jamais arrivée reste ainsi visible, avec son motif enregistré. Le corps du message est figé au moment où la notification est produite, et non composé à l'envoi : la page de détail l'affiche en entier, exactement tel qu'il a été remis.
+Un message qui n'a pas pu être remis passe à `échec` et est **conservé** plutôt que supprimé : une notification jamais arrivée reste ainsi visible, avec son motif enregistré. Le corps du message est figé au moment où la notification est produite, et non composé à l'envoi : la page de détail l'affiche en entier, exactement tel qu'il a été remis. Supprimer la notification qu'un message annonçait (ou le compte, l'exécution ou le workflow auxquels elle appartenait) ne le retire pas d'ici.
 
 Un Super administrateur peut supprimer une ligne `envoyé` ou `échec`, mais pas un Administrateur, et une ligne encore `en attente` ou `envoi en cours` est refusée à l'un comme à l'autre, car le processus d'envoi des e-mails est peut-être en train de la traiter. Voir [Notifications](./notifications.md) pour savoir comment ces messages sont mis en file d'attente, et [Paramètres système](./system-settings.md) pour le serveur de messagerie par lequel ils passent.

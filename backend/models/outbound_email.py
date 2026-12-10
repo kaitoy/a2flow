@@ -75,8 +75,10 @@ class OutboundEmail(OutboundEmailCreate, TenantScoped, BaseEntity, table=True):
     """Database-persisted delivery request for one notification email.
 
     ``notification_id`` references the notification this message announces
-    (``ON DELETE CASCADE``), so deleting a notification — or the user, execution,
-    or workflow it cascades from — also drops any mail still queued for it. It is
+    (``ON DELETE SET NULL``). The row is the audit record of the mail -- Audit
+    Logs → Emails -- so deleting the notification, or the user, execution, or
+    workflow it cascades from, only clears the link: a sent or failed message
+    stays on record, and one still queued is delivered as it was rendered. It is
     nullable so the queue is not structurally tied to notifications.
 
     ``tenant_id`` comes from :class:`~models.tenant_scoped.TenantScoped` and is
@@ -106,7 +108,7 @@ class OutboundEmail(OutboundEmailCreate, TenantScoped, BaseEntity, table=True):
         ForeignKeyConstraint(
             ["notification_id"],
             ["notifications.id"],
-            ondelete="CASCADE",
+            ondelete="SET NULL",
             name="fk_outbound_emails_notification_id",
         ),
     )
