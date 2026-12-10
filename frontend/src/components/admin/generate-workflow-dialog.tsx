@@ -65,7 +65,7 @@ export function GenerateWorkflowDialog({
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: { name: defaultName, prompt: "", knowledgeBaseIds: [] },
   });
 

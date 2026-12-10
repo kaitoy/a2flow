@@ -57,7 +57,7 @@ export default function NewTagPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(tagFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptyTagFormValues(),
   });
 

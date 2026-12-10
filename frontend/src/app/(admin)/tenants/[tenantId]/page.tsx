@@ -172,7 +172,7 @@ export default function TenantDetailPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: toFormValues({}),
   });
 

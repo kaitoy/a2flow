@@ -48,7 +48,7 @@ export default function NewMcpToolMockPage() {
     formState: { errors },
   } = useForm<McpToolMockFormValues>({
     resolver: zodResolver(mcpToolMockFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptyMcpToolMockFormValues(),
   });
   const target = watch("target");

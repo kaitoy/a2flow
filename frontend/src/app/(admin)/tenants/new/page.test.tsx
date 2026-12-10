@@ -99,6 +99,29 @@ describe("NewTenantPage", () => {
     await waitFor(() => expect(screen.getByText(/invalid/i)).toBeInTheDocument());
   });
 
+  it("clears a field's error as soon as the field is corrected, and then saves", async () => {
+    const user = userEvent.setup();
+    const createSpy = vi.fn(() => envelope(CREATED_TENANT, 201));
+    server.use(http.post("http://localhost:8000/api/v1/tenants", createSpy));
+    renderPage();
+    await user.type(screen.getByRole("textbox", { name: /^display name/i }), "Acme Corp");
+    const name = screen.getByRole("textbox", { name: /^name/i });
+    await user.type(name, "Not Kebab");
+    // Leaving the field shows its error. In a browser that blur is the mousedown of a
+    // Save click, and the error line moves the button away from under the pointer,
+    // so the form is not submitted yet.
+    await user.tab();
+    await waitFor(() => expect(screen.getByText(/invalid/i)).toBeInTheDocument());
+
+    await user.clear(name);
+    await user.type(name, "acme-corp");
+    // Still focused: the error goes while typing, so the Save button does not move under the pointer.
+    expect(name).toHaveFocus();
+    await waitFor(() => expect(screen.queryByText(/invalid/i)).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(createSpy).toHaveBeenCalled());
+  });
+
   it("shows error on api failure", async () => {
     const user = userEvent.setup();
     server.use(

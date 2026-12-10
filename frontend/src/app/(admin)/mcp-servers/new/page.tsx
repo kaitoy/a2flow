@@ -56,7 +56,7 @@ function NewMcpServerForm() {
     formState: { errors },
   } = useForm<McpServerFormValues>({
     resolver: zodResolver(mcpServerFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues,
   });
   const transport = watch("transport");

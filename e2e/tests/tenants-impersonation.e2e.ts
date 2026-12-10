@@ -42,8 +42,9 @@ describe("tenant records", () => {
     await expect(screen.getByTestId("form-field-error-name")).toBeVisible({ timeout: 15_000 });
 
     await screen.getByTestId("tenant-name").fill(name);
-    // The field re-checks on leaving it; clicking Save straight away only blurs it.
-    await screen.getByTestId("tenant-name").press("Tab");
+    // The corrected field clears its error as it is typed in, so Save is not moved
+    // out from under the pointer and saves at the first click.
+    await expect(screen.getByTestId("form-field-error-name")).toHaveCount(0);
     await screen.getByTestId("tenant-save").click();
     await filterList(screen, "name", name);
     await expect(row(screen, name)).toBeVisible({ timeout: 15_000 });

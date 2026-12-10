@@ -47,7 +47,7 @@ export default function NewKnowledgeBasePage() {
     formState: { errors },
   } = useForm<KnowledgeBaseFormValues>({
     resolver: zodResolver(knowledgeBaseFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptyKnowledgeBaseFormValues(),
   });
 

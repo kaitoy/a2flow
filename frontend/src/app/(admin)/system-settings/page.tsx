@@ -312,7 +312,7 @@ export default function SystemSettingsPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: toFormValues({}),
   });
 

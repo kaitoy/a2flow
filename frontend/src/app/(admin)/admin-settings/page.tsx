@@ -152,7 +152,7 @@ export default function AdminSettingsPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: toFormValues({}),
   });
 

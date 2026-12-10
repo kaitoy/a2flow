@@ -51,7 +51,7 @@ export default function NewSecretPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptySecretFormValues(),
   });
   const type = watch("type");

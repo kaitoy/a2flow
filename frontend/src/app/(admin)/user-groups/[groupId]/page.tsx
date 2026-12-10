@@ -95,7 +95,7 @@ export default function UserGroupDetailPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: { name: "", description: "", idpGroup: "" },
   });
 

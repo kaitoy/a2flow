@@ -42,7 +42,7 @@ export default function NewTenantPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: {
       displayName: "",
       name: "",

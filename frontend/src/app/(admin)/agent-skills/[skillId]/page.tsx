@@ -112,7 +112,7 @@ export default function AgentSkillDetailPage() {
     formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(agentSkillFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptyAgentSkillFormValues(),
   });
 

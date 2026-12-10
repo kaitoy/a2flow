@@ -85,7 +85,7 @@ export default function McpServerDetailPage() {
     formState: { errors },
   } = useForm<McpServerFormValues>({
     resolver: zodResolver(mcpServerFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptyMcpServerFormValues(),
   });
   const transport = watch("transport");

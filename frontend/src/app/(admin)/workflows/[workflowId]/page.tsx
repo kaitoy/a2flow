@@ -234,7 +234,7 @@ export default function WorkflowDetailPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: { name: "", description: "", prompt: "", generatedPrompt: "" },
   });
 

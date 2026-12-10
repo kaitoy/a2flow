@@ -68,7 +68,7 @@ export default function NewWorkflowTaskTemplatePage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: {
       title: "",
       description: "",

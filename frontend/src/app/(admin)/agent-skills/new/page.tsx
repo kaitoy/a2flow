@@ -45,7 +45,7 @@ export default function NewAgentSkillPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(agentSkillFormSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: emptyAgentSkillFormValues(),
   });
 

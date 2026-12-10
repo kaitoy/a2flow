@@ -67,7 +67,7 @@ export default function NewUserPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: {
       username: "",
       firstName: "",
