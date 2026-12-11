@@ -18,6 +18,6 @@ lefthook install
 
 **pre-commit** (parallel; `pytest` itself also runs in parallel via `pytest-xdist`): `ruff check` / `ruff format --check` / `mypy` / `pytest` on the backend, `biome ci` / `vitest run` on the frontend. Each job is gated by a `glob` so backend-only or frontend-only commits skip the other side's jobs.
 
-**pre-push** (sequential): `next build` to catch type errors and missing `zod.gen` exports before the change reaches the remote.
+**pre-push** (sequential, each gated by a `glob` like pre-commit): `next build` on frontend changes to catch type errors and missing `zod.gen` exports, and the manual site's `pnpm run build` on `website/` changes to catch broken links in any locale — the same check [pages.yml](../../.github/workflows/pages.yml) runs before deploying.
 
 To skip the hooks for an emergency commit, set `LEFTHOOK=0` (e.g. `LEFTHOOK=0 git commit ...`).

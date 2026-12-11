@@ -2,7 +2,7 @@
 
 Work on a branch, and let the git hooks run the checks: `lefthook` runs the linters,
 formatters, type checkers, and both test suites before a commit lands, and `next build`
-before a push. A change is done when those pass **and** its documentation is updated in
+plus the manual site's build before a push. A change is done when those pass **and** its documentation is updated in
 the same commit — a new symbol carries its doc comment, a user-visible feature carries
 its manual page in every locale, a new build step carries its line in this file. The
 conventions are collected in [CLAUDE.md](CLAUDE.md).
