@@ -260,6 +260,15 @@
   "home.cta.lead": {
     "message": "Toda la pila (PostgreSQL, backend y frontend) se levanta con Docker Compose. Con una clave de API de Google estás a dos comandos de tu primer flujo de trabajo."
   },
+  "home.video.title": {
+    "message": "A2Flow en 30 segundos"
+  },
+  "home.video.lead": {
+    "message": "Diseña un flujo de trabajo conversando, ejecútalo en el chat y apruébalo en el mismo hilo. Las mismas pantallas te esperan en la {demo}."
+  },
+  "home.video.lead.demo": {
+    "message": "demo pública"
+  },
   "theme.ErrorPageContent.title": {
     "message": "Esta página ha fallado.",
     "description": "The title of the fallback page when the page crashed"

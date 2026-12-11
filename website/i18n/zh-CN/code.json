@@ -260,6 +260,15 @@
   "home.cta.lead": {
     "message": "整个技术栈（PostgreSQL、后端、前端）通过 Docker Compose 启动。准备好 Google API 密钥，只需两条命令就能运行您的第一个工作流。"
   },
+  "home.video.title": {
+    "message": "30 秒了解 A2Flow"
+  },
+  "home.video.lead": {
+    "message": "通过对话设计工作流，在聊天中运行，并在同一线程中审批。同样的界面可以在{demo}中体验。"
+  },
+  "home.video.lead.demo": {
+    "message": "公开演示"
+  },
   "theme.ErrorPageContent.title": {
     "message": "页面已崩溃。",
     "description": "The title of the fallback page when the page crashed"

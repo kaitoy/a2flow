@@ -260,6 +260,15 @@
   "home.cta.lead": {
     "message": "Toute la pile (PostgreSQL, backend, frontend) démarre avec Docker Compose. Munissez-vous d'une clé d'API Google : vous êtes à deux commandes de votre premier workflow."
   },
+  "home.video.title": {
+    "message": "A2Flow en 30 secondes"
+  },
+  "home.video.lead": {
+    "message": "Concevez un workflow en conversant, exécutez-le dans le chat et approuvez-le dans le même fil. Les mêmes écrans vous attendent sur la {demo}."
+  },
+  "home.video.lead.demo": {
+    "message": "démo publique"
+  },
   "theme.ErrorPageContent.title": {
     "message": "Cette page a planté.",
     "description": "The title of the fallback page when the page crashed"

@@ -621,5 +621,14 @@
   },
   "home.cta.lead": {
     "message": "PostgreSQL とバックエンドとフロントエンド。スタック一式が Docker Compose で立ち上がります。Google の API キーさえあれば、最初のワークフローまで 2 コマンドです。"
+  },
+  "home.video.title": {
+    "message": "30 秒でわかる A2Flow"
+  },
+  "home.video.lead": {
+    "message": "会話でワークフローを設計し、チャットで実行し、同じスレッドで承認する。同じ画面を{demo}で試せます。"
+  },
+  "home.video.lead.demo": {
+    "message": "公開デモ"
   }
 }

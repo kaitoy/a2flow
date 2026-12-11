@@ -1622,6 +1622,27 @@
   }
 }
 
+/* ------------------------------------------------------------ promo video */
+/* Follows the closing section, whose bottom padding already spaces it. */
+.a2flow-home .demo-video {
+  padding: 0 0 6.5rem;
+}
+
+.a2flow-home .demo-video .section-head a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.a2flow-home .demo-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.75rem;
+  border: 1px solid var(--a2f-hairline);
+  box-shadow: var(--a2f-shadow-raised);
+  background: #000;
+}
+
 /* ------------------------------------------- Docusaurus layout integration */
 /* The sticky navbar is what the section anchors have to clear. */
 .a2flow-home .a2f-hero,

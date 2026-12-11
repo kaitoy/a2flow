@@ -1,4 +1,5 @@
 import Translate, {translate} from '@docusaurus/Translate';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import Layout from '@theme/Layout';
 import {type ReactNode, useEffect, useRef} from 'react';
@@ -28,11 +29,15 @@ const QUICK_START = [
  *
  * The hero's self-playing demo is the page's one piece of motion. Its window
  * carries the application's live edge while the agent has the turn, so the
- * page shows the product's rule rather than describing it.
+ * page shows the product's rule rather than describing it. The 30-second promo
+ * video closes the page, in Japanese on the Japanese site and in English elsewhere.
  */
 export default function Home(): ReactNode {
   const rootRef = useRef<HTMLDivElement>(null);
   const logoUrl = useBaseUrl('/img/favicon.svg');
+  const videoLocale = useDocusaurusContext().i18n.currentLocale === 'ja' ? 'ja' : 'en';
+  const videoUrl = useBaseUrl(`/video/a2flow-promo-${videoLocale}.mp4`);
+  const posterUrl = useBaseUrl(`/video/a2flow-promo-${videoLocale}.jpg`);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -630,6 +635,28 @@ export default function Home(): ReactNode {
                 <span className="line c"># open http://localhost:3000</span>
               </code></pre>
             </div>
+          </div>
+        </section>
+
+        {/* ========================================================== video */}
+        <section className="section demo-video" id="video">
+          <div className="wrap">
+            <div className="section-head">
+              <h2 id="video-title"><Translate id="home.video.title">{'A2Flow in 30 seconds'}</Translate></h2>
+              <p>
+                <Translate id="home.video.lead" values={{demo: <a href="https://a2flow-demo.kaitoy.xyz/"><Translate id="home.video.lead.demo">{'public demo'}</Translate></a>}}>{'Design a workflow in conversation, run it in chat, and approve it in the same thread. The same screens are waiting on the {demo}.'}</Translate>
+              </p>
+            </div>
+            <video
+              className="demo-video-player"
+              aria-labelledby="video-title"
+              src={videoUrl}
+              poster={posterUrl}
+              controls
+              muted
+              playsInline
+              preload="none"
+            />
           </div>
         </section>
       </div>
