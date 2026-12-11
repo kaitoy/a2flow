@@ -1,0 +1,4 @@
+# esbuild unpacks its platform binary in a postinstall script; Remotion's bundler
+# needs it. pnpm fails the run with ERR_PNPM_IGNORED_BUILDS until it is answered.
+allowBuilds:
+  esbuild: true
