@@ -386,6 +386,10 @@ The demo `AWS EC2 Pricing` knowledge base is seeded with
 (its inline metadata pulls in `fpdf2`, which is not a backend dependency), and commit the
 regenerated PDF.
 
+The 30-second promo video for X lives in [video/](video/), a Remotion project that animates
+screenshots of the running app. [video/README.md](video/README.md) covers rendering it and
+recapturing its screenshots.
+
 ## Further reading
 
 - [backend/README.md](backend/README.md) — API reference, implementation notes, environment variables

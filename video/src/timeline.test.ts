@@ -25,3 +25,14 @@ test('the hook reuses the landing page headline', () => {
     assert.ok(COPY[locale].hook.includes(COPY[locale].hookAccent));
   }
 });
+
+test('screen captions break only where copy.ts says, each line fitting the caption band', () => {
+  const max = { en: 42, ja: 26 } as const;
+  for (const locale of ['en', 'ja'] as const) {
+    for (const key of ['design', 'run', 'approve'] as const) {
+      const lines = COPY[locale][key].split('\n');
+      assert.equal(lines.length, 2, `${locale}.${key} should be two lines`);
+      for (const line of lines) assert.ok(line.length <= max[locale], `${locale}.${key}: "${line}" too long`);
+    }
+  }
+});
