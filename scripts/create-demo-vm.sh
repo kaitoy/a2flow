@@ -6,8 +6,10 @@
 # with a 30 GB standard disk -- inside the Always Free allowance in us-west1,
 # us-central1 and us-east1 -- on the Standard network tier, whose startup script
 # installs Docker, adds 2 GB of swap, caps container logs, and wipes the demo's
-# database every day at 18:00 UTC (03:00 JST). Safe to run again: anything that
-# already exists is left alone.
+# database every day at 18:00 UTC (03:00 JST). For a Spot VM it also adds a
+# Cloud Scheduler job, with a service account of its own, that starts the VM
+# again after Google stops it. Safe to run again: anything that already exists
+# is left alone.
 #
 # Usage (Git Bash or Cloud Shell, after `gcloud auth login`):
 #
@@ -21,15 +23,20 @@
 #                                    for; the Always Free e2-micro's 1 GB is
 #                                    too little for the stack)
 #   SPOT             true           (a Spot VM may be stopped at any time;
-#                                    bring it back with `gcloud compute
-#                                    instances start`, and the containers
-#                                    restart on their own)
+#                                    the Cloud Scheduler job $NAME-start
+#                                    starts it again within 5 minutes, and
+#                                    the containers restart on their own)
 #   BILLING_ACCOUNT  unset          (set it to add a budget alert)
 #   BUDGET           15             (USD per month, for that alert)
 #
 # The budget alert only sends mail: it never stops the VM or caps the bill. If
-# it fires, look at egress first, and stop the VM with
-# `gcloud compute instances stop $NAME --zone $ZONE` until you know why.
+# it fires, look at egress first, and stop the VM until you know why. On a Spot
+# VM, pause the job that starts it first, or it is back within 5 minutes:
+#
+#   gcloud scheduler jobs pause $NAME-start --location $REGION
+#   gcloud compute instances stop $NAME --zone $ZONE
+#
+# (`gcloud scheduler jobs resume` lets it start the VM again.)
 #
 # The VM gets no service account. Registered MCP servers are third-party code
 # that shares the VM's network (backend/infrastructure/mcp_sandbox.py), so the
@@ -123,6 +130,27 @@ if ! exists compute instances describe "$NAME" --zone "$ZONE"; then
     --no-service-account --no-scopes \
     --metadata-from-file startup-script="$startup_arg" \
     "${spot[@]}"
+fi
+
+# Compute Engine never starts a stopped Spot VM again, so Cloud Scheduler asks
+# it to every 5 minutes. Starting a running VM does nothing, and a start that
+# fails for want of Spot capacity is simply tried again at the next run. The
+# job's account may manage this one VM and nothing else, and it is not attached
+# to the VM, which still has no service account.
+if [ "$SPOT" = true ]; then
+  starter="$NAME-starter@$PROJECT.iam.gserviceaccount.com"
+  g services enable cloudscheduler.googleapis.com
+  if ! exists iam service-accounts describe "$starter"; then
+    g iam service-accounts create "$NAME-starter" --display-name "$NAME Spot restarter"
+  fi
+  g compute instances add-iam-policy-binding "$NAME" --zone "$ZONE" \
+    --member "serviceAccount:$starter" --role roles/compute.instanceAdmin.v1 >/dev/null
+  if ! exists scheduler jobs describe "$NAME-start" --location "$REGION"; then
+    g scheduler jobs create http "$NAME-start" --location "$REGION" \
+      --schedule '*/5 * * * *' --http-method POST \
+      --uri "https://compute.googleapis.com/compute/v1/projects/$PROJECT/zones/$ZONE/instances/$NAME/start" \
+      --oauth-service-account-email "$starter"
+  fi
 fi
 
 if [ -n "${BILLING_ACCOUNT:-}" ] &&
