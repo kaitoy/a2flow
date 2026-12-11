@@ -57,6 +57,8 @@ the full picture.
 
 ## Try the demo
 
+https://github.com/user-attachments/assets/91c9efb4-b73e-4021-827e-c49878d71926
+
 A public demo runs on Google Cloud at **<https://a2flow-demo.kaitoy.xyz/>**. Nothing to
 install:
 
