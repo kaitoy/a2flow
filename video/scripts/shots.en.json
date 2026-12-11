@@ -23,7 +23,7 @@
         {
           "fill": [
             "role=dialog >> textarea",
-            "Ask the requester for the parameters they want and the date and time to launch, get approval from the Demo Approvers group, then launch an EC2 instance at that time.\nHave them choose the instance type from:\n- t4g.nano\n- t4g.micro\n- t4g.small\n- t4g.medium\n- t3.micro\n- t3a.micro\n- c6g.medium\n- m6g.medium\n- t2.micro\n- t4g.large\n\nHave them choose the region from:\n- us-east-1\n- us-east-2\n- us-west-2\n\nFor the AMI, use the latest Amazon Linux 2023 image in the requested region.\nUse the default VPC, subnet, and security group.\nDo not create a key pair.\nResolve the AMI, VPC, and subnet IDs before requesting approval.\nDo not launch the instance before the requested time."
+            "Ask the requester for the parameters they want and the date and time to launch, get approval from the Demo Approvers group, then launch an EC2 instance at that time.\nHave them choose the instance type from:\n- t4g.nano\n- t4g.micro\n- t4g.small\n- t4g.medium\n- t3.micro\n- t3a.micro\n- c6g.medium\n- m6g.medium\n- t2.micro\n- t4g.large\n\nHave them choose the region from:\n- us-east-1\n- us-east-2\n- us-west-2\n\nFor the AMI, use the latest Amazon Linux 2023 image in the requested region.\nUse the default VPC, subnet, and security group.\nDo not create a key pair.\nDo not launch the instance before the requested time."
           ]
         }
       ],

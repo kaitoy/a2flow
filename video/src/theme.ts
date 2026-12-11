@@ -17,9 +17,10 @@ const archivo = loadArchivo('normal', { weights: ['500', '600', '700'], subsets:
 const notoSansJP = loadNotoSansJP('normal', { weights: ['500', '700'] }).fontFamily;
 
 /**
- * The CSS font stack for a locale: Archivo for Latin text, with Noto Sans JP
- * added in front for Japanese so kana and kanji never fall back to a system serif.
+ * The CSS font stack for a locale: Archivo for Latin text in both, with Noto Sans JP
+ * after it for Japanese. Archivo is loaded with its Latin subset only, so kana and kanji
+ * fall through to Noto Sans JP instead of a system serif.
  */
 export function fontFamily(locale: Locale): string {
-  return locale === 'ja' ? `${notoSansJP}, ${archivo}, sans-serif` : `${archivo}, sans-serif`;
+  return locale === 'ja' ? `${archivo}, ${notoSansJP}, sans-serif` : `${archivo}, sans-serif`;
 }

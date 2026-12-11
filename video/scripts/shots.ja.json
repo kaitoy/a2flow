@@ -23,7 +23,7 @@
         {
           "fill": [
             "role=dialog >> textarea",
-            "起動したいパラメータと起動日時を申請者に聞き、Demo Approvers グループの承認を得てから、その日時に EC2 インスタンスを起動してください。\nインスタンスタイプは次から選んでもらってください:\n- t4g.nano\n- t4g.micro\n- t4g.small\n- t4g.medium\n- t3.micro\n- t3a.micro\n- c6g.medium\n- m6g.medium\n- t2.micro\n- t4g.large\n\nリージョンは次から選んでもらってください:\n- us-east-1\n- us-east-2\n- us-west-2\n\nAMI は、申請されたリージョンの最新の Amazon Linux 2023 イメージを使ってください。\nVPC、サブネット、セキュリティグループはデフォルトのものを使ってください。\nキーペアは作らないでください。\nAMI、VPC、サブネットの ID は承認を依頼する前に調べてください。\n申請された日時より前にインスタンスを起動しないでください。"
+            "起動したいパラメータと起動日時を申請者に聞き、Demo Approvers グループの承認を得てから、その日時に EC2 インスタンスを起動してください。\nインスタンスタイプは次から選んでもらってください:\n- t4g.nano\n- t4g.micro\n- t4g.small\n- t4g.medium\n- t3.micro\n- t3a.micro\n- c6g.medium\n- m6g.medium\n- t2.micro\n- t4g.large\n\nリージョンは次から選んでもらってください:\n- us-east-1\n- us-east-2\n- us-west-2\n\nAMI は、申請されたリージョンの最新の Amazon Linux 2023 イメージを使ってください。\nVPC、サブネット、セキュリティグループはデフォルトのものを使ってください。\nキーペアは作らないでください。\n申請された日時より前にインスタンスを起動しないでください。"
           ]
         }
       ],
