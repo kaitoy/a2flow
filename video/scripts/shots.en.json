@@ -1,0 +1,102 @@
+{
+  "baseUrl": "http://127.0.0.1:3099",
+  "browserLocale": "en-US",
+  "login": {
+    "username": "admin",
+    "tenantName": "default"
+  },
+  "shots": [
+    {
+      "file": "skills.jpg",
+      "path": "/agent-skills",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "waitFor": "text=Demo AWS EC2 Launch"
+    },
+    {
+      "file": "generate.jpg",
+      "path": "/agent-skills",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "actions": [
+        {
+          "click": "role=button[name=\"Generate workflow\"]"
+        },
+        {
+          "fill": [
+            "role=dialog >> textarea",
+            "Ask the requester for the parameters they want and the date and time to launch, get approval from the Demo Approvers group, then launch an EC2 instance at that time.\nHave them choose the instance type from:\n- t4g.nano\n- t4g.micro\n- t4g.small\n- t4g.medium\n- t3.micro\n- t3a.micro\n- c6g.medium\n- m6g.medium\n- t2.micro\n- t4g.large\n\nHave them choose the region from:\n- us-east-1\n- us-east-2\n- us-west-2\n\nFor the AMI, use the latest Amazon Linux 2023 image in the requested region.\nUse the default VPC, subnet, and security group.\nDo not create a key pair.\nResolve the AMI, VPC, and subnet IDs before requesting approval.\nDo not launch the instance before the requested time."
+          ]
+        }
+      ],
+      "waitFor": "role=dialog"
+    },
+    {
+      "file": "templates.jpg",
+      "path": "/workflows/01a26336-1d66-73e5-ab3e-0a79b286aedf/task-templates",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "waitFor": "text=Collect launch parameters"
+    },
+    {
+      "file": "form.jpg",
+      "path": "/workflow-executions/01a26341-ca26-702e-b159-a2ae8443c2c7/session",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "actions": [
+        {
+          "fill": [
+            "role=textbox[name=\"Instance Name tag\"]",
+            "promo-demo-web"
+          ]
+        },
+        {
+          "click": "role=combobox[name=\"Instance type\"]"
+        },
+        {
+          "click": "role=option[name=\"t4g.medium\"]"
+        },
+        {
+          "click": "text=us-east-2"
+        },
+        {
+          "fill": [
+            "role=textbox[name^=\"Future launch\"]",
+            "2026-12-11T06:00:00+00:00"
+          ]
+        }
+      ],
+      "waitFor": "role=button[name=\"Submit launch details\"]"
+    },
+    {
+      "file": "approval.jpg",
+      "path": "/workflow-executions/01a26341-ca26-702e-b159-a2ae8443c2c7/session",
+      "as": "00000000-0000-0000-0000-00000000d001",
+      "waitFor": "text=This authorizes",
+      "actions": [
+        {
+          "wait": 2000
+        },
+        {
+          "scroll": [
+            "text=This authorizes",
+            "center"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "approve.jpg",
+      "path": "/workflow-executions/01a26341-ca26-702e-b159-a2ae8443c2c7/session",
+      "as": "00000000-0000-0000-0000-00000000d001",
+      "waitFor": "role=button[name=\"Approve\"]",
+      "actions": [
+        {
+          "wait": 2000
+        },
+        {
+          "scroll": [
+            "role=button[name=\"Approve\"]",
+            "end"
+          ]
+        }
+      ]
+    }
+  ]
+}

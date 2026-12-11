@@ -1,0 +1,111 @@
+{
+  "baseUrl": "http://127.0.0.1:3099",
+  "browserLocale": "ja-JP",
+  "login": {
+    "username": "admin",
+    "tenantName": "default"
+  },
+  "shots": [
+    {
+      "file": "skills.jpg",
+      "path": "/agent-skills",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "waitFor": "text=Demo AWS EC2 Launch"
+    },
+    {
+      "file": "generate.jpg",
+      "path": "/agent-skills",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "actions": [
+        {
+          "click": "role=button[name=\"ワークフローを生成\"]"
+        },
+        {
+          "fill": [
+            "role=dialog >> textarea",
+            "起動したいパラメータと起動日時を申請者に聞き、Demo Approvers グループの承認を得てから、その日時に EC2 インスタンスを起動してください。\nインスタンスタイプは次から選んでもらってください:\n- t4g.nano\n- t4g.micro\n- t4g.small\n- t4g.medium\n- t3.micro\n- t3a.micro\n- c6g.medium\n- m6g.medium\n- t2.micro\n- t4g.large\n\nリージョンは次から選んでもらってください:\n- us-east-1\n- us-east-2\n- us-west-2\n\nAMI は、申請されたリージョンの最新の Amazon Linux 2023 イメージを使ってください。\nVPC、サブネット、セキュリティグループはデフォルトのものを使ってください。\nキーペアは作らないでください。\nAMI、VPC、サブネットの ID は承認を依頼する前に調べてください。\n申請された日時より前にインスタンスを起動しないでください。"
+          ]
+        }
+      ],
+      "waitFor": "role=dialog"
+    },
+    {
+      "file": "templates.jpg",
+      "path": "/workflows/01a26345-01bb-77ea-9ce0-13aa94e0e31d/task-templates",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "waitFor": "role=row >> nth=7"
+    },
+    {
+      "file": "form.jpg",
+      "path": "/workflow-executions/01a26349-bf48-7482-8d61-0fe60e30ee17/session",
+      "as": "00000000-0000-0000-0000-00000000d003",
+      "actions": [
+        {
+          "fill": [
+            "role=textbox[name^=\"Name\"]",
+            "promo-demo-web"
+          ]
+        },
+        {
+          "click": "role=combobox[name^=\"インスタンスタイプ\"]"
+        },
+        {
+          "click": "role=option[name=\"t4g.medium\"]"
+        },
+        {
+          "click": "role=radio[name*=\"us-east-2\"]"
+        },
+        {
+          "fill": [
+            "role=textbox[name^=\"起動\"]",
+            "2026-12-11 15:00:00"
+          ]
+        },
+        {
+          "fill": [
+            "role=textbox[name^=\"タイムゾーン\"]",
+            "Asia/Tokyo"
+          ]
+        },
+        {
+          "click": "role=radio[name^=\"1台\"]"
+        }
+      ],
+      "waitFor": "role=button[name=\"起動条件を送信\"]"
+    },
+    {
+      "file": "approval.jpg",
+      "path": "/workflow-executions/01a26349-bf48-7482-8d61-0fe60e30ee17/session",
+      "as": "00000000-0000-0000-0000-00000000d001",
+      "actions": [
+        {
+          "wait": 2000
+        },
+        {
+          "scroll": [
+            "text=これにより許可されるもの",
+            "center"
+          ]
+        }
+      ],
+      "waitFor": "text=これにより許可されるもの"
+    },
+    {
+      "file": "approve.jpg",
+      "path": "/workflow-executions/01a26349-bf48-7482-8d61-0fe60e30ee17/session",
+      "as": "00000000-0000-0000-0000-00000000d001",
+      "actions": [
+        {
+          "wait": 2000
+        },
+        {
+          "scroll": [
+            "role=button[name=\"承認\"]",
+            "end"
+          ]
+        }
+      ],
+      "waitFor": "role=button[name=\"承認\"]"
+    }
+  ]
+}
