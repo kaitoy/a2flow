@@ -55,6 +55,30 @@ server can neither read another's secrets nor tamper with what runs next. See th
 [architecture overview](https://kaitoy.github.io/a2flow/docs/architecture/overview) for
 the full picture.
 
+## Try the demo
+
+A public demo runs on Google Cloud at **<https://a2flow-demo.kaitoy.xyz/>**. Nothing to
+install:
+
+1. Choose **Create an account** under the sign-in form and confirm the email it sends —
+   see [Signing up](https://kaitoy.github.io/a2flow/docs/getting-started/sign-up). You get
+   a tenant of your own and are its Admin.
+2. Register an LLM API key for your tenant — the demo runs on no key of its own. See
+   [The tenant's LLM](https://kaitoy.github.io/a2flow/docs/guides/users-and-groups#tenant-llm).
+3. Open **Admin Settings** and press **Load demo data**, then follow the
+   [Walkthrough](https://kaitoy.github.io/a2flow/docs/getting-started/walkthrough). Its
+   tools are mocked, so no cloud account is needed.
+
+| | |
+|---|---|
+| **Daily reset** | Every tenant and everything in it is deleted every day at 18:00 UTC (03:00 JST) |
+| **Availability** | The demo runs on a Spot VM, which Google may stop at any time; it starts again within a few minutes |
+| **Size** | One small VM: two agent runs at a time, small uploads, and a cap on the number of tenants between resets |
+
+Don't enter real credentials or data you need to keep. To run a demo like it yourself,
+see [compose.demo.yml](compose.demo.yml) and
+[scripts/create-demo-vm.sh](scripts/create-demo-vm.sh).
+
 ## Quick start
 
 The whole stack — PostgreSQL, the backend, the outgoing-email worker, the MCP proxy, the
