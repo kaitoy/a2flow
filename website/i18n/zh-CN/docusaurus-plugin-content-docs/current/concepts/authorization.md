@@ -44,6 +44,8 @@ sidebar_position: 3
 
 唯一的例外根本不是角色：带有[访问控制标签](../guides/tags.md#access-control-tags)的记录，只有所属用户组合起来带有该记录上全部此类标签的用户才能看到，此外管理员和超级管理员都会绕过这一限制。其他人既看不到记录，也看不到它存在的任何迹象。
 
+使用 [Personal Access Token (PAT)](../guides/personal-access-tokens.md) 调用 API 的程序以令牌所属用户的身份行事，遵循上述同样的规则，并且还只能在令牌的范围之内操作。
+
 角色在[用户](../guides/users-and-groups.md#users)管理页面上分配，也可以在[用户组](../guides/users-and-groups.md#user-groups)页面上批量分配；只有超级管理员才能授予或撤销超级管理员角色。被拒绝的请求返回 HTTP 403（`FORBIDDEN`）。
 
 ### UI 隐藏什么 {#what-the-ui-hides}

@@ -44,6 +44,8 @@ sidebar_position: 3
 
 唯一の例外はロールではありません。[アクセス制御タグ](../guides/tags.md#access-control-tags)の付いたレコードは、自分のグループが合わせてそのタグをすべて持つユーザー、そして管理者と上位管理者(両者ともこれを素通りします)にしか見えません。それ以外の人には、レコードもその存在の手がかりも見えません。
 
+[Personal Access Token (PAT)](../guides/personal-access-tokens.md) で API を呼び出すプログラムは、トークンのユーザーとして、ここまでと同じルールに従って動きます。そのうえで、トークンのスコープの範囲内に限られます。
+
 ロールの割り当ては[ユーザー](../guides/users-and-groups.md#users)の管理ページから、まとめて割り当てる場合は[ユーザーグループ](../guides/users-and-groups.md#user-groups)のページから行います。上位管理者ロールを付与・剥奪できるのは上位管理者だけです。拒否されたリクエストは HTTP 403(`FORBIDDEN`)を返します。
 
 ### UI が隠すもの {#what-the-ui-hides}

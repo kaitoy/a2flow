@@ -33,10 +33,11 @@ A2Flow 中的每条记录都在管理区域创建、查看和编辑。管理区�
 | 构建 | **密钥** | 工具和仓库使用的凭据 | 管理员、开发人员 |
 | 访问 | **用户** | 账户及其角色 | 管理员、开发人员、审阅者 |
 | 访问 | **用户组** | 一次向多个账户授予角色的命名集合 | 管理员、开发人员、审阅者 |
+| 访问 | **Personal Access Token** | 程序调用 API 所用的全部[令牌](./personal-access-tokens.md)，用于查看和吊销 | 管理员 |
 | 管理 | **租户** | 租户组织 | 超级管理员 |
 | 管理 | **标签** | 用于分类记录的标签 | 管理员、开发人员 |
 | 管理 | **审计日志** | 工具调用、代理登录、已授予的权限和已发送的邮件 | 管理员 |
-| 管理 | **管理员设置** | 登录失败时如何锁定您租户的账户、是否要求所有人使用双因素认证，以及您租户自己的 Vault。参见[登录失败](./users-and-groups.md#failed-sign-ins)、[双因素认证](./users-and-groups.md#requiring-it)和[租户的 Vault](./users-and-groups.md#tenant-vault)。也在这里加载或清除[演示数据](../getting-started/demo-data.md) | 管理员 |
+| 管理 | **管理员设置** | 登录失败时如何锁定您租户的账户、是否要求所有人使用双因素认证、是否允许成员自行签发 Personal Access Token，以及您租户自己的 Vault。参见[登录失败](./users-and-groups.md#failed-sign-ins)、[双因素认证](./users-and-groups.md#requiring-it)、[Personal Access Token](./personal-access-tokens.md#letting-members-issue-their-own)和[租户的 Vault](./users-and-groups.md#tenant-vault)。也在这里加载或清除[演示数据](../getting-started/demo-data.md) | 管理员 |
 | 管理 | **系统设置** | 发送通知所用的邮件服务器，以及全局 Vault 的地址 | 超级管理员 |
 
 侧边栏中没有显示的分区，表示您的角色无法写入该分区。读取权限仍然开放，因此同事仍可以把其中某条记录的直接链接发给您。参见[角色与授权](../concepts/authorization.md)。

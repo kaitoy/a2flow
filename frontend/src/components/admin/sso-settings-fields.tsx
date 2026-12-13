@@ -7,6 +7,7 @@
 
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
+import { CopyableField } from "@/components/admin/copyable-field";
 import {
   type CredentialSourceBinding,
   CredentialSourceField,
@@ -15,8 +16,6 @@ import {
   refineCredentialSource,
 } from "@/components/admin/credential-source-field";
 import { FormField } from "@/components/admin/form-field";
-import { ReadOnlyField } from "@/components/admin/read-only-field";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -24,8 +23,6 @@ import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmente
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import type { AdminSettings, AdminSettingsUpdate, SsoProtocol } from "@/lib/api";
-import { useAppDispatch } from "@/store/hooks";
-import { showToast } from "@/store/toastSlice";
 
 /** The protocols a tenant's IdP may speak; labels are catalog keys, translated by `SegmentedControl`. */
 const PROTOCOL_OPTIONS: ReadonlyArray<SegmentedOption<SsoProtocol>> = [
@@ -283,82 +280,45 @@ export function SsoSettingsFields({
         </FormField>
       ) : saml ? (
         <>
-          <CopyableUriField
+          <CopyableField
             id="samlSpEntityId"
             label={t("adminSettings.sso.spEntityId")}
             hint={t("adminSettings.sso.spEntityIdHint")}
-            uri={spEntityId ?? ""}
+            value={spEntityId ?? ""}
           />
-          <CopyableUriField
+          <CopyableField
             id="samlAcsUrl"
             label={t("adminSettings.sso.acsUrl")}
             hint={t("adminSettings.sso.acsUrlHint")}
-            uri={acsUrl ?? ""}
+            value={acsUrl ?? ""}
           />
           {subdomainAcsUrl !== null && (
-            <CopyableUriField
+            <CopyableField
               id="samlSubdomainAcsUrl"
               label={t("adminSettings.sso.subdomainAcsUrl")}
               hint={t("adminSettings.sso.subdomainRedirectUriHint")}
-              uri={subdomainAcsUrl}
+              value={subdomainAcsUrl}
             />
           )}
         </>
       ) : (
         <>
-          <CopyableUriField
+          <CopyableField
             id="oidcRedirectUri"
             label={t("adminSettings.sso.redirectUri")}
             hint={t("adminSettings.sso.redirectUriHint")}
-            uri={redirectUri ?? ""}
+            value={redirectUri ?? ""}
           />
           {subdomainRedirectUri !== null && (
-            <CopyableUriField
+            <CopyableField
               id="oidcSubdomainRedirectUri"
               label={t("adminSettings.sso.subdomainRedirectUri")}
               hint={t("adminSettings.sso.subdomainRedirectUriHint")}
-              uri={subdomainRedirectUri}
+              value={subdomainRedirectUri}
             />
           )}
         </>
       )}
     </>
-  );
-}
-
-/** One read-only address to register at the IdP, with a button copying it to the clipboard. */
-function CopyableUriField({
-  id,
-  label,
-  hint,
-  uri,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  uri: string;
-}) {
-  const t = useT();
-  const dispatch = useAppDispatch();
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(uri);
-      dispatch(showToast({ message: t("adminSettings.sso.copied") }));
-    } catch {
-      // Clipboard access can be refused; the URI is on screen to select by hand.
-    }
-  }
-
-  return (
-    <FormField htmlFor={id} label={label}>
-      <div className="flex items-start gap-2">
-        <ReadOnlyField className="min-w-0 flex-1">{uri}</ReadOnlyField>
-        <Button type="button" variant="secondary" onClick={copy}>
-          {t("adminSettings.sso.copy")}
-        </Button>
-      </div>
-      <p className="text-xs text-on-surface-variant">{hint}</p>
-    </FormField>
   );
 }

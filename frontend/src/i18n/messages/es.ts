@@ -22,6 +22,10 @@ export const es = {
   "admin.adminNavigation": "Navegación de administración",
   "admin.allTenants": "Todos los tenants",
   "admin.allToolsAdded": "Todas las herramientas añadidas",
+  "admin.allowUserPats":
+    "Permitir que los miembros emitan sus propios Personal Access Tokens (PAT)",
+  "admin.allowUserPatsHint":
+    "Los miembros los emiten desde su perfil. Un administrador siempre puede emitir uno para cualquiera. Desactivarlo no revoca los tokens ya emitidos.",
   "admin.anArgumentMayReuseThisServersOwn":
     "Un argumento puede reutilizar por nombre las variables de entorno de este servidor como ${env:NAME}, que se expanden al conectar.",
   "admin.apiDocs": "Documentación de la API",
@@ -609,6 +613,7 @@ export const es = {
   "common.endpoint": "Endpoint",
   "common.error": "Error",
   "common.exampleValue": "p. ej., {value}",
+  "common.personalAccessTokens": "Personal Access Tokens",
   "common.privacyPolicy": "Política de privacidad",
   "common.failed": "Fallido",
   "common.firstName": "Nombre",
@@ -852,6 +857,7 @@ export const es = {
     "Organiza las etiquetas con las que se clasifican los registros",
   "lib.designMultiStepFlows": "Diseña flujos de varios pasos",
   "lib.grantRolesToSeveralAccountsAtOnce": "Concede roles a varias cuentas a la vez",
+  "lib.issueAndRevokeTokensForApiAccess": "Emitir y revocar tokens para acceder a la API",
   "lib.manageAccountsAndRoles": "Gestiona cuentas y roles",
   "lib.manageTenantOrganizations": "Gestiona las organizaciones de tenants",
   "lib.registerToolServers": "Registra servidores de herramientas",
@@ -961,6 +967,31 @@ export const es = {
     "Se ha generado la lista inicial de tareas. Revísala, ajústala si es necesario y publica el flujo de trabajo.",
   "notifications.workflow_draft_ready.title": "El borrador del flujo de trabajo está listo",
   "notifications.workflow_generation_failed.title": "Falló la generación del flujo de trabajo",
+  "pat.access.none": "Ninguno",
+  "pat.access.read": "Lectura",
+  "pat.access.write": "Escritura",
+  "pat.adminHint": "Para emitir un token, abra la página del usuario en Usuarios.",
+  "pat.description":
+    "Un Personal Access Token (PAT) permite que un programa llame a la API como su usuario, enviado en la cabecera X-A2FLOW-ACCESS-TOKEN. Solo puede hacer lo que permiten a la vez sus ámbitos y los roles del usuario.",
+  "pat.empty": "Todavía no se ha emitido ningún token",
+  "pat.expiresAt": "Caduca",
+  "pat.issue": "Emitir token",
+  "pat.issuedDescription": "Copie el token ahora. No se volverá a mostrar.",
+  "pat.issuedTitle": "Token emitido",
+  "pat.lastUsedAt": "Último uso",
+  "pat.never": "Nunca",
+  "pat.neverUsed": "Sin usar",
+  "pat.noExpiry": "Sin caducidad",
+  "pat.owner": "Propietario",
+  "pat.revoke": "Revocar",
+  "pat.revokeDescription":
+    "Los programas que usan «{name}» dejan de funcionar de inmediato. No se puede deshacer.",
+  "pat.revokeTitle": "¿Revocar este token?",
+  "pat.scopes": "Ámbitos",
+  "pat.scopesHint":
+    "Elija qué puede hacer el token con cada recurso. Escritura incluye lectura; un recurso en Ninguno se rechaza.",
+  "pat.title": "Personal Access Tokens (PAT)",
+  "pat.token": "Token",
   "profile.access": "Acceso",
   "profile.account": "Cuenta",
   "profile.editAvatar": "Editar avatar",
@@ -1250,6 +1281,9 @@ export const es = {
     "Selecciona un tenant en el encabezado antes de crear este usuario.",
   "users.selectATenantInTheHeaderBefore2":
     "Selecciona un tenant en el encabezado antes de quitar el rol de superadministrador a este usuario.",
+  "users.serviceAccount": "Cuenta de servicio",
+  "users.serviceAccountHint":
+    "Una cuenta de servicio no puede iniciar sesión. Solo actúa mediante Personal Access Tokens (PAT), así que no tiene contraseña ni autenticación en dos pasos.",
   "users.ssoLinked": "SSO",
   "users.superAdmin": "Superadministrador",
   "users.totp.enabled": "Autenticación en dos pasos",

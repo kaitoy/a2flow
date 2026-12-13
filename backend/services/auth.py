@@ -267,6 +267,15 @@ class AuthService:
         """
         return _requires_totp(await self._tenant_of(user))
 
+    async def user_pats_allowed(self, user: User) -> bool:
+        """Return whether the user's tenant lets members issue themselves tokens.
+
+        Args:
+            user: The user to check; a platform-scoped one never may.
+        """
+        tenant = await self._tenant_of(user)
+        return tenant is not None and tenant.allow_user_pats
+
     async def _tenant_of(self, user: User) -> Tenant | None:
         """Return the user's tenant, or ``None`` for a platform-scoped user."""
         return await self._tenants.get(user.tenant_id) if user.tenant_id else None
@@ -477,9 +486,10 @@ class AuthService:
             # not reveal which accounts exist.
             await asyncio.to_thread(burn_password_check, password)
             raise UnauthorizedError("Invalid username or password")
-        if user.password is None:
-            # An SSO-only account has no hash to check; pay the bcrypt cost
-            # anyway so its existence is not revealed by timing.
+        if user.password is None or user.service_account:
+            # An SSO-only account or a service account has no hash to check;
+            # pay the bcrypt cost anyway so its existence is not revealed by
+            # timing.
             await asyncio.to_thread(burn_password_check, password)
             raise UnauthorizedError("Invalid username or password")
         if not await asyncio.to_thread(verify_password, password, user.password):
@@ -560,8 +570,12 @@ def _requires_totp(tenant: Tenant | None) -> bool:
     return tenant is not None and tenant.require_totp
 
 
-def _can_sign_in(user: User, tenant_enabled: bool) -> bool:
-    """Return whether an account may hold a session.
+def account_active(user: User, tenant_enabled: bool) -> bool:
+    """Return whether an account may act at all: enabled, not deleted, tenant enabled.
+
+    Shared by session sign-in (:func:`_can_sign_in`) and personal access
+    tokens (:mod:`services.personal_access_token`), so disabling or deleting a
+    user, or disabling their tenant, cuts off both at once.
 
     Args:
         user: The account.
@@ -573,3 +587,16 @@ def _can_sign_in(user: User, tenant_enabled: bool) -> bool:
         and user.deleted_at is None
         and (user.tenant_id is None or tenant_enabled)
     )
+
+
+def _can_sign_in(user: User, tenant_enabled: bool) -> bool:
+    """Return whether an account may hold a session.
+
+    A service account never may: it acts only through personal access tokens.
+
+    Args:
+        user: The account.
+        tenant_enabled: Whether its tenant is enabled; ignored for a
+            platform-scoped account.
+    """
+    return not user.service_account and account_active(user, tenant_enabled)

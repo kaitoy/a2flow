@@ -33,10 +33,11 @@ sidebar_position: 1
 | 빌드 | **시크릿** | 도구와 저장소에 쓰는 자격 증명 | 관리자, 개발자 |
 | 액세스 | **사용자** | 계정과 계정의 역할 | 관리자, 개발자, 검토자 |
 | 액세스 | **사용자 그룹** | 여러 계정에 역할을 한 번에 부여하는 이름 붙은 묶음 | 관리자, 개발자, 검토자 |
+| 액세스 | **Personal Access Token** | 프로그램이 API를 호출할 때 쓰는 모든 [토큰](./personal-access-tokens.md). 확인하고 폐기하는 곳입니다 | 관리자 |
 | 관리 | **테넌트** | 테넌트 조직 | 슈퍼 관리자 |
 | 관리 | **태그** | 레코드를 분류하는 레이블 | 관리자, 개발자 |
 | 관리 | **감사 로그** | 도구 호출, 대리 로그인, 부여된 권한, 보낸 메일 | 관리자 |
-| 관리 | **관리자 설정** | 로그인 실패 시 테넌트의 계정을 잠그는 방식, 모든 사용자에게 2단계 인증을 요구할지 여부, 테넌트 자체 Vault. [로그인 실패](./users-and-groups.md#failed-sign-ins), [2단계 인증](./users-and-groups.md#requiring-it), [테넌트의 Vault](./users-and-groups.md#tenant-vault)를 참조하세요. [데모 데이터](../getting-started/demo-data.md)를 로드하거나 지우는 곳이기도 합니다 | 관리자 |
+| 관리 | **관리자 설정** | 로그인 실패 시 테넌트의 계정을 잠그는 방식, 모든 사용자에게 2단계 인증을 요구할지 여부, 멤버가 직접 Personal Access Token을 발급할 수 있는지 여부, 테넌트 자체 Vault. [로그인 실패](./users-and-groups.md#failed-sign-ins), [2단계 인증](./users-and-groups.md#requiring-it), [Personal Access Token](./personal-access-tokens.md#letting-members-issue-their-own), [테넌트의 Vault](./users-and-groups.md#tenant-vault)를 참조하세요. [데모 데이터](../getting-started/demo-data.md)를 로드하거나 지우는 곳이기도 합니다 | 관리자 |
 | 관리 | **시스템 설정** | 알림을 보내는 메일 서버와 전역 Vault의 주소 | 슈퍼 관리자 |
 
 사이드바에 없는 섹션은 내 역할로 쓰기 권한이 없는 섹션입니다. 읽기는 열려 있으므로 동료가 그 안의 레코드로 연결되는 직접 링크를 보내 주면 열어 볼 수 있습니다. [역할과 권한 부여](../concepts/authorization.md)를 참조하세요.

@@ -4,15 +4,18 @@
  * The tenant a new user belongs to is not picked in this form — it's derived
  * from the app bar's tenant picker (`auth.selectedTenantId`), the same tenant
  * every other request already acts as. See `tenantId` below.
+ *
+ * Checking "Service account" creates a user that can never sign in and acts
+ * only through personal access tokens, so the password field is dropped.
  */
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { User as UsersIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import type { z } from "zod";
+import { z } from "zod";
 import { AdminPageContainer } from "@/components/admin/admin-page-container";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Breadcrumbs } from "@/components/admin/breadcrumbs";
@@ -33,10 +36,27 @@ import { Role, useCanWrite, useHasRole } from "@/lib/roles";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { showToast } from "@/store/toastSlice";
 
-const schema = zUserCreate;
+// The generated schema makes the password optional, since a service account
+// has none. The field checks the 12–72 range as it is typed; the whole form
+// then requires a password unless the account is a service account.
+const schema = zUserCreate
+  .omit({ password: true })
+  .extend({
+    password: z
+      .string()
+      .refine(
+        (v) => v === "" || (v.length >= 12 && v.length <= 72),
+        "users.passwordMustBe1272Characters"
+      ),
+  })
+  .refine((v) => v.serviceAccount || v.password !== "", {
+    path: ["password"],
+    message: "users.passwordMustBe1272Characters",
+  });
 
 type FormValues = z.infer<typeof schema>;
 
+/** Form creating a user — an ordinary account or a service account — with roles and groups. */
 export default function NewUserPage() {
   const t = useT();
   const router = useRouter();
@@ -64,6 +84,9 @@ export default function NewUserPage() {
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
+    clearErrors,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -76,8 +99,17 @@ export default function NewUserPage() {
       email: "",
       enabled: true,
       emailVerified: false,
+      serviceAccount: false,
     },
   });
+  // A service account cannot sign in, so it gets no password field. Whatever
+  // was typed there before is dropped, so a hidden value cannot fail the form.
+  const serviceAccount = watch("serviceAccount");
+  useEffect(() => {
+    if (!serviceAccount) return;
+    setValue("password", "");
+    clearErrors("password");
+  }, [serviceAccount, setValue, clearErrors]);
 
   async function onSubmit(values: FormValues) {
     try {
@@ -86,7 +118,8 @@ export default function NewUserPage() {
           username: values.username,
           firstName: values.firstName,
           lastName: values.lastName,
-          password: values.password,
+          password: values.serviceAccount ? null : values.password,
+          serviceAccount: values.serviceAccount,
           email: values.email,
           enabled: values.enabled,
           emailVerified: values.emailVerified,
@@ -182,21 +215,32 @@ export default function NewUserPage() {
             />
           </FormField>
 
-          <FormField
-            htmlFor="password"
-            label={t("common.password")}
-            required
-            error={errors.password?.message}
-          >
-            <PasswordInput
-              id="password"
-              placeholder={t("users.atLeast12Characters")}
-              {...register("password")}
+          <div>
+            <Checkbox
+              label={t("users.serviceAccount")}
+              data-testid="user-service-account"
+              {...register("serviceAccount")}
             />
-            <p className="mt-1 text-xs text-on-surface-variant">
-              {t("users.passwordChangedAtFirstSignIn")}
-            </p>
-          </FormField>
+            <p className="px-3 text-xs text-on-surface-variant">{t("users.serviceAccountHint")}</p>
+          </div>
+
+          {!serviceAccount && (
+            <FormField
+              htmlFor="password"
+              label={t("common.password")}
+              required
+              error={errors.password?.message}
+            >
+              <PasswordInput
+                id="password"
+                placeholder={t("users.atLeast12Characters")}
+                {...register("password")}
+              />
+              <p className="mt-1 text-xs text-on-surface-variant">
+                {t("users.passwordChangedAtFirstSignIn")}
+              </p>
+            </FormField>
+          )}
 
           <RolesField value={roles} onChange={setRoles} />
 

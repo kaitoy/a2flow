@@ -16,7 +16,12 @@ describe("signInLockoutShape", () => {
     ["100", "1440"],
   ])("accepts %s failures and %s minutes", (loginMaxFailures, loginLockoutMinutes) => {
     expect(
-      schema.safeParse({ loginMaxFailures, loginLockoutMinutes, requireTotp: false }).success
+      schema.safeParse({
+        loginMaxFailures,
+        loginLockoutMinutes,
+        requireTotp: false,
+        allowUserPats: false,
+      }).success
     ).toBe(true);
   });
 
@@ -29,7 +34,12 @@ describe("signInLockoutShape", () => {
     ["", "15"],
   ])("rejects %s failures and %s minutes", (loginMaxFailures, loginLockoutMinutes) => {
     expect(
-      schema.safeParse({ loginMaxFailures, loginLockoutMinutes, requireTotp: false }).success
+      schema.safeParse({
+        loginMaxFailures,
+        loginLockoutMinutes,
+        requireTotp: false,
+        allowUserPats: false,
+      }).success
     ).toBe(false);
   });
 });
@@ -41,11 +51,13 @@ describe("form value conversion", () => {
       loginMaxFailures: "5",
       loginLockoutMinutes: "15",
       requireTotp: false,
+      allowUserPats: false,
     });
     expect(toSignInLockoutBody(values)).toEqual({
       loginMaxFailures: 5,
       loginLockoutMinutes: 15,
       requireTotp: false,
+      allowUserPats: false,
     });
   });
 
@@ -54,10 +66,16 @@ describe("form value conversion", () => {
     expect(values.requireTotp).toBe(true);
     expect(toSignInLockoutBody(values).requireTotp).toBe(true);
   });
+
+  it("carries the self-issued token setting through", () => {
+    const values = toSignInLockoutFormValues({ allowUserPats: true });
+    expect(values.allowUserPats).toBe(true);
+    expect(toSignInLockoutBody(values).allowUserPats).toBe(true);
+  });
 });
 
 describe("SignInLockoutFields", () => {
-  it("renders the inputs, the two-factor checkbox, and their errors", () => {
+  it("renders the inputs, the two checkboxes, and their errors", () => {
     render(
       <SignInLockoutFields
         maxFailures={{
@@ -78,12 +96,21 @@ describe("SignInLockoutFields", () => {
           onBlur: async () => {},
           ref: () => {},
         }}
+        allowUserPats={{
+          name: "allowUserPats",
+          onChange: async () => {},
+          onBlur: async () => {},
+          ref: () => {},
+        }}
         errors={{ loginMaxFailures: "Too many" }}
       />
     );
     expect(screen.getByLabelText(/Failed Sign-ins Before Lockout/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Lockout Minutes/)).toBeInTheDocument();
     expect(screen.getByLabelText("Require two-factor authentication")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Allow members to issue their own Personal Access Tokens (PAT)")
+    ).toBeInTheDocument();
     expect(screen.getByText("Too many")).toBeInTheDocument();
   });
 });

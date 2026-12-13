@@ -358,7 +358,8 @@ class SsoAccountResolver:
         matches = [
             u
             for u in await self._users.list_by_email(tenant.id, email)
-            if u.email.strip().casefold() == key
+            # A service account never signs in, so SSO must not link to it.
+            if u.email.strip().casefold() == key and not u.service_account
         ]
         unlinked = [u for u in matches if u.sso_subject is None]
         trusted = claims.get("email_verified") is True or tenant.sso_trust_email

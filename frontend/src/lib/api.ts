@@ -62,6 +62,10 @@ import type {
   NotificationType,
   NotificationUpdate,
   OutboundEmailRead as OutboundEmailModel,
+  PatAccess,
+  PersonalAccessTokenCreate,
+  PersonalAccessTokenCreated as PersonalAccessTokenCreatedModel,
+  PersonalAccessTokenRead as PersonalAccessTokenModel,
   ScriptCallRequest,
   ScriptCallResult,
   ScriptDiagnostic,
@@ -400,6 +404,10 @@ export type McpToolMock = WithAudit<McpToolMockModel>;
 export type McpToolInvocation = WithAudit<McpToolInvocationModel>;
 export type Notification = WithAudit<NotificationModel>;
 export type OutboundEmail = WithAudit<OutboundEmailModel>;
+/** A personal access token as listed: everything but the token itself. */
+export type PersonalAccessToken = WithAudit<PersonalAccessTokenModel>;
+/** A token just issued: the listed fields plus the raw `token`, shown this once. */
+export type PersonalAccessTokenCreated = WithAudit<PersonalAccessTokenCreatedModel>;
 /**
  * One recorded impersonation session.
  *
@@ -474,6 +482,8 @@ export type {
   MockResponse,
   MockResponseKind,
   NotificationType,
+  PatAccess,
+  PersonalAccessTokenCreate,
   ScriptCallRequest,
   ScriptCallResult,
   ScriptDiagnostic,
@@ -692,6 +702,8 @@ export interface Me {
   impersonatedBy: User | null;
   /** Whether the user's tenant requires two-factor sign-in. */
   totpRequiredByTenant: boolean;
+  /** Whether the user's tenant lets members issue themselves personal access tokens. */
+  userPatsAllowedByTenant?: boolean;
 }
 
 /** Fetch the currently authenticated (effective) user, or throw if the session is invalid. */
@@ -2237,6 +2249,39 @@ export async function updateWorkflowTask(
  * Used by the toolbar bell, which polls for unread items alone.
  */
 export const UNREAD_ONLY_FILTER: FilterSpec = { field: "read", op: "eq", value: "false" };
+
+/**
+ * List personal access tokens: every token of the tenant for an admin, the
+ * caller's own otherwise. Narrow to one user with a `userId` filter.
+ */
+export async function listPersonalAccessTokens(
+  query: ListQuery = {}
+): Promise<PersonalAccessToken[]> {
+  return unwrap(
+    sdk.listPersonalAccessTokensApiV1PersonalAccessTokensGet({ query: listQuery(query) })
+  ) as Promise<PersonalAccessToken[]>;
+}
+
+/**
+ * Issue a personal access token. The response is the only time the raw
+ * token is ever returned.
+ */
+export async function createPersonalAccessToken(
+  body: PersonalAccessTokenCreate
+): Promise<PersonalAccessTokenCreated> {
+  return unwrap(
+    sdk.createPersonalAccessTokenApiV1PersonalAccessTokensPost({ body })
+  ) as Promise<PersonalAccessTokenCreated>;
+}
+
+/** Revoke a personal access token. */
+export async function deletePersonalAccessToken(id: string): Promise<void> {
+  await unwrap(
+    sdk.deletePersonalAccessTokenApiV1PersonalAccessTokensTokenIdDelete({
+      path: { token_id: id },
+    })
+  );
+}
 
 /** List the current user's notifications (newest first) with optional pagination, sort, and filters. */
 export async function listNotifications(query: ListQuery = {}): Promise<Notification[]> {

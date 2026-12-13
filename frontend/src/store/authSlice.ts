@@ -55,6 +55,12 @@ interface AuthState {
    * the first one, which reads as `false`.
    */
   totpRequiredByTenant?: boolean;
+  /**
+   * Whether the effective user's tenant lets members issue themselves
+   * personal access tokens, so the profile page offers to. From `getMe`;
+   * absent until the first one, which reads as `false`.
+   */
+  userPatsAllowedByTenant?: boolean;
 }
 
 /** Read a value persisted by a previous session from `localStorage`, if any. */
@@ -99,6 +105,7 @@ const authSlice = createSlice({
       state.impersonatedBy = action.payload.impersonatedBy;
       state.impersonatedUserId = action.payload.impersonatedBy ? action.payload.user.id : null;
       state.totpRequiredByTenant = action.payload.totpRequiredByTenant;
+      state.userPatsAllowedByTenant = action.payload.userPatsAllowedByTenant ?? false;
     },
     /** Clear the user and mark the session as unauthenticated. */
     clearUser(state) {
@@ -108,6 +115,7 @@ const authSlice = createSlice({
       state.impersonatedUserId = null;
       state.impersonatedBy = null;
       state.totpRequiredByTenant = false;
+      state.userPatsAllowedByTenant = false;
     },
     /** Record the tenant a super_admin has selected to act as. */
     setSelectedTenantId(state, action: PayloadAction<string | null>) {

@@ -462,6 +462,22 @@ export const TAG_2 = {
   updatedBy: "",
 };
 
+/** A personal access token as the list endpoint returns it. */
+export const PAT_1 = {
+  id: "pat-1",
+  tenantId: "tenant-1",
+  userId: "user-1",
+  name: "ci",
+  scopes: { workflows: "read", tags: "write" },
+  expiresAt: null,
+  tokenPrefix: "a2fpat_abcd",
+  lastUsedAt: null,
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z",
+  createdBy: "",
+  updatedBy: "",
+};
+
 export const handlers = [
   http.get(`${BASE}/api/v1/sessions`, () =>
     envelope([
@@ -773,6 +789,14 @@ export const handlers = [
   http.get(`${BASE}/api/v1/workflow-executions/:executionId/tool-invocations`, () =>
     envelope([MCP_TOOL_INVOCATION_1])
   ),
+
+  http.get(`${BASE}/api/v1/personal-access-tokens`, () => envelope([PAT_1])),
+
+  http.post(`${BASE}/api/v1/personal-access-tokens`, () =>
+    envelope({ ...PAT_1, id: "pat-new", token: "a2fpat_abcdSECRET" }, 201)
+  ),
+
+  http.delete(`${BASE}/api/v1/personal-access-tokens/:tokenId`, () => envelope(null)),
 
   http.get(`${BASE}/api/v1/tags`, () => envelope([TAG_2, TAG_1])),
 

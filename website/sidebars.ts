@@ -39,6 +39,7 @@ const sidebars: SidebarsConfig = {
         'guides/dashboard',
         'guides/users-and-groups',
         'guides/single-sign-on',
+        'guides/personal-access-tokens',
         'guides/workflows',
         'guides/workflow-executions',
         'guides/approvals',

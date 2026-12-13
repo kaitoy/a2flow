@@ -38,6 +38,7 @@ from services.notification import NotificationService
 from services.notification_dispatch import NotificationDispatcher
 from services.oidc_login import OidcLoginService
 from services.outbound_email import OutboundEmailService
+from services.personal_access_token import PersonalAccessTokenService
 from services.saml_login import SamlLoginService
 from services.secret import SecretService
 from services.session_file import SessionFileService, SessionFileStore
@@ -80,6 +81,7 @@ from .repository import (
     MetricsRepositoryDep,
     NotificationRepositoryDep,
     OutboundEmailRepositoryDep,
+    PersonalAccessTokenRepositoryDep,
     SecretRepositoryDep,
     SessionFileRepositoryDep,
     SystemSettingsRepositoryDep,
@@ -289,6 +291,21 @@ def get_notification_service(repo: NotificationRepositoryDep) -> NotificationSer
 
 NotificationServiceDep = Annotated[
     NotificationService, Depends(get_notification_service)
+]
+
+
+def get_personal_access_token_service(
+    repo: PersonalAccessTokenRepositoryDep,
+    users: UserRepositoryDep,
+    tenants: TenantRepositoryDep,
+    roles: EffectiveRoleRepositoryDep,
+) -> PersonalAccessTokenService:
+    """Create a PersonalAccessTokenService backed by the request's repositories."""
+    return PersonalAccessTokenService(repo, users, tenants, roles)
+
+
+PersonalAccessTokenServiceDep = Annotated[
+    PersonalAccessTokenService, Depends(get_personal_access_token_service)
 ]
 
 

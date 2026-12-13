@@ -33,10 +33,11 @@ The sidebar and the welcome page list the sections under four headings, **Workfl
 | Build | **Secrets** | Credentials for tools and repositories | Admin, Developer |
 | Access | **Users** | Accounts and their roles | Admin, Developer, Reviewer |
 | Access | **User Groups** | Named bundles that grant roles to several accounts at once | Admin, Developer, Reviewer |
+| Access | **Personal Access Tokens** | Every [token](./personal-access-tokens.md) programs use to call the API, for review and revoking | Admin |
 | Administration | **Tenants** | Tenant organizations | Super Admin |
 | Administration | **Tags** | The labels records are classified by | Admin, Developer |
 | Administration | **Audit Logs** | Tool calls, impersonation, granted authority, and sent mail | Admin |
-| Administration | **Admin Settings** | How failed sign-ins lock your tenant's accounts, whether everyone must use two-factor authentication, and your tenant's own Vault — see [Failed sign-ins](./users-and-groups.md#failed-sign-ins), [Two-factor authentication](./users-and-groups.md#requiring-it) and [The tenant's Vault](./users-and-groups.md#tenant-vault). Also where you load or clear the [demo data](../getting-started/demo-data.md) | Admin |
+| Administration | **Admin Settings** | How failed sign-ins lock your tenant's accounts, whether everyone must use two-factor authentication, whether members may issue their own Personal Access Tokens, and your tenant's own Vault — see [Failed sign-ins](./users-and-groups.md#failed-sign-ins), [Two-factor authentication](./users-and-groups.md#requiring-it), [Personal Access Tokens](./personal-access-tokens.md#letting-members-issue-their-own) and [The tenant's Vault](./users-and-groups.md#tenant-vault). Also where you load or clear the [demo data](../getting-started/demo-data.md) | Admin |
 | Administration | **System Settings** | The mail server notifications are sent through, and the global Vault's address | Super Admin |
 
 A section missing from your sidebar is one your roles cannot write to. Reads stay open, so a colleague can still send you a direct link to a record inside it — see [Roles and authorization](../concepts/authorization.md).

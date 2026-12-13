@@ -237,12 +237,25 @@ class UserUpdate(SQLModel):
 
 
 class UserCreate(UserUpdate):
-    """Creation payload for a User with required fields and boolean defaults."""
+    """Creation payload for a User with required fields and boolean defaults.
+
+    ``password`` is required for an ordinary user and forbidden for a service
+    account; :meth:`services.user.UserService.create` enforces both, since the
+    table model inherits this class and an SSO-provisioned row has no password
+    either.
+    """
 
     username: Username
     first_name: PersonName
     last_name: PersonName
-    password: Password
+    password: Password | None = None
+    #: Whether this is a service account: a user that can never sign in
+    #: (password, SSO, or TOTP) and exists only to own personal access tokens
+    #: (see :mod:`models.personal_access_token`). Set on create only —
+    #: :class:`UserUpdate` does not carry it, so it can never change.
+    service_account: bool = Field(
+        default=False, sa_column_kwargs={"server_default": sa_false()}
+    )
     email: EmailStr
     enabled: bool = True
     email_verified: bool = False
@@ -330,10 +343,10 @@ class User(UserCreate, BaseEntity, table=True):
         ),
     )
 
-    #: bcrypt hash; ``None`` for an SSO-only account. Overrides the required
-    #: :data:`~models.constraints.Password` inherited from :class:`UserCreate`,
-    #: which validates the plaintext clients send.
-    password: str | None = None  # type: ignore[assignment]
+    #: bcrypt hash; ``None`` for an SSO-only account or a service account.
+    #: Overrides the :data:`~models.constraints.Password` inherited from
+    #: :class:`UserCreate`, which validates the plaintext clients send.
+    password: str | None = None
     #: The identity provider's ``sub`` (OIDC) or ``NameID`` (SAML) for this user, or ``None`` when never signed in via SSO.
     sso_subject: str | None = Field(
         default=None, sa_column=Column(String(255), nullable=True)
@@ -469,6 +482,9 @@ class UserRead(BaseEntity):
     #: Whether an authenticator app is registered. The secret itself is never
     #: serialized.
     totp_enrolled: bool = False
+    #: Whether the user is a service account, which cannot sign in (see
+    #: :attr:`UserCreate.service_account`).
+    service_account: bool = False
 
     @classmethod
     def from_user(

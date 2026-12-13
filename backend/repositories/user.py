@@ -4,11 +4,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Protocol
 
-from sqlalchemy import Text, cast, func, or_, update
+from sqlalchemy import Text, cast, delete, func, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from models.personal_access_token import PersonalAccessToken
 from models.user import SYSTEM_USER_ID, User, UserCreate, UserRead, UserUpdate
 from models.user_group import UserGroupMember
 from repositories._integrity import is_foreign_key_error
@@ -328,7 +329,9 @@ class SqlUserRepository:
         the database raises an IntegrityError; the user is then soft-deleted by
         setting ``deleted_at`` and disabling the account, so existing references
         stay valid and the name can still be resolved. The soft delete also
-        clears ``sso_subject``, freeing the subject for a fresh SSO account.
+        clears ``sso_subject``, freeing the subject for a fresh SSO account,
+        and deletes the user's personal access tokens (a hard delete cascades
+        to them).
 
         Args:
             user_id: Identifier of the user to delete.
@@ -353,6 +356,13 @@ class SqlUserRepository:
             # person could never be re-provisioned by SSO under that subject.
             user.sso_subject = None
             self._db.add(user)
+            # A hard delete cascades to the user's personal access tokens; a
+            # soft delete must revoke them itself.
+            await self._db.exec(
+                delete(PersonalAccessToken).where(
+                    col(PersonalAccessToken.user_id) == user_id
+                )
+            )
             await self._db.commit()
 
     async def clear_sso_subjects(self, tenant_id: str) -> None:

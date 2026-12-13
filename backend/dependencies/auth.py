@@ -22,6 +22,17 @@ that module's docstring for why gating those routes with the ordinary,
 out of ever stopping), ``POST /auth/logout``, and ``GET /auth/me``'s
 ``impersonated_by`` field.
 
+A request may instead carry a personal access token in
+:data:`PAT_HEADER_NAME` (see :mod:`models.personal_access_token`).
+:func:`get_session_user` then resolves the token's owner in place of the
+session user, so every role check, tenant scope and access-control tag below
+applies to the token unchanged; what is particular to a token is handled here
+too: :func:`get_session_user` enforces its scopes, :func:`verify_csrf` skips
+the double-submit check (a header a cross-site page cannot set is no
+ambient credential), :func:`get_current_user` ignores the impersonation header,
+and :func:`require_password_changed` lets the owner through. ``auth`` is not
+a grantable resource, so the ``/auth`` routes stay cookie-only.
+
 An invalid/stale impersonation header (target since disabled, promoted, or
 the impersonation already stopped elsewhere) is never treated as an error --
 it silently falls back to the real user. The frontend persists its
@@ -42,12 +53,14 @@ would close that into a circular import.
 """
 
 import secrets
-from typing import Annotated
+from collections.abc import Mapping
+from typing import Annotated, cast
 
 from fastapi import Depends, Request
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure.database import get_session
+from models.personal_access_token import scope_allows
 from models.user import Role, User, has_any_role
 from repositories.auth_session import SqlAuthSessionRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
@@ -58,10 +71,14 @@ from repositories.exceptions import (
 )
 from repositories.impersonation_event import SqlImpersonationEventRepository
 from repositories.login_failure import SqlLoginFailureRepository
+from repositories.personal_access_token_auth import (
+    SqlPersonalAccessTokenAuthRepository,
+)
 from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
 from services.auth import AuthService
 from services.impersonation import ImpersonationService
+from services.personal_access_token import authenticate_personal_access_token
 
 #: Name of the HttpOnly cookie carrying the opaque session token.
 SESSION_COOKIE_NAME = "a2flow_session"
@@ -85,6 +102,11 @@ ALL_TENANTS_SENTINEL = "__all__"
 #: :func:`get_current_user` on every request that carries it, not just when
 #: impersonation starts -- see the module docstring.
 IMPERSONATE_HEADER_NAME = "X-Impersonate-User-Id"
+#: Header carrying a personal access token, in place of the session cookie.
+PAT_HEADER_NAME = "X-A2FLOW-ACCESS-TOKEN"
+#: Path every resource route is mounted under; the segment after it names the
+#: resource a token scope grants (see :func:`_require_pat_scope`).
+_API_PREFIX = "/api/v1/"
 
 #: Local duplicate of ``dependencies.repository.DBSessionDep``. FastAPI caches
 #: dependency results by the underlying callable (``get_session``), so this
@@ -120,24 +142,80 @@ ImpersonationServiceDep = Annotated[
 ]
 
 
-async def get_session_user(request: Request, auth_service: AuthServiceDep) -> User:
-    """Resolve and return the real, session-cookie-authenticated user.
+def _uses_pat(request: Request) -> bool:
+    """Return whether the request authenticates with a personal access token."""
+    return PAT_HEADER_NAME in request.headers
 
-    Reads the session cookie and validates it through the :class:`AuthService`
-    (which also slides the idle timeout). Unlike :func:`get_current_user`,
-    this is never affected by an impersonation header -- see the module
-    docstring for where that distinction matters.
+
+def _require_pat_scope(request: Request, scopes: Mapping[str, str]) -> None:
+    """Refuse a personal-access-token request outside the token's scopes.
+
+    The resource is the path segment after ``/api/v1/``, and the access is
+    ``read`` for a :data:`SAFE_METHODS` request and ``write`` otherwise; the
+    token must grant it (see :func:`models.personal_access_token.scope_allows`).
+    Checked wherever a request is authenticated, so every route is covered --
+    a router added later, and the ``/auth`` routes, which no token can be
+    granted -- without naming any of them.
+
+    A read made with ``POST`` (``POST /users/resolve-names``) therefore needs
+    ``write``: the method is all this check can see.
 
     Args:
-        request: The incoming request, used to read the session cookie.
+        request: The incoming request, whose path and method decide.
+        scopes: The token's resource-to-access map.
+
+    Raises:
+        ForbiddenError: If the token does not grant this resource and access.
+    """
+    # The concrete path, not the matched route's template: an included
+    # router's route does not carry the ``/api/v1`` prefix. The resource
+    # segment is never a path parameter, so the two agree on it.
+    _, _, rest = request.url.path.partition(_API_PREFIX)
+    resource = rest.split("/", 1)[0]
+    write = request.method not in SAFE_METHODS
+    if not scope_allows(scopes, resource, write=write):
+        access = "write" if write else "read"
+        raise ForbiddenError(
+            f"This personal access token does not grant {access} access to {resource}"
+        )
+
+
+async def get_session_user(
+    request: Request, auth_service: AuthServiceDep, db: _DbSessionDep
+) -> User:
+    """Resolve and return the real, authenticated user.
+
+    With :data:`PAT_HEADER_NAME` present, the user is the owner of that
+    personal access token, and the request must lie within the token's
+    scopes (:func:`_require_pat_scope`); the session cookie is not looked at,
+    so a bad token is a 401 even in a signed-in browser. Otherwise reads the session cookie and validates it
+    through the :class:`AuthService` (which also slides the idle timeout).
+    Unlike :func:`get_current_user`, this is never affected by an
+    impersonation header -- see the module docstring for where that
+    distinction matters.
+
+    Args:
+        request: The incoming request, used to read the token or the cookie.
         auth_service: Service that validates the session token.
+        db: Database session used to look a personal access token up.
 
     Returns:
         The real, authenticated user.
 
     Raises:
-        UnauthorizedError: If no valid, unexpired session is present.
+        UnauthorizedError: If the token is unknown, expired, or its owner
+            disabled, or, without a token, no valid, unexpired session is present.
+        ForbiddenError: If the token does not grant this request.
     """
+    if _uses_pat(request):
+        user, pat = await authenticate_personal_access_token(
+            SqlPersonalAccessTokenAuthRepository(db),
+            request.headers[PAT_HEADER_NAME].strip(),
+        )
+        # Read back from JSON, the stored keys and values are plain strings.
+        _require_pat_scope(request, cast(Mapping[str, str], pat.scopes))
+        request.state.session_user = user
+        return user
     token = request.cookies.get(SESSION_COOKIE_NAME, "")
     user = await auth_service.authenticate(token)
     request.state.session_user = user
@@ -147,7 +225,7 @@ async def get_session_user(request: Request, auth_service: AuthServiceDep) -> Us
 RealUserDep = Annotated[User, Depends(get_session_user)]
 
 
-def require_password_changed(user: RealUserDep) -> None:
+def require_password_changed(request: Request, user: RealUserDep) -> None:
     """Refuse the request while the real user must change an admin-chosen password.
 
     Attached to every resource router (:mod:`routers`), so the ``/auth``
@@ -155,13 +233,17 @@ def require_password_changed(user: RealUserDep) -> None:
     checks the real user, not the effective one, so an admin impersonating a
     user who has yet to change their password is not locked out.
 
+    A request made with a personal access token passes: the token was issued
+    deliberately, and the user may not even be able to sign in to change it.
+
     Args:
-        user: The real, session-authenticated user.
+        request: The incoming request, to tell a token request apart.
+        user: The real, authenticated user.
 
     Raises:
         PasswordChangeRequiredError: If ``user.must_change_password`` is set.
     """
-    if user.must_change_password:
+    if user.must_change_password and not _uses_pat(request):
         raise PasswordChangeRequiredError()
 
 
@@ -191,7 +273,7 @@ async def get_current_user(
         valid, otherwise ``session_user``.
     """
     target_id = request.headers.get(IMPERSONATE_HEADER_NAME, "").strip()
-    if not target_id:
+    if not target_id or _uses_pat(request):
         request.state.user = session_user
         return session_user
     effective = await impersonation_service.resolve_effective_user(
@@ -396,7 +478,10 @@ CurrentTenantScopeDep = Annotated[str | None, Depends(get_current_tenant_scope)]
 async def verify_csrf(request: Request) -> None:
     """Enforce the double-submit CSRF defense on state-changing requests.
 
-    Safe (read-only) methods pass through. For unsafe methods the request must
+    Safe (read-only) methods pass through, and so does a request carrying a
+    personal access token: that credential is a header a cross-site page cannot
+    set, and :func:`get_session_user` has already rejected an invalid one, so
+    there is no ambient cookie authority to forge. For unsafe methods the request must
     carry a non-empty ``X-CSRF-Token`` header equal to the CSRF cookie value;
     the comparison is constant-time.
 
@@ -406,7 +491,7 @@ async def verify_csrf(request: Request) -> None:
     Raises:
         CsrfError: If the header is missing or does not match the cookie.
     """
-    if request.method in SAFE_METHODS:
+    if request.method in SAFE_METHODS or _uses_pat(request):
         return
     cookie = request.cookies.get(CSRF_COOKIE_NAME, "")
     header = request.headers.get(CSRF_HEADER_NAME, "")

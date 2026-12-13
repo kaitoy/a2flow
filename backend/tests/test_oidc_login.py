@@ -194,6 +194,7 @@ async def add_user(
     enabled: bool = True,
     first_name: str = "First",
     last_name: str = "Last",
+    service_account: bool = False,
 ) -> User:
     """Insert a user into ``acme``."""
     user = User(
@@ -204,6 +205,7 @@ async def add_user(
         email=email,
         enabled=enabled,
         sso_subject=sso_subject,
+        service_account=service_account,
         tenant_id=TENANT_ID,
         created_by=SYSTEM_USER_ID,
         updated_by=SYSTEM_USER_ID,
@@ -307,6 +309,18 @@ async def test_links_existing_user_by_verified_email(ctx: Ctx) -> None:
     assert result.user.sso_subject == "s9"
     assert await user_count(ctx) == 1
     assert await group_names(ctx, alice.id) == {"Eng"}
+
+
+@pytest.mark.asyncio
+async def test_service_account_is_never_linked_by_email(ctx: Ctx) -> None:
+    bot = await add_user(ctx, "bot", "bot@x.com", service_account=True)
+    result = await run_flow(
+        ctx, sub="s9", email="bot@x.com", email_verified=True, groups=["eng"]
+    )
+    assert result.user.id != bot.id
+    assert not result.user.service_account
+    await ctx.db.refresh(bot)
+    assert bot.sso_subject is None
 
 
 @pytest.mark.asyncio

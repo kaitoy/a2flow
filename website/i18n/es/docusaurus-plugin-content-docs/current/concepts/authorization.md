@@ -44,6 +44,8 @@ El **Prompt** y el **Prompt generado** de un flujo de trabajo, el texto que se l
 
 La única excepción no es un rol: un registro con una [etiqueta de control de acceso](../guides/tags.md#access-control-tags) solo es visible para los usuarios cuyos grupos, entre todos, tengan todas esas etiquetas del registro, y para un Administrador o un Superadministrador, que la omiten. Los demás no ven ni el registro ni ningún indicio de que exista.
 
+Un programa que llama a la API con un [Personal Access Token (PAT)](../guides/personal-access-tokens.md) actúa como el usuario del token, con estas mismas reglas, y además solo dentro de los ámbitos del token.
+
 Los roles se asignan desde la página de administración [Usuarios](../guides/users-and-groups.md#users) o, de forma masiva, desde la página [Grupos de usuarios](../guides/users-and-groups.md#user-groups); solo un Superadministrador puede conceder o revocar `super_admin`. Una solicitud rechazada devuelve HTTP 403 (`FORBIDDEN`).
 
 ### Qué oculta la interfaz {#what-the-ui-hides}

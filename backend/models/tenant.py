@@ -230,6 +230,11 @@ class TenantUpdate(TenantGlobalVaultFields, TenantLlmFields):
     #: Whether every member of this tenant must sign in with a password and a
     #: TOTP code. SSO sign-ins are exempt: the identity provider owns those.
     require_totp: bool | None = None
+    #: Whether members of this tenant may issue personal access tokens to
+    #: themselves from their profile. An ``admin`` may always issue one to
+    #: anyone; turning this off stops new self-issued tokens only, not ones
+    #: already issued (see :mod:`services.personal_access_token`).
+    allow_user_pats: bool | None = None
 
 
 class TenantCreate(TenantUpdate):
@@ -242,6 +247,9 @@ class TenantCreate(TenantUpdate):
     login_max_failures: LoginMaxFailures = DEFAULT_LOGIN_MAX_FAILURES
     login_lockout_minutes: LoginLockoutMinutes = DEFAULT_LOGIN_LOCKOUT_MINUTES
     require_totp: bool = Field(
+        default=False, sa_column_kwargs={"server_default": sa_false()}
+    )
+    allow_user_pats: bool = Field(
         default=False, sa_column_kwargs={"server_default": sa_false()}
     )
     #: Left out of a create request, :attr:`models.system_settings.SystemSettingsUpdate.default_tenant_llm_mode`
@@ -320,7 +328,8 @@ class AdminSettingsUpdate(
 
     Exposed on ``PATCH /admin-settings``, which acts on the caller's tenant
     rather than on a tenant id: sign-in throttling and two-factor enforcement
-    (``require_totp``), the tenant's own Vault, its
+    (``require_totp``), whether members may issue themselves personal access
+    tokens (``allow_user_pats``), the tenant's own Vault, its
     single sign-on (OIDC or SAML) and -- only while a ``super_admin`` has set the tenant's
     :attr:`Tenant.llm_mode` to :attr:`LlmMode.tenant_admin` -- its LLM. The
     OIDC client secret and the LLM API key may each be entered or referenced
@@ -330,6 +339,7 @@ class AdminSettingsUpdate(
     login_max_failures: LoginMaxFailures | None = None
     login_lockout_minutes: LoginLockoutMinutes | None = None
     require_totp: bool | None = None
+    allow_user_pats: bool | None = None
 
 
 def oidc_redirect_uri(app_base_url: str | None) -> str | None:
@@ -398,6 +408,7 @@ class AdminSettings(SQLModel):
     login_max_failures: int
     login_lockout_minutes: int
     require_totp: bool = False
+    allow_user_pats: bool = False
     llm_mode: LlmMode = LlmMode.system_default
     llm_model: str | None = None
     #: Whether an LLM API key is stored. The key is never serialized.
@@ -461,6 +472,7 @@ class AdminSettings(SQLModel):
             login_max_failures=tenant.login_max_failures,
             login_lockout_minutes=tenant.login_lockout_minutes,
             require_totp=tenant.require_totp,
+            allow_user_pats=tenant.allow_user_pats,
             llm_mode=tenant.llm_mode,
             llm_model=tenant.llm_model,
             llm_api_key_set=bool(tenant.llm_api_key),
@@ -503,6 +515,7 @@ class TenantRead(BaseEntity):
     login_max_failures: int = DEFAULT_LOGIN_MAX_FAILURES
     login_lockout_minutes: int = DEFAULT_LOGIN_LOCKOUT_MINUTES
     require_totp: bool = False
+    allow_user_pats: bool = False
     global_vault_auth_method: VaultAuthMethod | None = None
     global_vault_role_id: str | None = None
     global_vault_approle_mount: str | None = None

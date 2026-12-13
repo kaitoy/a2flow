@@ -128,6 +128,7 @@ async def test_get_returns_defaults(settings_client: AsyncClient) -> None:
         "loginMaxFailures": 5,
         "loginLockoutMinutes": 15,
         "requireTotp": False,
+        "allowUserPats": False,
         **_NO_VAULT,
         **_NO_SSO,
         **_NO_LLM,
@@ -135,7 +136,12 @@ async def test_get_returns_defaults(settings_client: AsyncClient) -> None:
 
 
 async def test_patch_updates_and_null_keeps(settings_client: AsyncClient) -> None:
-    limits = {"loginMaxFailures": 3, "loginLockoutMinutes": 60, "requireTotp": True}
+    limits = {
+        "loginMaxFailures": 3,
+        "loginLockoutMinutes": 60,
+        "requireTotp": True,
+        "allowUserPats": True,
+    }
     assert assert_ok(await settings_client.patch(_PATH, json=limits)) == {
         **limits,
         **_NO_VAULT,
@@ -144,7 +150,8 @@ async def test_patch_updates_and_null_keeps(settings_client: AsyncClient) -> Non
     }
     assert assert_ok(
         await settings_client.patch(
-            _PATH, json={"loginMaxFailures": None, "requireTotp": None}
+            _PATH,
+            json={"loginMaxFailures": None, "requireTotp": None, "allowUserPats": None},
         )
     ) == {**limits, **_NO_VAULT, **_NO_SSO, **_NO_LLM}
 
@@ -162,6 +169,7 @@ async def test_global_vault_credential_is_not_a_tenant_setting(
         "loginMaxFailures": 5,
         "loginLockoutMinutes": 15,
         "requireTotp": False,
+        "allowUserPats": False,
         **_NO_VAULT,
         **_NO_SSO,
         **_NO_LLM,

@@ -124,6 +124,39 @@ def _reject_super_admin_role_combination(roles: Sequence[str] | None) -> None:
         raise UserValidationError("A super admin cannot hold any other role")
 
 
+def _validate_service_account(
+    *,
+    service_account: bool,
+    password: str | None,
+    totp_enabled: bool | None,
+    roles: Sequence[str] | None,
+) -> None:
+    """Reject a user shape a service account cannot have.
+
+    A service account never signs in, so it has no password and no TOTP, and
+    it is always tenant-scoped, so it can never be a ``super_admin``. An
+    ordinary user passes untouched: :meth:`UserService.create` requires its
+    password itself.
+
+    Args:
+        service_account: Whether the user is a service account.
+        password: The plaintext password being set, if any.
+        totp_enabled: The user's TOTP flag after the write.
+        roles: The user's direct roles after the write.
+
+    Raises:
+        UserValidationError: If the combination is not allowed.
+    """
+    if not service_account:
+        return
+    if password:
+        raise UserValidationError("A service account cannot have a password")
+    if totp_enabled:
+        raise UserValidationError("A service account cannot use two-factor sign-in")
+    if Role.super_admin in (roles or []):
+        raise UserValidationError("A service account cannot be a super admin")
+
+
 def _assert_tenant_visible(acting_user: User, target: User) -> None:
     """Reject access to a user outside the acting user's own tenant.
 
@@ -421,7 +454,11 @@ class UserService:
             UserValidationError: If the new user would hold ``super_admin``
                 and also carry a ``tenant_id``, would hold neither
                 ``super_admin`` nor a ``tenant_id``, or would hold
-                ``super_admin`` together with another role.
+                ``super_admin`` together with another role; also if an
+                ordinary user has no password, or a service account has a
+                password, TOTP, or ``super_admin`` (a service account is
+                created without ``must_change_password``, having no password
+                to change).
         """
         if Role.super_admin in data.roles and not has_any_role(
             acting_user.roles, Role.super_admin
@@ -442,6 +479,16 @@ class UserService:
         _reject_super_admin_tenant_conflict(data.roles, data.tenant_id)
         _require_tenant_for_non_super_admin(data.roles, data.tenant_id)
         _reject_super_admin_role_combination(data.roles)
+        _validate_service_account(
+            service_account=data.service_account,
+            password=data.password,
+            totp_enabled=data.totp_enabled,
+            roles=data.roles,
+        )
+        if data.service_account:
+            return await self._repo.create(data, user_id=acting_user.id)
+        if not data.password:
+            raise UserValidationError("A password is required")
         hashed = data.model_copy(
             update={"password": await asyncio.to_thread(hash_password, data.password)}
         )
@@ -536,6 +583,12 @@ class UserService:
             _reject_super_admin_tenant_conflict(effective_roles, effective_tenant_id)
             _require_tenant_for_non_super_admin(effective_roles, effective_tenant_id)
             _reject_super_admin_role_combination(effective_roles)
+            _validate_service_account(
+                service_account=target.service_account,
+                password=update.get("password"),
+                totp_enabled=update.get("totp_enabled", target.totp_enabled),
+                roles=effective_roles,
+            )
         elif target_id != acting_user.id or not set(update) <= _SELF_SERVICE_FIELDS:
             raise ForbiddenError(
                 "Only admins can update other users or non-self-service fields"

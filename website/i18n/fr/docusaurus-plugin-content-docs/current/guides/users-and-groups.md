@@ -22,6 +22,7 @@ Ouvrez **Utilisateurs** dans la barre latérale d'administration pour gérer les
 | **Prénom** / **Nom** | Affichés ensemble comme nom d'affichage partout où un utilisateur est nommé. |
 | **E-mail** | Adresse à laquelle sont envoyés les e-mails de notification. |
 | **Mot de passe** | Jamais réaffiché. En modification, le laisser vide conserve le mot de passe actuel. En définir un nouveau déconnecte l'utilisateur partout où il est connecté. Un mot de passe que vous définissez pour quelqu'un d'autre, à la création ou en modification, doit être changé par cet utilisateur à sa prochaine connexion — voir [Un mot de passe défini par un administrateur](#password-set-by-an-admin). |
+| **Compte de service** | Défini à la création uniquement. Un compte qui ne peut pas se connecter et n'agit que par des [Personal Access Tokens (PAT)](./personal-access-tokens.md#service-accounts) : il n'a donc ni **Mot de passe** ni authentification à deux facteurs. |
 | **Activé** | Décochez-le pour bloquer la connexion sans supprimer le compte. Dans la liste, un compte désactivé apparaît estompé et porte un petit badge sur son avatar : la colonne **Activé** elle-même peut donc être masquée depuis le sélecteur de colonnes. |
 | **E-mail vérifié** | Les adresses non vérifiées sont ignorées par l'[envoi des e-mails](./notifications.md#email-delivery). |
 | **Rôles** | Une case à cocher par rôle : voir ci-dessous. |
@@ -174,7 +175,7 @@ Ce qui a été saisi est conservé quand vous changez d'option, mais ne s'appliq
 
 ## Votre propre compte {#your-own-account}
 
-Cliquez sur le bouton de profil dans la barre d'application et choisissez **Profil** pour consulter votre compte. La page s'ouvre sur une carte d'identité : une bannière, votre avatar à cheval sur son bord inférieur, votre nom d'affichage en titre et, à côté, votre `@username`, vos rôles et des pastilles d'état. Viennent ensuite deux cartes en lecture seule, une carte **Préférences**, une carte **Mot de passe** et une carte **Authentification à deux facteurs** :
+Cliquez sur le bouton de profil dans la barre d'application et choisissez **Profil** pour consulter votre compte. La page s'ouvre sur une carte d'identité : une bannière, votre avatar à cheval sur son bord inférieur, votre nom d'affichage en titre et, à côté, votre `@username`, vos rôles et des pastilles d'état. Viennent ensuite deux cartes en lecture seule, une carte **Préférences**, une carte **Mot de passe**, une carte **Authentification à deux facteurs** et une carte **Personal Access Tokens (PAT)** :
 
 | Carte | Contenu |
 |---|---|
@@ -183,8 +184,9 @@ Cliquez sur le bouton de profil dans la barre d'application et choisissez **Prof
 | **Préférences** | La [langue](#language) d'affichage des écrans |
 | **Mot de passe** | Le formulaire pour [changer votre mot de passe](#password) |
 | **Authentification à deux facteurs** | Si vous vous connectez aussi avec un code, et le bouton pour [l'activer ou la désactiver](#two-factor-authentication) |
+| **Personal Access Tokens (PAT)** | Vos [jetons](./personal-access-tokens.md) pour les programmes qui appellent l'API, avec **Émettre un jeton** tant que votre tenant [laisse les membres émettre les leurs](./personal-access-tokens.md#letting-members-issue-their-own) |
 
-**Compte** et **Accès** sont en lecture seule : modifier ces attributs requiert le rôle Administrateur et la page de détail de l'utilisateur côté administration. Vous pouvez vous-même modifier votre langue, votre mot de passe, l'authentification à deux facteurs et votre avatar, sur lequel il suffit de cliquer.
+**Compte** et **Accès** sont en lecture seule : modifier ces attributs requiert le rôle Administrateur et la page de détail de l'utilisateur côté administration. Vous pouvez vous-même modifier votre langue, votre mot de passe, l'authentification à deux facteurs, vos Personal Access Tokens et votre avatar, sur lequel il suffit de cliquer.
 
 ### Langue {#language}
 

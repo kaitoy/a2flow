@@ -44,6 +44,8 @@ Le **Prompt** et le **Prompt généré** d'un workflow, c'est-à-dire le texte t
 
 La seule exception n'est pas un rôle : un enregistrement portant une [étiquette de contrôle d'accès](../guides/tags.md#access-control-tags) n'est visible que par les utilisateurs dont les groupes portent, à eux tous, chacune de ces étiquettes présentes sur l'enregistrement, ainsi que par les Administrateurs et les Super administrateurs, qui contournent tous deux cette règle. Pour tous les autres, ni l'enregistrement ni aucun indice de son existence ne sont visibles.
 
+Un programme qui appelle l'API avec un [Personal Access Token (PAT)](../guides/personal-access-tokens.md) agit en tant que l'utilisateur du jeton, selon ces mêmes règles, et en plus uniquement dans les portées du jeton.
+
 Les rôles s'attribuent depuis la page d'administration [Utilisateurs](../guides/users-and-groups.md#users), ou en bloc depuis la page [Groupes d'utilisateurs](../guides/users-and-groups.md#user-groups) ; seul un Super administrateur peut accorder ou retirer le rôle Super administrateur. Une requête rejetée renvoie une erreur HTTP 403 (`FORBIDDEN`).
 
 ### Ce que masque l'interface {#what-the-ui-hides}

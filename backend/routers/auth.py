@@ -200,13 +200,16 @@ class MeResponse(BaseModel):
     an "acting as" indicator and to self-heal a stale local impersonation
     selection when it comes back ``None``. ``totp_required_by_tenant`` says the
     effective user's tenant makes two-factor sign-in mandatory, so the profile
-    page offers no way to turn it off.
+    page offers no way to turn it off. ``user_pats_allowed_by_tenant`` says
+    the tenant lets its members issue themselves personal access tokens, so
+    the profile page offers to.
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
     user: UserRead
     impersonated_by: UserRead | None = None
     totp_required_by_tenant: bool
+    user_pats_allowed_by_tenant: bool = False
 
 
 class ChangePasswordRequest(BaseModel):
@@ -538,6 +541,7 @@ async def _me(
         if impersonated_by
         else None,
         totp_required_by_tenant=await auth.totp_required(user),
+        user_pats_allowed_by_tenant=await auth.user_pats_allowed(user),
     )
 
 

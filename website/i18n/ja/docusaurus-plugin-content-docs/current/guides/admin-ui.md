@@ -33,10 +33,11 @@ A2Flow のレコードは、すべて管理画面で作成し、確認し、編�
 | ビルド | **シークレット** | ツールやリポジトリで使う認証情報 | 管理者、開発者 |
 | アクセス | **ユーザー** | アカウントとそのロール | 管理者、開発者、レビュアー |
 | アクセス | **ユーザーグループ** | 複数のアカウントにまとめてロールを与える名前つきの束 | 管理者、開発者、レビュアー |
+| アクセス | **Personal Access Token** | プログラムが API を呼び出すのに使う[トークン](./personal-access-tokens.md)のすべて。確認と失効に使います | 管理者 |
 | 管理 | **テナント** | テナント組織 | 上位管理者 |
 | 管理 | **タグ** | レコードを分類するラベル | 管理者、開発者 |
 | 管理 | **監査ログ** | ツール呼び出し、代理ログイン、与えた権限、送ったメール | 管理者 |
-| 管理 | **管理者設定** | 失敗したログインで自分のテナントのアカウントをどうロックするか、全員に 2要素認証を求めるかどうか、自分のテナント専用の Vault。[ログインの失敗](./users-and-groups.md#failed-sign-ins)、[2要素認証](./users-and-groups.md#requiring-it)、[テナントの Vault](./users-and-groups.md#tenant-vault) を参照。[デモデータ](../getting-started/demo-data.md)のロードとクリアもここで行います | 管理者 |
+| 管理 | **管理者設定** | 失敗したログインで自分のテナントのアカウントをどうロックするか、全員に 2要素認証を求めるかどうか、メンバー自身が Personal Access Token を発行できるかどうか、自分のテナント専用の Vault。[ログインの失敗](./users-and-groups.md#failed-sign-ins)、[2要素認証](./users-and-groups.md#requiring-it)、[Personal Access Token](./personal-access-tokens.md#letting-members-issue-their-own)、[テナントの Vault](./users-and-groups.md#tenant-vault) を参照。[デモデータ](../getting-started/demo-data.md)のロードとクリアもここで行います | 管理者 |
 | 管理 | **システム設定** | 通知メールを送るメールサーバーと、グローバル Vault のアドレス | 上位管理者 |
 
 サイドバーに出ていないセクションは、自分のロールでは書き込めないセクションです。読み取りは開いているので、同僚から中のレコードへの直リンクを受け取れば開けます。詳しくは[ロールと権限](../concepts/authorization.md)を参照してください。

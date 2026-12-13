@@ -22,6 +22,7 @@ Abre **Usuarios** en la barra lateral de administración para gestionar las cuen
 | **Nombre** / **Apellidos** | Se muestran juntos como nombre visible en todos los lugares donde se nombra a un usuario. |
 | **Correo electrónico** | La dirección a la que se envía el correo de notificación. |
 | **Contraseña** | Nunca se vuelve a mostrar. Al editar, si la dejas en blanco se conserva la contraseña actual. Si estableces una nueva, se cierra la sesión del usuario en todos los lugares donde la tenga iniciada. Una contraseña que estableces para otra persona, al crear o al editar, debe cambiarla ese usuario en su próximo inicio de sesión; consulta [Una contraseña establecida por un administrador](#password-set-by-an-admin). |
+| **Cuenta de servicio** | Solo se establece al crear. Una cuenta que no puede iniciar sesión y solo actúa mediante [Personal Access Tokens (PAT)](./personal-access-tokens.md#service-accounts), así que no tiene **Contraseña** ni autenticación en dos pasos. |
 | **Habilitado** | Desmárcalo para impedir el inicio de sesión sin eliminar la cuenta. En la lista, una cuenta deshabilitada aparece atenuada y lleva una pequeña insignia en el avatar, así que la propia columna **Habilitado** se puede ocultar desde el selector de columnas. |
 | **Correo verificado** | Las direcciones sin verificar quedan excluidas de la [entrega de correo](./notifications.md#email-delivery). |
 | **Roles** | Una casilla por rol; consulta más abajo. |
@@ -174,7 +175,7 @@ Lo introducido se conserva al cambiar de opción, pero solo se aplica mientras e
 
 ## Tu propia cuenta {#your-own-account}
 
-Haz clic en el botón de perfil de la barra de la aplicación y elige **Perfil** para revisar tu propia cuenta. La página se abre con una tarjeta de identidad (un banner, tu avatar sobre su borde inferior, tu nombre visible como encabezado y, a su lado, tu `@username`, tus roles y tus píldoras de estado), seguida de dos tarjetas de solo lectura, una tarjeta **Preferencias**, una tarjeta **Contraseña** y una tarjeta **Autenticación en dos pasos**:
+Haz clic en el botón de perfil de la barra de la aplicación y elige **Perfil** para revisar tu propia cuenta. La página se abre con una tarjeta de identidad (un banner, tu avatar sobre su borde inferior, tu nombre visible como encabezado y, a su lado, tu `@username`, tus roles y tus píldoras de estado), seguida de dos tarjetas de solo lectura, una tarjeta **Preferencias**, una tarjeta **Contraseña**, una tarjeta **Autenticación en dos pasos** y una tarjeta **Personal Access Tokens (PAT)**:
 
 | Tarjeta | Muestra |
 |---|---|
@@ -183,8 +184,9 @@ Haz clic en el botón de perfil de la barra de la aplicación y elige **Perfil**
 | **Preferencias** | El [idioma](#language) en que se muestran las pantallas |
 | **Contraseña** | El formulario para [cambiar tu contraseña](#password) |
 | **Autenticación en dos pasos** | Si también inicias sesión con un código, y el interruptor para [activarla o desactivarla](#two-factor-authentication) |
+| **Personal Access Tokens (PAT)** | Tus [tokens](./personal-access-tokens.md) para programas que llaman a la API, con **Emitir token** mientras tu tenant [permita que los miembros emitan los suyos](./personal-access-tokens.md#letting-members-issue-their-own) |
 
-**Cuenta** y **Acceso** son de solo lectura: para cambiar esos atributos se necesitan el rol Administrador y la página de detalle de usuario de administración. Lo que puedes editar por tu cuenta es tu idioma, tu contraseña, la autenticación en dos pasos y tu avatar, que se edita haciendo clic en él.
+**Cuenta** y **Acceso** son de solo lectura: para cambiar esos atributos se necesitan el rol Administrador y la página de detalle de usuario de administración. Lo que puedes editar por tu cuenta es tu idioma, tu contraseña, la autenticación en dos pasos, tus Personal Access Tokens y tu avatar, que se edita haciendo clic en él.
 
 ### Idioma {#language}
 

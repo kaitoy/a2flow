@@ -22,6 +22,7 @@ Open **Users** in the admin sidebar to manage accounts. The list shows one row p
 | **First Name** / **Last Name** | Shown together as the display name everywhere a user is named. |
 | **Email** | Where notification email is sent. |
 | **Password** | Never shown back. On edit, leaving it blank keeps the current password. Setting a new one signs the user out everywhere they are signed in. A password you set for someone else, on create or on edit, must be changed by that user at their next sign-in — see [A password set by an admin](#password-set-by-an-admin). |
+| **Service account** | Set on create only. An account that cannot sign in and acts only through [Personal Access Tokens (PAT)](./personal-access-tokens.md#service-accounts), so it has no **Password** and no two-factor authentication. |
 | **Enabled** | Clear it to block sign-in without deleting the account. In the list, a disabled account is shown muted and carries a small badge on its avatar, so the **Enabled** column itself can be hidden from the column picker. |
 | **Email verified** | Unverified addresses are skipped by [email delivery](./notifications.md#email-delivery). |
 | **Roles** | Checkbox per role — see below. |
@@ -174,7 +175,7 @@ What was entered stays when you switch options, but it applies only while one of
 
 ## Your own account {#your-own-account}
 
-Click the profile button in the app bar and choose **Profile** to review your own account. The page opens with an identity card — a banner, your avatar across its lower edge, your display name as the heading, and your `@username`, roles and status pills beside it — followed by two read-only cards, a **Preferences** card, a **Password** card and a **Two-factor authentication** card:
+Click the profile button in the app bar and choose **Profile** to review your own account. The page opens with an identity card — a banner, your avatar across its lower edge, your display name as the heading, and your `@username`, roles and status pills beside it — followed by two read-only cards, a **Preferences** card, a **Password** card, a **Two-factor authentication** card and a **Personal Access Tokens (PAT)** card:
 
 | Card | Shows |
 |---|---|
@@ -183,8 +184,9 @@ Click the profile button in the app bar and choose **Profile** to review your ow
 | **Preferences** | The [language](#language) the screens are shown in |
 | **Password** | The form for [changing your password](#password) |
 | **Two-factor authentication** | Whether you sign in with a code too, and the switch to [turn it on or off](#two-factor-authentication) |
+| **Personal Access Tokens (PAT)** | Your [tokens](./personal-access-tokens.md) for programs calling the API, with **Issue token** while your tenant [lets members issue their own](./personal-access-tokens.md#letting-members-issue-their-own) |
 
-**Account** and **Access** are read-only: changing those attributes requires the `admin` role and the admin user detail page. The things you can edit yourself are your language, your password, two-factor authentication, and your avatar, which you edit by clicking it.
+**Account** and **Access** are read-only: changing those attributes requires the `admin` role and the admin user detail page. The things you can edit yourself are your language, your password, two-factor authentication, your personal access tokens, and your avatar, which you edit by clicking it.
 
 ### Language {#language}
 

@@ -251,6 +251,7 @@ export default function AdminSettingsPage() {
             maxFailures={register("loginMaxFailures")}
             lockoutMinutes={register("loginLockoutMinutes")}
             requireTotp={register("requireTotp")}
+            allowUserPats={register("allowUserPats")}
             errors={{
               loginMaxFailures: errors.loginMaxFailures?.message,
               loginLockoutMinutes: errors.loginLockoutMinutes?.message,

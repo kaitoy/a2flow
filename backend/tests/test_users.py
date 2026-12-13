@@ -134,7 +134,8 @@ async def test_create_user_missing_password_returns_422(
 ) -> None:
     body = {k: v for k, v in _CREATE_BODY.items() if k != "password"}
     response = await user_client.post("/api/v1/users", json=body)
-    assert_err(response, code="VALIDATION_ERROR", status=422)
+    # Optional in the schema (a service account has none), required by the service.
+    assert_err(response, code="INVALID_USER", status=422)
 
 
 async def test_create_user_duplicate_username_returns_409(

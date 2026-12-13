@@ -22,6 +22,10 @@ export const fr = {
   "admin.adminNavigation": "Navigation d'administration",
   "admin.allTenants": "Tous les tenants",
   "admin.allToolsAdded": "Tous les outils sont ajoutés",
+  "admin.allowUserPats":
+    "Autoriser les membres à émettre leurs propres Personal Access Tokens (PAT)",
+  "admin.allowUserPatsHint":
+    "Les membres les émettent depuis leur profil. Un administrateur peut toujours en émettre pour n'importe qui. Désactiver cette option ne révoque pas les jetons déjà émis.",
   "admin.anArgumentMayReuseThisServersOwn":
     "Un argument peut réutiliser par leur nom les variables d'environnement de ce serveur sous la forme ${env:NAME}, développées à la connexion.",
   "admin.apiDocs": "Documentation de l'API",
@@ -610,6 +614,7 @@ export const fr = {
   "common.endpoint": "Point de terminaison",
   "common.error": "Erreur",
   "common.exampleValue": "p. ex. {value}",
+  "common.personalAccessTokens": "Personal Access Tokens",
   "common.privacyPolicy": "Politique de confidentialité",
   "common.failed": "Échec",
   "common.firstName": "Prénom",
@@ -852,6 +857,7 @@ export const fr = {
     "Organisez les libellés servant à classer les enregistrements",
   "lib.designMultiStepFlows": "Concevez des flux en plusieurs étapes",
   "lib.grantRolesToSeveralAccountsAtOnce": "Accordez des rôles à plusieurs comptes à la fois",
+  "lib.issueAndRevokeTokensForApiAccess": "Émettre et révoquer des jetons d'accès à l'API",
   "lib.manageAccountsAndRoles": "Gérez les comptes et les rôles",
   "lib.manageTenantOrganizations": "Gérez les organisations de tenants",
   "lib.registerToolServers": "Enregistrez des serveurs d'outils",
@@ -963,6 +969,31 @@ export const fr = {
     "La liste initiale des tâches a été générée. Vérifiez-la, ajustez-la si besoin, puis publiez le workflow.",
   "notifications.workflow_draft_ready.title": "Le brouillon du workflow est prêt",
   "notifications.workflow_generation_failed.title": "La génération du workflow a échoué",
+  "pat.access.none": "Aucun",
+  "pat.access.read": "Lecture",
+  "pat.access.write": "Écriture",
+  "pat.adminHint": "Pour émettre un jeton, ouvrez la page de l'utilisateur dans Utilisateurs.",
+  "pat.description":
+    "Un Personal Access Token (PAT) permet à un programme d'appeler l'API au nom de son utilisateur, envoyé dans l'en-tête X-A2FLOW-ACCESS-TOKEN. Il ne peut faire que ce que ses portées et les rôles de l'utilisateur autorisent tous deux.",
+  "pat.empty": "Aucun jeton émis pour l'instant",
+  "pat.expiresAt": "Expire le",
+  "pat.issue": "Émettre un jeton",
+  "pat.issuedDescription": "Copiez le jeton maintenant. Il ne sera plus jamais affiché.",
+  "pat.issuedTitle": "Jeton émis",
+  "pat.lastUsedAt": "Dernière utilisation",
+  "pat.never": "Jamais",
+  "pat.neverUsed": "Jamais utilisé",
+  "pat.noExpiry": "Sans expiration",
+  "pat.owner": "Propriétaire",
+  "pat.revoke": "Révoquer",
+  "pat.revokeDescription":
+    "Les programmes qui utilisent « {name} » cessent aussitôt de fonctionner. Cette action est irréversible.",
+  "pat.revokeTitle": "Révoquer ce jeton ?",
+  "pat.scopes": "Portées",
+  "pat.scopesHint":
+    "Choisissez ce que le jeton peut faire avec chaque ressource. Écriture inclut lecture ; une ressource laissée sur Aucun est refusée.",
+  "pat.title": "Personal Access Tokens (PAT)",
+  "pat.token": "Jeton",
   "profile.access": "Accès",
   "profile.account": "Compte",
   "profile.editAvatar": "Modifier l'avatar",
@@ -1249,6 +1280,9 @@ export const fr = {
     "Sélectionnez un tenant dans l'en-tête avant de créer cet utilisateur.",
   "users.selectATenantInTheHeaderBefore2":
     "Sélectionnez un tenant dans l'en-tête avant de retirer le rôle de super administrateur de cet utilisateur.",
+  "users.serviceAccount": "Compte de service",
+  "users.serviceAccountHint":
+    "Un compte de service ne peut pas se connecter. Il n'agit que par des Personal Access Tokens (PAT) : il n'a donc ni mot de passe ni authentification à deux facteurs.",
   "users.ssoLinked": "SSO",
   "users.superAdmin": "Super administrateur",
   "users.totp.enabled": "Authentification à deux facteurs",

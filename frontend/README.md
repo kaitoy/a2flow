@@ -141,6 +141,8 @@ Keep these consistent when adding text. The manual under `website/i18n/` uses th
 | Tenant | テナント | tenant | 租户 | 테넌트 | tenant |
 | Role | ロール | rol | 角色 | 역할 | rôle |
 | Impersonate | 代理ログイン | suplantar | 代理登录 | 대리 로그인 | agir en tant que |
+| Service account | サービスアカウント | cuenta de servicio | 服务账号 | 서비스 계정 | compte de service |
+| Personal Access Token (PAT) | Personal Access Token (PAT) | Personal Access Token (PAT) | Personal Access Token (PAT) | Personal Access Token (PAT) | Personal Access Token (PAT) |
 
 ## Testing
 

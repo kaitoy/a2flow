@@ -69,6 +69,26 @@ describe("ProfilePage", () => {
     expect(screen.getByText("Approver")).toBeInTheDocument();
   });
 
+  it("lists the user's tokens and offers issuing only while the tenant allows it", async () => {
+    const { unmount } = render(<ProfilePage />, { preloadedState: AUTHENTICATED });
+    expect(await screen.findByText("ci")).toBeInTheDocument();
+    expect(screen.queryByTestId("pat-issue")).not.toBeInTheDocument();
+    unmount();
+
+    render(<ProfilePage />, {
+      preloadedState: { auth: { ...AUTHENTICATED.auth, userPatsAllowedByTenant: true } },
+    });
+    expect(await screen.findByTestId("pat-issue")).toBeInTheDocument();
+  });
+
+  it("shows no token card to an account outside any tenant", async () => {
+    render(<ProfilePage />, {
+      preloadedState: { auth: { ...AUTHENTICATED.auth, user: { ...USER, tenantId: null } } },
+    });
+    expect(await screen.findByText("Account")).toBeInTheDocument();
+    expect(screen.queryByText("Personal Access Tokens (PAT)")).not.toBeInTheDocument();
+  });
+
   it("shows a spinner until the auth slice is populated", () => {
     render(<ProfilePage />);
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();

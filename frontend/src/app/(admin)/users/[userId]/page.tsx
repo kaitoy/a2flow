@@ -26,6 +26,7 @@ import { GroupPicker } from "@/components/admin/group-picker";
 import { HeaderIconButton } from "@/components/admin/header-icon-button";
 import { InheritedRolesField } from "@/components/admin/inherited-roles";
 import { InheritedTagsField } from "@/components/admin/inherited-tags";
+import { PersonalAccessTokensSection } from "@/components/admin/personal-access-tokens-section";
 import { ReadOnlyField } from "@/components/admin/read-only-field";
 import type { PickerOption } from "@/components/admin/record-picker-dialog";
 import { RolesField } from "@/components/admin/roles-field";
@@ -83,7 +84,12 @@ type FormValues = z.infer<typeof schema>;
  *
  * The flags include two-factor sign-in: turning it off also forgets the
  * user's registered authenticator app, which is how an admin resets a lost
- * phone (turn it off, save, and on again if the user must keep it).
+ * phone (turn it off, save, and on again if the user must keep it). A
+ * service account has neither a password nor two-factor sign-in, so both
+ * fields are left out for one.
+ *
+ * Below the form an admin sees the user's personal access tokens, and may
+ * issue or revoke them.
  *
  * A viewer without the admin role gets a read-only rendering — reads are open
  * to every authenticated user within the tenant, but updating anyone else (or
@@ -119,6 +125,8 @@ export default function UserDetailPage() {
   const [ssoLinked, setSsoLinked] = useState(false);
   // Whether the user has registered an authenticator app for two-factor sign-in.
   const [totpEnrolled, setTotpEnrolled] = useState(false);
+  // A service account cannot sign in, so it has no password or two-factor sign-in.
+  const [serviceAccount, setServiceAccount] = useState(false);
   // Roles live outside the form state: the picker is a controlled multi-select
   // rather than a registered input.
   const [roles, setRoles] = useState<Role[]>([]);
@@ -201,6 +209,7 @@ export default function UserDetailPage() {
         setAvatarConfig(user.avatarConfig ?? null);
         setSsoLinked(user.ssoLinked ?? false);
         setTotpEnrolled(user.totpEnrolled ?? false);
+        setServiceAccount(user.serviceAccount ?? false);
         setRoles(user.roles ?? []);
         setGroupRoles(user.groupRoles ?? []);
         setGroupTagIds(user.groupTagIds ?? []);
@@ -379,6 +388,7 @@ export default function UserDetailPage() {
               {targetIsSuperAdmin && <Badge>{t("users.superAdmin")}</Badge>}
               {ssoLinked && <Badge>{t("users.ssoLinked")}</Badge>}
               {totpEnrolled && <Badge>{t("users.totp.enrolled")}</Badge>}
+              {serviceAccount && <Badge>{t("users.serviceAccount")}</Badge>}
             </div>
           </div>
 
@@ -425,7 +435,7 @@ export default function UserDetailPage() {
             )}
           </FormField>
 
-          {canEdit && (
+          {canEdit && !serviceAccount && (
             <FormField
               htmlFor="password"
               label={t("common.password")}
@@ -464,14 +474,16 @@ export default function UserDetailPage() {
             <>
               <Checkbox label={t("common.enabled")} {...register("enabled")} />
               <Checkbox label={t("users.emailVerified")} {...register("emailVerified")} />
-              <div>
-                <Checkbox
-                  label={t("users.totp.enabled")}
-                  data-testid="user-totp-enabled"
-                  {...register("totpEnabled")}
-                />
-                <p className="px-3 text-xs text-on-surface-variant">{t("users.totp.hint")}</p>
-              </div>
+              {!serviceAccount && (
+                <div>
+                  <Checkbox
+                    label={t("users.totp.enabled")}
+                    data-testid="user-totp-enabled"
+                    {...register("totpEnabled")}
+                  />
+                  <p className="px-3 text-xs text-on-surface-variant">{t("users.totp.hint")}</p>
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -525,6 +537,11 @@ export default function UserDetailPage() {
             )}
           </div>
         </form>
+        {isAdmin && originalTenantId && (
+          <div className="mt-6">
+            <PersonalAccessTokensSection userId={userId} canIssue={canEdit} />
+          </div>
+        )}
       </FormLayout>
       <ConfirmDialog
         open={confirmOpen}

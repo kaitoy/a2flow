@@ -244,6 +244,7 @@ class TenantService:
             "login_max_failures",
             "login_lockout_minutes",
             "require_totp",
+            "allow_user_pats",
             "llm_mode",
         ):
             if payload.get(field, 0) is None:

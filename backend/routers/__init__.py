@@ -23,6 +23,7 @@ from routers import (
     metrics,
     notifications,
     outbound_emails,
+    personal_access_tokens,
     secrets,
     sessions,
     system_settings,
@@ -49,6 +50,12 @@ _protected = [
     Depends(verify_csrf),
     Depends(require_password_changed),
 ]
+#: ``_protected`` without ``require_password_changed``: personal access tokens
+#: may be issued even while the user must still change an admin-chosen password.
+_protected_before_password_change = [
+    Depends(get_current_user),
+    Depends(verify_csrf),
+]
 
 # Public routers (no auth/CSRF guard).
 api_router.include_router(auth.router)
@@ -68,6 +75,9 @@ api_router.include_router(mcp_tool_mocks.router, dependencies=_protected)
 api_router.include_router(metrics.router, dependencies=_protected)
 api_router.include_router(notifications.router, dependencies=_protected)
 api_router.include_router(outbound_emails.router, dependencies=_protected)
+api_router.include_router(
+    personal_access_tokens.router, dependencies=_protected_before_password_change
+)
 api_router.include_router(secrets.router, dependencies=_protected)
 api_router.include_router(sessions.router, dependencies=_protected)
 api_router.include_router(system_settings.router, dependencies=_protected)

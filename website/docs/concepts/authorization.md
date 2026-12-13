@@ -44,6 +44,8 @@ A workflow's **Prompt** and **Generated prompt** — the text a run is told — 
 
 The one exception is not a role at all: a record carrying an [access-control tag](../guides/tags.md#access-control-tags) is visible only to users whose groups, between them, carry every such tag on it — and to an Admin or a Super Admin, both of whom bypass it. Everyone else sees neither the record nor any sign it exists.
 
+A program calling the API with a [Personal Access Token (PAT)](../guides/personal-access-tokens.md) acts as the token's user, under these same rules, and only within the token's scopes on top of them.
+
 Roles are assigned from the [Users](../guides/users-and-groups.md#users) admin page, or in bulk from the [User Groups](../guides/users-and-groups.md#user-groups) page; only a Super Admin may grant or revoke `super_admin`. A rejected request returns HTTP 403 (`FORBIDDEN`).
 
 ### What the UI hides {#what-the-ui-hides}

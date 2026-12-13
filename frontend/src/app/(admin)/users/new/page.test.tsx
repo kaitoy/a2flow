@@ -137,7 +137,34 @@ describe("NewUserPage", () => {
     renderPage();
     await user.type(screen.getByLabelText(/password/i), "short");
     await user.tab();
-    await waitFor(() => expect(screen.getByText(/>=12 characters/)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Password must be 12–72 characters")).toBeInTheDocument()
+    );
+  });
+
+  it("creates a service account without a password", async () => {
+    const user = userEvent.setup();
+    let receivedBody: Record<string, unknown> | undefined;
+    server.use(
+      http.post("http://localhost:8000/api/v1/users", async ({ request }) => {
+        receivedBody = (await request.json()) as Record<string, unknown>;
+        return envelope(CREATED_USER, 201);
+      })
+    );
+    renderPage();
+    // A too-short password typed first must not block a service account.
+    await user.type(screen.getByLabelText(/password/i), "abc");
+    await user.click(screen.getByTestId("user-service-account"));
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("textbox", { name: /username/i }), "bot");
+    await user.type(screen.getByRole("textbox", { name: /first name/i }), "Bot");
+    await user.type(screen.getByRole("textbox", { name: /last name/i }), "Account");
+    await user.type(screen.getByRole("textbox", { name: /email/i }), "bot@example.com");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => expect(receivedBody?.serviceAccount).toBe(true));
+    expect(receivedBody?.password).toBeNull();
   });
 
   it("does not render a tenant field for a non-super-admin viewer", () => {

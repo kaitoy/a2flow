@@ -171,6 +171,16 @@ function buildColumns(
       cell: (u) => boolCell(u.emailVerified),
     },
     {
+      header: "users.serviceAccount" as const,
+      sortField: "serviceAccount",
+      filterField: "serviceAccount",
+      filterOp: "eq",
+      filterOptions: BOOL_FILTER_OPTIONS,
+      className: "text-center",
+      visibility: "optional",
+      cell: (u) => boolCell(u.serviceAccount ?? false),
+    },
+    {
       header: "common.createdAt" as const,
       sortField: "createdAt",
       visibility: "optional",

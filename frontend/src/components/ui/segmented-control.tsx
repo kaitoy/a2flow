@@ -38,6 +38,11 @@ export interface SegmentedControlProps<T extends string> {
   "aria-label": string;
   /** Optional extra class names for the container. */
   className?: string;
+  /**
+   * Test id for the e2e suite, set on the container; each segment gets
+   * `${testid}-${value}`.
+   */
+  "data-testid"?: string;
 }
 
 /**
@@ -87,6 +92,7 @@ export function SegmentedControl<T extends string>({
   slideFrom,
   "aria-label": ariaLabel,
   className,
+  "data-testid": testId,
 }: SegmentedControlProps<T>) {
   const t = useT();
   const itemMap = useRef<Map<string, HTMLElement | null>>(new Map());
@@ -136,7 +142,13 @@ export function SegmentedControl<T extends string>({
   const containerClass = [TRACK, className].filter(Boolean).join(" ");
 
   return (
-    <div role="tablist" aria-label={ariaLabel} className={containerClass} onKeyDown={handleKeyDown}>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={containerClass}
+      onKeyDown={handleKeyDown}
+      data-testid={testId}
+    >
       <animated.span
         ref={ref}
         aria-hidden="true"
@@ -170,6 +182,7 @@ export function SegmentedControl<T extends string>({
             tabIndex={selected ? 0 : -1}
             className={buttonClass}
             onClick={() => onChange(option.value)}
+            data-testid={testId && `${testId}-${option.value}`}
           >
             {Icon && <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />}
             {t.maybe(option.label)}

@@ -57,6 +57,10 @@ from repositories.outbound_email import (
     OutboundEmailRepository,
     SqlOutboundEmailRepository,
 )
+from repositories.personal_access_token import (
+    PersonalAccessTokenRepository,
+    SqlPersonalAccessTokenRepository,
+)
 from repositories.secret import SecretRepository, SqlSecretRepository
 from repositories.session_file import SessionFileRepository, SqlSessionFileRepository
 from repositories.system_settings import (
@@ -277,6 +281,18 @@ def get_notification_repository(
 
 NotificationRepositoryDep = Annotated[
     NotificationRepository, Depends(get_notification_repository)
+]
+
+
+def get_personal_access_token_repository(
+    db: DBSessionDep, tenant_id: CurrentTenantScopeDep
+) -> PersonalAccessTokenRepository:
+    """Create a PersonalAccessTokenRepository backed by the current database session."""
+    return SqlPersonalAccessTokenRepository(db, tenant_id=tenant_id)
+
+
+PersonalAccessTokenRepositoryDep = Annotated[
+    PersonalAccessTokenRepository, Depends(get_personal_access_token_repository)
 ]
 
 

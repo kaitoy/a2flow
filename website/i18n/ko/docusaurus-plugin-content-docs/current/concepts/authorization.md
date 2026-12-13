@@ -44,6 +44,8 @@ sidebar_position: 3
 
 유일한 예외는 역할이 아닙니다. [액세스 제어 태그](../guides/tags.md#access-control-tags)가 붙은 레코드는 그룹들을 합쳐 그 레코드의 해당 태그를 모두 가진 사용자와, 이를 우회하는 관리자 및 슈퍼 관리자에게만 표시됩니다. 그 밖의 사람에게는 레코드도, 그 존재를 알려 주는 흔적도 보이지 않습니다.
 
+[Personal Access Token (PAT)](../guides/personal-access-tokens.md)으로 API를 호출하는 프로그램은 토큰의 사용자로서 이와 같은 규칙에 따라 작동하며, 그 위에 토큰의 범위 안에서만 작동합니다.
+
 역할은 [사용자](../guides/users-and-groups.md#users) 관리 페이지에서 할당하거나, [사용자 그룹](../guides/users-and-groups.md#user-groups) 페이지에서 일괄 할당합니다. 슈퍼 관리자 역할은 슈퍼 관리자만 부여하거나 회수할 수 있습니다. 거부된 요청은 HTTP 403(`FORBIDDEN`)을 반환합니다.
 
 ### UI에서 숨기는 항목 {#what-the-ui-hides}
