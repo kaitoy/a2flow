@@ -25,7 +25,6 @@ from models.outbound_email import (
     OutboundEmailCreate,
     OutboundEmailStatus,
 )
-from models.system_settings import SYSTEM_SETTINGS_ID, SmtpSecurity, SystemSettings
 from models.tenant import Tenant
 from models.user import SYSTEM_USER_ID
 from repositories.exceptions import EmailSendError
@@ -39,6 +38,7 @@ from services.email_queue_worker import (
     backoff_delay,
 )
 from tests._engine import make_test_engine
+from tests._seed import enable_smtp
 
 _TENANT_ID = "tenant-worker"
 _NOW = datetime(2026, 8, 24, 9, 0, tzinfo=UTC)
@@ -144,19 +144,9 @@ async def sessions() -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
 async def _enable_smtp(
     sessions: async_sessionmaker[AsyncSession], **overrides: Any
 ) -> None:
-    """Switch email delivery on with a complete configuration."""
+    """Switch email delivery on, through a session of its own."""
     async with sessions() as db:
-        settings = await db.get(SystemSettings, SYSTEM_SETTINGS_ID)
-        assert settings is not None
-        settings.smtp_enabled = True
-        settings.smtp_host = "smtp.example.com"
-        settings.smtp_port = 2525
-        settings.smtp_security = SmtpSecurity.none
-        settings.smtp_from_email = "a2flow@example.com"
-        for key, value in overrides.items():
-            setattr(settings, key, value)
-        db.add(settings)
-        await db.commit()
+        await enable_smtp(db, **overrides)
 
 
 async def _enqueue(

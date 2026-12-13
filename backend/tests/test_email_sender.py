@@ -191,6 +191,18 @@ async def test_transport_failures_become_email_send_error(
         )
 
 
+async def test_an_unbuildable_message_is_a_permanent_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A line break in the subject can never be sent, so it is not retried."""
+    monkeypatch.setattr(smtplib, "SMTP", _unusable_client)
+    with pytest.raises(EmailSendError) as caught:
+        await SmtpEmailSender().send(
+            _config(), to="x@example.com", subject="a\nBcc: y@example.com", body="b"
+        )
+    assert caught.value.permanent is True
+
+
 def _unusable_client(*_: object, **__: object) -> None:
     """Fail loudly if the plain client is selected where TLS was configured."""
     raise AssertionError("plain SMTP client used for an ssl-secured configuration")

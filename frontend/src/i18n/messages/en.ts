@@ -41,6 +41,9 @@ export const en = {
   "admin.branchOrTagOptional": "branch or tag (optional)",
   "admin.breadcrumb": "Breadcrumb",
   "admin.browseMcpRegistry": "Browse MCP Registry",
+  "admin.builtIn": "Built-in",
+  "admin.builtInServerNote":
+    "A2Flow provides this server and its tools, so it cannot be edited or deleted. You can still tag it.",
   "admin.builtInTool": "Built-in tool",
   "admin.call": "Call #",
   "admin.changesThePromptMakesToTheGenerated": "Changes the prompt makes to the generated prompt.",

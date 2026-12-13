@@ -28,6 +28,8 @@ C'est la passerelle qui décide, et le reste de cette page porte surtout sur ell
 | **Les identifiants** | Développe les références de [secrets](./secrets.md) du serveur enregistré pour établir une connexion, uniquement au moment de la connexion |
 | **L'isolation** | Confie l'appel autorisé au [proxy MCP](#the-sandbox), qui exécute réellement le serveur |
 
+La seule exception est le [serveur intégré A2Flow](../guides/mcp-servers.md#the-built-in-a2flow-server). Ses outils font partie d'A2Flow et ont besoin de sa base de données : la passerelle y répond donc elle-même, après les mêmes étapes d'identité, d'autorisation, de simulation et d'audit, sans rien confier au proxy.
+
 ## Le proxy MCP : là où s'exécute un serveur enregistré {#the-sandbox}
 
 Un serveur MCP que vous enregistrez n'est pas du code d'A2Flow. Un serveur local est un programme qu'A2Flow démarre pour vous ; un serveur distant est un service auquel A2Flow se connecte. Dans les deux cas, ce qu'il fait une fois lancé échappe au contrôle d'A2Flow.

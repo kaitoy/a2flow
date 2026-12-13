@@ -14,6 +14,7 @@ from typing import Any
 
 from mcp import types
 
+from infrastructure import builtin_mcp
 from infrastructure.mcp_client import McpConnection
 from infrastructure.mcp_connection import resolve_connection
 from infrastructure.mcp_executor import get_mcp_executor
@@ -262,7 +263,8 @@ class MCPServerService:
             McpServerValidationError: If the merged result violates the
                 effective transport's shape, its ``args`` embed a
                 ``${env:NAME}`` placeholder naming a key absent from the
-                effective ``env``, or its Python source does not compile.
+                effective ``env``, or its Python source does not compile; or
+                if the server is the built-in one, or the PATCH would make it so.
             ForeignKeyViolationError: If the effective ``headers`` or ``env``
                 reference a secret that does not exist or is hidden from the
                 caller -- checked against the stored values too, so changing
@@ -270,6 +272,9 @@ class MCPServerService:
                 new.
         """
         existing = await self.get(server_id)
+        _assert_not_builtin(existing)
+        if data.transport is McpTransport.builtin:
+            raise McpServerValidationError("A server cannot be made builtin")
         effective = data.transport or existing.transport
         foreign = _TRANSPORT_FIELDS.keys() - _TRANSPORT_FIELDS_BY[effective]
 
@@ -321,8 +326,10 @@ class MCPServerService:
 
         Raises:
             NotFoundError: If no server exists with the given ID.
+            McpServerValidationError: If it is the built-in server.
             ReferencedError: If WorkflowTask tool bindings still reference it.
         """
+        _assert_not_builtin(await self.get(server_id))
         await self._repo.delete(server_id)
 
     async def list_tools(self, server_id: str) -> _McpToolInfoList:
@@ -332,7 +339,8 @@ class MCPServerService:
         server is launched wherever the deployment launches them -- in the MCP
         proxy container, when one is configured. Nothing about *this* call is
         authorized by a task, so no tool certificate is presented; the backend
-        authenticates as itself.
+        authenticates as itself. The built-in server's tools are answered
+        without connecting anywhere.
 
         Args:
             server_id: Identifier of the registered server to query.
@@ -347,6 +355,8 @@ class MCPServerService:
                 server's headers or environment cannot be resolved.
         """
         server = await self.get(server_id)
+        if server.transport is McpTransport.builtin:
+            return _tool_infos(builtin_mcp.TOOLS)
         connection = await resolve_connection(
             server, self._secrets_for_tenant(server.tenant_id)
         )
@@ -435,6 +445,21 @@ class MCPServerService:
             tenant_id=self._tenant_id,  # type: ignore[arg-type]  # transient row
         )
         return await resolve_connection(server, self._resolver)
+
+
+def _assert_not_builtin(server: MCPServer) -> None:
+    """Refuse to change or delete the built-in server, which A2Flow manages.
+
+    Args:
+        server: The stored server about to be changed.
+
+    Raises:
+        McpServerValidationError: If it is the built-in server.
+    """
+    if server.transport is McpTransport.builtin:
+        raise McpServerValidationError(
+            "The built-in server cannot be changed or deleted"
+        )
 
 
 def _script_error(exc: McpConnectionError) -> str:

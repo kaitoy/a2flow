@@ -11,6 +11,12 @@ from config import get_settings
 from infrastructure.password import hash_password
 from infrastructure.secret_cipher import SecretCipher, get_secret_cipher
 from models.mcp_ca import MCPCertificateAuthority
+from models.mcp_server import (
+    BUILTIN_SERVER_NAME,
+    MCPServer,
+    McpTransport,
+    builtin_server_row,
+)
 from models.system_settings import (
     SYSTEM_SETTINGS_ID,
     SystemSettings,
@@ -438,4 +444,43 @@ async def seed_default_tenant_and_admin_user(session: AsyncSession) -> None:
         updated_by=SYSTEM_USER_ID,
     )
     session.add(admin)
+    await session.commit()
+
+
+async def seed_builtin_mcp_servers(session: AsyncSession) -> None:
+    """Give every tenant that lacks one its built-in MCP server row.
+
+    New tenants get theirs from
+    :meth:`repositories.tenant.SqlTenantRepository.create`; this covers the
+    tenants that existed before the built-in server did, and the Default tenant
+    :func:`seed_default_tenant_and_admin_user` inserts directly. Idempotent.
+
+    A tenant that already registered a server of its own under
+    :data:`models.mcp_server.BUILTIN_SERVER_NAME` is skipped with a warning
+    rather than failing startup on the name's unique constraint; it gets its
+    built-in server on the first start after that server is renamed.
+
+    Args:
+        session: Database session used to read tenants and insert the rows.
+    """
+    has_builtin = select(MCPServer.tenant_id).where(
+        col(MCPServer.transport) == McpTransport.builtin
+    )
+    name_taken = select(MCPServer.tenant_id).where(
+        col(MCPServer.name) == BUILTIN_SERVER_NAME
+    )
+    missing = await session.exec(
+        select(Tenant.id).where(col(Tenant.id).not_in(has_builtin))
+    )
+    clashing = set((await session.exec(name_taken)).all())
+    for tenant_id in missing.all():
+        if tenant_id in clashing:
+            logger.warning(
+                "Tenant %s already has an MCP server named %r; its built-in "
+                "server is added once that one is renamed",
+                tenant_id,
+                BUILTIN_SERVER_NAME,
+            )
+            continue
+        session.add(builtin_server_row(tenant_id, SYSTEM_USER_ID))
     await session.commit()

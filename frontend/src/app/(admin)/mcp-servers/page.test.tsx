@@ -146,6 +146,17 @@ describe("McpServersPage", () => {
     expect(deleteSpy).toHaveBeenCalled();
   });
 
+  it("offers no Delete for the built-in server", async () => {
+    server.use(
+      http.get("http://localhost:8000/api/v1/mcp-servers", () =>
+        envelope([{ ...MCP_SCRIPT_SERVER, id: "mcp-b", name: "A2Flow", transport: "builtin" }])
+      )
+    );
+    renderPage();
+    await waitFor(() => screen.getByText("A2Flow"));
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   describe("without the developer role", () => {
     it("hides every write entry point", async () => {
       render(<McpServersPage />, { preloadedState: REQUESTER });

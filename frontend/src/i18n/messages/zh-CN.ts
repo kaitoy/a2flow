@@ -34,6 +34,9 @@ export const zhCN = {
   "admin.branchOrTagOptional": "分支或标签（可选）",
   "admin.breadcrumb": "面包屑导航",
   "admin.browseMcpRegistry": "浏览 MCP 注册表",
+  "admin.builtIn": "内置",
+  "admin.builtInServerNote":
+    "此服务器及其工具由 A2Flow 提供，因此无法编辑或删除。但可以为其添加标签。",
   "admin.builtInTool": "内置工具",
   "admin.call": "调用编号",
   "admin.changesThePromptMakesToTheGenerated": "提示词相对生成提示词所做的更改。",

@@ -36,6 +36,9 @@ export const ko = {
   "admin.branchOrTagOptional": "브랜치 또는 태그(선택 사항)",
   "admin.breadcrumb": "이동 경로",
   "admin.browseMcpRegistry": "MCP 레지스트리 찾아보기",
+  "admin.builtIn": "내장",
+  "admin.builtInServerNote":
+    "이 서버와 도구는 A2Flow가 제공하므로 편집하거나 삭제할 수 없습니다. 태그는 지정할 수 있습니다.",
   "admin.builtInTool": "내장 도구",
   "admin.call": "호출 번호",
   "admin.changesThePromptMakesToTheGenerated":

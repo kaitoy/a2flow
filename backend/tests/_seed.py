@@ -12,6 +12,7 @@ service that would have issued it, and without it every proxied call is refused.
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -21,6 +22,7 @@ from infrastructure.secret_cipher import SecretCipher
 from infrastructure.tenant_cipher import TenantCiphers
 from models.execution_session import ExecutionSession, ExecutionSessionStatus
 from models.secret import SecretCreate, SecretType
+from models.system_settings import SYSTEM_SETTINGS_ID, SmtpSecurity, SystemSettings
 from models.tenant import LlmMode, Tenant
 from models.user import SYSTEM_USER_ID, Role, User
 from models.workflow_task import (
@@ -343,3 +345,23 @@ async def seed_branch_session(
             )
         )
         await session.commit()
+
+
+async def enable_smtp(session: AsyncSession, **overrides: Any) -> None:
+    """Switch email delivery on with a complete SMTP configuration.
+
+    Args:
+        session: A session on a database whose settings row is seeded.
+        **overrides: System-settings fields to set on top of the defaults.
+    """
+    settings = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+    assert settings is not None
+    settings.smtp_enabled = True
+    settings.smtp_host = "smtp.example.com"
+    settings.smtp_port = 2525
+    settings.smtp_security = SmtpSecurity.none
+    settings.smtp_from_email = "a2flow@example.com"
+    for key, value in overrides.items():
+        setattr(settings, key, value)
+    session.add(settings)
+    await session.commit()

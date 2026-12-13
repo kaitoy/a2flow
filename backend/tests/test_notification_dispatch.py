@@ -31,11 +31,6 @@ from models.outbound_email import (
     OutboundEmailRead,
     OutboundEmailStatus,
 )
-from models.system_settings import (
-    SYSTEM_SETTINGS_ID,
-    SmtpSecurity,
-    SystemSettings,
-)
 from models.tenant import Tenant
 from models.user import SYSTEM_USER_ID, User
 from models.workflow_execution import WorkflowExecution
@@ -50,6 +45,7 @@ from services.notification_dispatch import (
 )
 from services.system_settings import SystemSettingsService
 from tests._engine import make_test_engine
+from tests._seed import enable_smtp
 
 _TENANT_ID = "tenant-dispatch"
 _RECIPIENT_ID = "recipient"
@@ -114,21 +110,6 @@ def _app_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
 
 
-async def _enable_smtp(session: AsyncSession, **overrides: Any) -> None:
-    """Switch email delivery on with a complete configuration."""
-    settings = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
-    assert settings is not None
-    settings.smtp_enabled = True
-    settings.smtp_host = "smtp.example.com"
-    settings.smtp_port = 2525
-    settings.smtp_security = SmtpSecurity.none
-    settings.smtp_from_email = "a2flow@example.com"
-    for key, value in overrides.items():
-        setattr(settings, key, value)
-    session.add(settings)
-    await session.commit()
-
-
 @pytest_asyncio.fixture()
 async def session() -> AsyncGenerator[AsyncSession, None]:
     """A throwaway database session with the schema created."""
@@ -165,7 +146,7 @@ def _payload(**overrides: Any) -> NotificationCreate:
 
 async def test_email_is_queued_when_smtp_is_configured(session: AsyncSession) -> None:
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     notification = await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
 
     queued = await _queued(session)
@@ -180,7 +161,7 @@ async def test_email_is_queued_when_smtp_is_configured(session: AsyncSession) ->
 async def test_nothing_is_sent_inline(session: AsyncSession) -> None:
     """The whole point of the queue: `create` must not touch a relay itself."""
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
 
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
 
@@ -192,7 +173,7 @@ async def test_the_notification_and_its_email_commit_together(
 ) -> None:
     """Neither row may survive alone; that window is what the queue exists to close."""
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
 
     async def _boom(*_: Any, **__: Any) -> None:
         raise RuntimeError("commit failed")
@@ -211,7 +192,7 @@ async def test_the_notification_and_its_email_commit_together(
 
 async def test_body_carries_the_notification_text(session: AsyncSession) -> None:
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert "Please review the deployment plan." in (await _queued(session))[0].body
 
@@ -220,7 +201,7 @@ async def test_body_deep_links_to_the_notification_centre_without_a_target(
     session: AsyncSession,
 ) -> None:
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert (
         f"http://{_TENANT_ID}.localhost:3000/notifications"
@@ -233,7 +214,7 @@ async def test_body_deep_links_an_approval_request_to_the_session_chat(
 ) -> None:
     """The email link for a run-scoped notification is the chat, not the admin record."""
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     execution_id = await _seed_execution(session)
     notification = await _dispatcher(session).create(
         _payload(workflow_execution_id=execution_id), user_id=_RECIPIENT_ID
@@ -321,7 +302,7 @@ async def test_body_links_to_the_base_url_when_it_has_no_tenant_addresses(
     monkeypatch.setenv("APP_BASE_URL", "http://192.168.1.10:3000")
     get_settings.cache_clear()
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert "http://192.168.1.10:3000/notifications" in (await _queued(session))[0].body
 
@@ -332,7 +313,7 @@ async def test_body_omits_the_link_when_no_base_url_is_configured(
     monkeypatch.setenv("APP_BASE_URL", "")
     get_settings.cache_clear()
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert "http" not in (await _queued(session))[0].body
 
@@ -348,7 +329,7 @@ async def test_nothing_is_queued_when_delivery_is_disabled(
 
 async def test_nothing_is_queued_for_the_system_user(session: AsyncSession) -> None:
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(
         _payload(user_id=SYSTEM_USER_ID), user_id=_RECIPIENT_ID
     )
@@ -359,7 +340,7 @@ async def test_nothing_is_queued_for_a_disabled_recipient(
     session: AsyncSession,
 ) -> None:
     await _seed(session, enabled=False)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert await _queued(session) == []
 
@@ -368,7 +349,7 @@ async def test_nothing_is_queued_for_a_soft_deleted_recipient(
     session: AsyncSession,
 ) -> None:
     await _seed(session, deleted_at=datetime.now(UTC))
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert await _queued(session) == []
 
@@ -377,7 +358,7 @@ async def test_nothing_is_queued_for_an_unverified_recipient(
     session: AsyncSession,
 ) -> None:
     await _seed(session, email_verified=False)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert await _queued(session) == []
 
@@ -416,7 +397,7 @@ async def test_notification_survives_a_failure_on_the_email_side(
             raise AssertionError("the dispatcher never deletes a row")
 
     await _seed(session)
-    await _enable_smtp(session)
+    await enable_smtp(session)
     dispatcher = NotificationDispatcher(
         session,
         SqlNotificationRepository(session, tenant_id=_TENANT_ID),
@@ -439,7 +420,7 @@ async def test_an_undecryptable_password_disables_delivery(
 ) -> None:
     """A password encrypted under a different Fernet key must not be sent as-is."""
     await _seed(session)
-    await _enable_smtp(session, smtp_username="mailer", smtp_password="not-a-token")
+    await enable_smtp(session, smtp_username="mailer", smtp_password="not-a-token")
     await _dispatcher(session).create(_payload(), user_id=_RECIPIENT_ID)
     assert await _queued(session) == []
 
@@ -448,7 +429,7 @@ async def test_stored_password_is_decrypted_before_sending(
     session: AsyncSession,
 ) -> None:
     await _seed(session)
-    await _enable_smtp(
+    await enable_smtp(
         session,
         smtp_username="mailer",
         smtp_password=get_secret_cipher().encrypt("hunter2hunter2"),

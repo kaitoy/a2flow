@@ -5,9 +5,10 @@ from typing import Protocol
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import col, select
+from sqlmodel import col, delete, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from models.mcp_server import MCPServer, McpTransport, builtin_server_row
 from models.system_settings import SystemSettings
 from models.tenant import (
     AdminSettingsUpdate,
@@ -152,7 +153,7 @@ class SqlTenantRepository:
     async def create(
         self, data: TenantCreate, *, user_id: str, data_key: str | None = None
     ) -> Tenant:
-        """Insert a tenant.
+        """Insert a tenant, together with its built-in MCP server row.
 
         Args:
             data: Fields of the new tenant.
@@ -174,6 +175,9 @@ class SqlTenantRepository:
         )
         self._db.add(tenant)
         try:
+            # Flushed first so the built-in server row's foreign key finds it.
+            await self._db.flush()
+            self._db.add(builtin_server_row(tenant.id, user_id))
             await self._db.commit()
         except IntegrityError as e:
             await self._db.rollback()
@@ -220,12 +224,25 @@ class SqlTenantRepository:
         return tenant
 
     async def delete(self, tenant_id: str) -> None:
-        """Delete a tenant, raising ReferencedError while users remain assigned to it."""
+        """Delete a tenant, raising ReferencedError while users remain assigned to it.
+
+        The tenant's built-in MCP server row goes with it, since A2Flow, not an
+        admin, created it. A task template still binding its tools keeps the
+        tenant referenced like any other row.
+        """
         tenant = await self._db.get(Tenant, tenant_id)
         if tenant is None:
             raise NotFoundError("Tenant", tenant_id)
-        await self._db.delete(tenant)
         try:
+            # Executed at once, so a template or task still binding one of its
+            # tools fails here -- inside the try, to surface as a 409 too.
+            await self._db.exec(
+                delete(MCPServer).where(
+                    col(MCPServer.tenant_id) == tenant_id,
+                    col(MCPServer.transport) == McpTransport.builtin,
+                )
+            )
+            await self._db.delete(tenant)
             await self._db.commit()
         except IntegrityError as e:
             await self._db.rollback()

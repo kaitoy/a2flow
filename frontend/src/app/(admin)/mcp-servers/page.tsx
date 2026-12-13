@@ -169,7 +169,10 @@ export default function McpServersPage() {
             visibility: "always" as const,
             cell: (server: McpServer) => (
               <div className="flex justify-center gap-2">
-                <DeleteIconButton onClick={() => handleDelete(server.id, server.name)} />
+                {/* The built-in server is A2Flow's own and cannot be deleted. */}
+                {server.transport !== "builtin" && (
+                  <DeleteIconButton onClick={() => handleDelete(server.id, server.name)} />
+                )}
               </div>
             ),
           },

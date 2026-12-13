@@ -22,7 +22,10 @@ Every call the agent makes to a user-registered MCP server passes through
 *where* it happens is settled by :mod:`infrastructure.mcp_executor` -- in this
 process, or in the MCP proxy container, depending on ``MCP_PROXY_URL``. The
 gateway hands over a connection whose secrets are already resolved and the
-credential the caller presented, and never opens a connection itself.
+credential the caller presented, and never opens a connection itself. The one
+exception is the built-in server (:mod:`infrastructure.builtin_mcp`), whose
+tools are A2Flow's own code needing the database: the gateway answers those
+itself, after the same authentication, policy chain, stubbing and audit.
 
 That split is what lets a registered MCP server -- third-party code, launched
 as a child process or reached over the network -- run somewhere that holds
@@ -52,7 +55,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from functools import lru_cache
@@ -61,7 +64,7 @@ from typing import Any, Protocol
 from mcp import types
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from infrastructure import database
+from infrastructure import builtin_mcp, database
 from infrastructure.mcp_ca import (
     McpCaError,
     certificate_from_pem,
@@ -78,7 +81,7 @@ from infrastructure.mcp_client import ElicitHandler, McpConnection
 from infrastructure.mcp_connection import resolve_connection
 from infrastructure.mcp_executor import McpExecutor, get_mcp_executor
 from infrastructure.secret_resolver import SecretResolver, tenant_secret_resolver
-from models.mcp_server import MCPServer
+from models.mcp_server import MCPServer, McpTransport
 from models.mcp_tool_invocation import McpAuditDecision
 from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.exceptions import McpConnectionError, SecretResolutionError
@@ -715,6 +718,11 @@ class McpGateway:
                     db,
                 )
                 base = ServerToolListing(server_id=server.id, server_name=server.name)
+                if server.transport is McpTransport.builtin:
+                    prepared.append(
+                        (replace(base, tools=list(builtin_mcp.TOOLS)), None)
+                    )
+                    continue
                 try:
                     connection = await self._resolve_connection(
                         server, resolver, operation=McpOperation.list_tools
@@ -805,6 +813,12 @@ class McpGateway:
             if server is None:
                 raise McpServerUnknownError(
                     f"MCP server {request.server_id!r} is not registered"
+                )
+            if server.transport is McpTransport.builtin:
+                # A2Flow's own tools: answered here, against the database the
+                # MCP proxy deliberately has no access to.
+                return await builtin_mcp.call_tool(
+                    db, identity.tenant_id, request.tool_name, request.arguments
                 )
             connection = await self._resolve_connection(
                 server,

@@ -28,6 +28,8 @@ The gateway is the decision-maker, and the rest of this page is mostly about it.
 | **Credentials** | Expands the registered server's [secret](./secrets.md) references into a connection, at connect time only |
 | **Isolation** | Hands the allowed call to the [MCP proxy](#the-sandbox) that actually runs the server |
 
+The one exception is the [built-in A2Flow server](../guides/mcp-servers.md#the-built-in-a2flow-server). Its tools are part of A2Flow and need its database, so the gateway answers them itself, after the same identity, authorization, stubbing and audit steps, and hands nothing to the proxy.
+
 ## The MCP proxy: where a registered server runs {#the-sandbox}
 
 An MCP server you register is not A2Flow's code. A local one is a program A2Flow starts on your behalf; a remote one is a service A2Flow connects out to. Either way, what it does is outside A2Flow's control once it is running.

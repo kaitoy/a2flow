@@ -21,6 +21,20 @@ Switching an existing server's transport clears the fields of the transport it l
 
 ⚠️ **Registering a stdio server means running the chosen command inside the backend container**, as the container's unprivileged user. It is gated behind the same `developer` role as any other MCP server write. Arguments are passed to the process as a list and never through a shell, and the child inherits only a small safe set of environment variables plus the ones you configure — the backend's own API keys and database URL are not visible to it.
 
+## The built-in A2Flow server {#the-built-in-a2flow-server}
+
+Every tenant starts with one server already registered: **A2Flow**, whose **Transport** shows as **Built-in**. Its tools are part of A2Flow itself, so there is nothing to install or connect. Nobody can edit or delete it, but a Developer can still give it [tags](./tags.md) — an access-control tag, say, to limit who may bind its tools.
+
+Bind its tools to a task template like any other server's: the binding rule, [approvals](./approvals.md) and [tool mocks](./tool-mocks.md) apply the same way — see [MCP tools for tasks](./workflows.md#mcp-tools-for-tasks).
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `send_email` | `to` — 1 to 20 addresses; `subject` — one line, up to 200 characters; `body` — plain text, up to 4,000 characters | Queues one copy of the message per address on the [delivery queue](./notifications.md#the-delivery-queue), from the same sender address as notification email. The agent gets back the ids of the queued messages. |
+
+While email delivery is switched off in [System Settings](./system-settings.md), `send_email` fails with an error the agent can read, and nothing is queued. Once queued, a message is paced, retried and written off like any notification email.
+
+⚠️ `send_email` accepts **any** address, inside or outside your organization. Leave its input approval on — the default — so an approver sees the exact recipients, subject and body before anything is sent.
+
 ## Writing a script
 
 A script server turns functions you write into tools without publishing a package. Choose **Script** as the **Transport**, pick a **Language**, and paste the code into **Source**.

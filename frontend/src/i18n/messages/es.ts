@@ -37,6 +37,9 @@ export const es = {
   "admin.branchOrTagOptional": "rama o etiqueta (opcional)",
   "admin.breadcrumb": "Ruta de navegación",
   "admin.browseMcpRegistry": "Explorar el registro MCP",
+  "admin.builtIn": "Integrado",
+  "admin.builtInServerNote":
+    "A2Flow proporciona este servidor y sus herramientas, por lo que no se puede editar ni eliminar. Sí puede etiquetarlo.",
   "admin.builtInTool": "Herramienta integrada",
   "admin.call": "Llamada n.º",
   "admin.changesThePromptMakesToTheGenerated":

@@ -196,13 +196,22 @@ class SmtpSession:
             body: Plain-text message body.
 
         Raises:
-            EmailSendError: If the relay could not be reached, rejected the
-                credentials, or refused the message. ``permanent`` says whether
+            EmailSendError: If the message cannot be built (a header the email
+                package refuses, which is permanent), or the relay could not be
+                reached, rejected the credentials, or refused the message.
+                ``permanent`` says whether
                 another attempt could ever help. The underlying reason is logged
                 here and carried on the exception for the HTTP layer to log —
                 never to return to a client.
         """
-        message = build_message(self._config, to=to, subject=subject, body=body)
+        try:
+            message = build_message(self._config, to=to, subject=subject, body=body)
+        except ValueError as exc:
+            # A header the email package refuses (a line break in the subject)
+            # can never be sent, so it is written off rather than retried --
+            # and never allowed to escape and fail the whole drain pass.
+            logger.warning("Message to %s could not be built: %s", to, exc)
+            raise EmailSendError(str(exc), permanent=True) from exc
         try:
             try:
                 await self._send_once(message)

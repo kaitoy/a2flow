@@ -52,6 +52,10 @@ import { showToast } from "@/store/toastSlice";
  * 403 on click. The tools panel is hidden too: listing a server's tools
  * connects to it live (launching a `stdio` or script server), so the backend
  * gates it behind the developer role like the writes.
+ *
+ * The built-in server (transport `builtin`) is A2Flow's own: its fields are
+ * read-only and it cannot be deleted, for everyone. A developer can still tag
+ * it, so Save stays and writes only the tags.
  */
 export default function McpServerDetailPage() {
   const t = useT();
@@ -89,6 +93,7 @@ export default function McpServerDetailPage() {
     defaultValues: emptyMcpServerFormValues(),
   });
   const transport = watch("transport");
+  const builtin = transport === "builtin";
 
   useEffect(() => {
     getMcpServer(serverId, SUPPRESS_FORBIDDEN_TOAST)
@@ -131,7 +136,9 @@ export default function McpServerDetailPage() {
   async function onSubmit(values: McpServerFormValues) {
     try {
       await save.run(async () => {
-        await updateMcpServer(serverId, toMcpServerBody(values));
+        if (!builtin) {
+          await updateMcpServer(serverId, toMcpServerBody(values));
+        }
         // Tags are a separate sub-resource, so they are only written when
         // the selection actually changed.
         if (!sameIds(tagIds, savedTagIds)) {
@@ -198,7 +205,7 @@ export default function McpServerDetailPage() {
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-5 rounded-2xl glass-panel-strong p-6"
         >
-          {canEdit ? (
+          {canEdit && !builtin ? (
             <McpServerFields
               register={register}
               control={control}
@@ -232,7 +239,7 @@ export default function McpServerDetailPage() {
             >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
-            {canEdit && (
+            {canEdit && !builtin && (
               <Button
                 data-testid="mcp-server-delete"
                 type="button"

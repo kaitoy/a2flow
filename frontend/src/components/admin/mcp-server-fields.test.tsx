@@ -262,6 +262,7 @@ describe("mcpTransportLabel", () => {
     expect(mcpTransportLabel("streamable_http")).toBe("HTTP");
     expect(mcpTransportLabel("stdio")).toBe("stdio");
     expect(mcpTransportLabel("script")).toBe("Script");
+    expect(mcpTransportLabel("builtin")).toBe("Built-in");
   });
 });
 

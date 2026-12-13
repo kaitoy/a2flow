@@ -21,6 +21,20 @@ Al cambiar el transporte de un servidor existente se borran los campos del trans
 
 ⚠️ **Registrar un servidor stdio significa ejecutar el comando elegido dentro del contenedor del backend**, con el usuario sin privilegios del contenedor. Requiere el mismo rol de desarrollador que cualquier otra escritura en servidores MCP. Los argumentos se pasan al proceso como una lista, nunca a través de un shell, y el proceso hijo hereda únicamente un pequeño conjunto seguro de variables de entorno más las que configures: las claves de API y la URL de la base de datos del propio backend quedan fuera de su alcance.
 
+## El servidor integrado A2Flow {#the-built-in-a2flow-server}
+
+Cada tenant empieza con un servidor ya registrado: **A2Flow**, cuyo **Transporte** aparece como **Integrado**. Sus herramientas forman parte del propio A2Flow, así que no hay nada que instalar ni conectar. Nadie puede editarlo ni eliminarlo, pero un Desarrollador sí puede asignarle [etiquetas](./tags.md); por ejemplo, una etiqueta de control de acceso para limitar quién puede vincular sus herramientas.
+
+Vincula sus herramientas a una plantilla de tarea como las de cualquier otro servidor: la regla de vinculación, las [aprobaciones](./approvals.md) y los [mocks de herramientas](./tool-mocks.md) se aplican igual. Consulta [Herramientas MCP para las tareas](./workflows.md#mcp-tools-for-tasks).
+
+| Herramienta | Argumentos | Qué hace |
+|---|---|---|
+| `send_email` | `to`: de 1 a 20 direcciones; `subject`: una sola línea, hasta 200 caracteres; `body`: texto sin formato, hasta 4.000 caracteres | Pone en la [cola de entrega](./notifications.md#the-delivery-queue) una copia del mensaje por dirección, con la misma dirección de remitente que el correo de notificaciones. El agente recibe los identificadores de los mensajes encolados. |
+
+Mientras el envío de correo esté desactivado en [Configuración del sistema](./system-settings.md), `send_email` falla con un error que el agente puede leer y no encola nada. Una vez encolado, el mensaje se envía a ritmo controlado, se reintenta y se da por perdido igual que cualquier correo de notificación.
+
+⚠️ `send_email` acepta **cualquier** dirección, dentro o fuera de tu organización. Deja activada su aprobación de la entrada —es el valor predeterminado— para que un aprobador vea los destinatarios, el asunto y el cuerpo exactos antes de que se envíe nada.
+
 ## Escribir un script {#writing-a-script}
 
 Un servidor de script convierte en herramientas las funciones que escribes, sin necesidad de publicar un paquete. Elige **Script** como **Transporte**, selecciona un **Idioma** y pega el código en **Fuente**.

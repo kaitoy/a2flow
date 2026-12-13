@@ -107,11 +107,17 @@ def referenced_env_names(args: list[str]) -> set[str]:
 
 
 class McpTransport(StrEnum):
-    """How A2Flow reaches an MCP server: over HTTP, as a child process, or as a script."""
+    """How A2Flow reaches an MCP server: over HTTP, as a child process, or as a script.
+
+    ``builtin`` marks the one server A2Flow seeds in every tenant
+    (:mod:`infrastructure.builtin_mcp`), answered in the backend process. It
+    cannot be created or edited through the API.
+    """
 
     streamable_http = "streamable_http"
     stdio = "stdio"
     script = "script"
+    builtin = "builtin"
 
 
 class McpCommand(StrEnum):
@@ -441,8 +447,11 @@ class MCPServerCreate(MCPServerUpdate):
                 missing ``language`` or ``source`` (or its Python source does
                 not compile), any server carries another transport's fields,
                 or a stdio server's ``args`` embed a ``${env:NAME}``
-                placeholder naming a key absent from ``env``.
+                placeholder naming a key absent from ``env``, or the transport
+                is ``builtin``, which only A2Flow itself seeds.
         """
+        if self.transport is McpTransport.builtin:
+            raise ValueError("A builtin server cannot be created")
         is_script_shaped = (
             self.language is not None or self.source is not None or bool(self.packages)
         )
@@ -499,6 +508,32 @@ class MCPServer(MCPServerCreate, TenantScoped, BaseEntity, table=True):
     )
     packages: list[str] = Field(
         default_factory=list, sa_column=Column(JSONColumn, nullable=False)
+    )
+
+
+#: Name of the built-in server row every tenant has.
+BUILTIN_SERVER_NAME = "A2Flow"
+
+
+def builtin_server_row(tenant_id: str, user_id: str) -> MCPServer:
+    """Build one tenant's built-in server row, ready to add to a session.
+
+    Its tools live in :mod:`infrastructure.builtin_mcp`.
+
+    Args:
+        tenant_id: The tenant the row belongs to.
+        user_id: The user recorded in its audit fields.
+
+    Returns:
+        The unsaved row.
+    """
+    return MCPServer(
+        name=BUILTIN_SERVER_NAME,
+        description="Tools built into A2Flow.",
+        transport=McpTransport.builtin,
+        tenant_id=tenant_id,
+        created_by=user_id,
+        updated_by=user_id,
     )
 
 

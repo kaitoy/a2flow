@@ -114,6 +114,14 @@ const TRANSPORT_OPTIONS: ReadonlyArray<SegmentedOption<McpServerFormValues["tran
   { value: "script", label: "admin.script", icon: FileCode },
 ];
 
+/**
+ * Every transport a stored server can have, for read-only display: the
+ * selectable ones plus `builtin`, which only A2Flow's own server carries and
+ * nobody can choose.
+ */
+const TRANSPORT_LABELS: ReadonlyArray<{ value: McpServerFormValues["transport"]; label: string }> =
+  [...TRANSPORT_OPTIONS, { value: "builtin", label: "admin.builtIn" }];
+
 /** The launchers a stdio server may be started with. See {@link TRANSPORT_OPTIONS}. */
 const COMMAND_OPTIONS: ReadonlyArray<SegmentedOption<McpServerFormValues["command"]>> = [
   { value: "npx", label: "npx" },
@@ -130,11 +138,12 @@ const LANGUAGE_OPTIONS: ReadonlyArray<SegmentedOption<McpServerFormValues["langu
  * Short label for a server's transport, as shown in a badge.
  *
  * @param transport - The server's transport.
- * @returns `HTTP`, `stdio`, or `Script`.
+ * @returns `HTTP`, `stdio`, `Script`, or the translated "Built-in".
  */
 export function mcpTransportLabel(transport: McpServer["transport"]): string {
   if (transport === "stdio") return "stdio";
   if (transport === "script") return "Script";
+  if (transport === "builtin") return getActiveTranslator()("admin.builtIn");
   return "HTTP";
 }
 
@@ -322,8 +331,87 @@ function EnvArgReferenceHint() {
 }
 
 /**
+ * The transport-specific part of {@link McpServerFieldValues}: the built-in
+ * server's note, a remote server's URL and headers, or a local server's launch
+ * fields and environment.
+ */
+function ConnectionFieldValues({ values }: { values: McpServerFormValues }) {
+  const t = useT();
+  if (values.transport === "builtin") {
+    return <p className="text-sm text-on-surface-variant">{t("admin.builtInServerNote")}</p>;
+  }
+  if (values.transport === "streamable_http") {
+    return (
+      <>
+        <FormField htmlFor="url" label="URL" required>
+          <ReadOnlyField>{values.url || EMPTY_VALUE}</ReadOnlyField>
+        </FormField>
+
+        <FormField htmlFor="headers" label={t("admin.httpHeaders")}>
+          <ReadOnlyField className="whitespace-pre-wrap">
+            {formatLines(formatPairs(values.headers))}
+          </ReadOnlyField>
+        </FormField>
+      </>
+    );
+  }
+  return (
+    <>
+      {values.transport === "stdio" ? (
+        <>
+          <FormField htmlFor="command" label={t("admin.command")} required>
+            <ReadOnlyField>{formatChoice(COMMAND_OPTIONS, values.command)}</ReadOnlyField>
+          </FormField>
+
+          <FormField htmlFor="args" label={t("common.arguments")}>
+            <ReadOnlyField className="whitespace-pre-wrap">
+              {formatLines(nonEmpty(values.args))}
+            </ReadOnlyField>
+          </FormField>
+        </>
+      ) : (
+        <>
+          <FormField htmlFor="language" label={t("admin.language")} required>
+            <ReadOnlyField>{formatChoice(LANGUAGE_OPTIONS, values.language)}</ReadOnlyField>
+          </FormField>
+
+          <FormField htmlFor="source" label={t("admin.source")} required>
+            {values.source ? (
+              <ReadOnlyField as="div">
+                <CodeEditor
+                  id="source"
+                  labelledBy="source-label"
+                  value={values.source}
+                  language={values.language}
+                  readOnly
+                />
+              </ReadOnlyField>
+            ) : (
+              <ReadOnlyField>{EMPTY_VALUE}</ReadOnlyField>
+            )}
+          </FormField>
+
+          <FormField htmlFor="packages" label={t("admin.packages")}>
+            <ReadOnlyField className="whitespace-pre-wrap">
+              {formatLines(nonEmpty(values.packages))}
+            </ReadOnlyField>
+          </FormField>
+        </>
+      )}
+
+      <FormField htmlFor="env" label={t("admin.environmentVariables")}>
+        <ReadOnlyField className="whitespace-pre-wrap">
+          {formatLines(formatPairs(values.env))}
+        </ReadOnlyField>
+      </FormField>
+    </>
+  );
+}
+
+/**
  * The same fields as values on a recessed surface, for a viewer who may see the
- * server but not edit it.
+ * server but not edit it, and for everyone on the built-in server, which shows
+ * a note in place of connection fields it does not have.
  *
  * The hints the editable fields carry are all about *how to type a value in*
  * (secret and env-var reference syntax, how `args` is passed to the process), so
@@ -345,72 +433,10 @@ function McpServerFieldValues({ values }: { values: McpServerFormValues }) {
       </FormField>
 
       <FormField htmlFor="transport" label={t("common.transport")} required>
-        <ReadOnlyField>{formatChoice(TRANSPORT_OPTIONS, values.transport)}</ReadOnlyField>
+        <ReadOnlyField>{formatChoice(TRANSPORT_LABELS, values.transport)}</ReadOnlyField>
       </FormField>
 
-      {values.transport === "streamable_http" ? (
-        <>
-          <FormField htmlFor="url" label="URL" required>
-            <ReadOnlyField>{values.url || EMPTY_VALUE}</ReadOnlyField>
-          </FormField>
-
-          <FormField htmlFor="headers" label={t("admin.httpHeaders")}>
-            <ReadOnlyField className="whitespace-pre-wrap">
-              {formatLines(formatPairs(values.headers))}
-            </ReadOnlyField>
-          </FormField>
-        </>
-      ) : (
-        <>
-          {values.transport === "stdio" ? (
-            <>
-              <FormField htmlFor="command" label={t("admin.command")} required>
-                <ReadOnlyField>{formatChoice(COMMAND_OPTIONS, values.command)}</ReadOnlyField>
-              </FormField>
-
-              <FormField htmlFor="args" label={t("common.arguments")}>
-                <ReadOnlyField className="whitespace-pre-wrap">
-                  {formatLines(nonEmpty(values.args))}
-                </ReadOnlyField>
-              </FormField>
-            </>
-          ) : (
-            <>
-              <FormField htmlFor="language" label={t("admin.language")} required>
-                <ReadOnlyField>{formatChoice(LANGUAGE_OPTIONS, values.language)}</ReadOnlyField>
-              </FormField>
-
-              <FormField htmlFor="source" label={t("admin.source")} required>
-                {values.source ? (
-                  <ReadOnlyField as="div">
-                    <CodeEditor
-                      id="source"
-                      labelledBy="source-label"
-                      value={values.source}
-                      language={values.language}
-                      readOnly
-                    />
-                  </ReadOnlyField>
-                ) : (
-                  <ReadOnlyField>{EMPTY_VALUE}</ReadOnlyField>
-                )}
-              </FormField>
-
-              <FormField htmlFor="packages" label={t("admin.packages")}>
-                <ReadOnlyField className="whitespace-pre-wrap">
-                  {formatLines(nonEmpty(values.packages))}
-                </ReadOnlyField>
-              </FormField>
-            </>
-          )}
-
-          <FormField htmlFor="env" label={t("admin.environmentVariables")}>
-            <ReadOnlyField className="whitespace-pre-wrap">
-              {formatLines(formatPairs(values.env))}
-            </ReadOnlyField>
-          </FormField>
-        </>
-      )}
+      <ConnectionFieldValues values={values} />
     </>
   );
 }

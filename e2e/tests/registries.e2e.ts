@@ -9,6 +9,7 @@ import { filterList } from "./support/list.ts";
  * - website/docs/guides/secrets.md — values never returned, Vault secrets
  *   being Admin-only, and references to missing secrets refused.
  * - website/docs/guides/mcp-servers.md — the save-time checks on a script,
+ *   the built-in A2Flow server,
  *   "Testing a script", "Checking a server's tools", and `${env:NAME}`.
  * - website/docs/guides/agent-skills.md — no password over http://, and no
  *   Generate workflow without a cloned revision.
@@ -176,6 +177,35 @@ describe("MCP servers", () => {
     await expect(screen.getByTestId("mcp-server-cancel")).toBeVisible({ timeout: 15_000 });
     await expect(screen.getByTestId("mcp-server-tools")).toHaveCount(0);
     expect((await admin.raw("GET", `/mcp-servers/${server.id}/tools`)).status).toBe(403);
+  });
+
+  test("the built-in A2Flow server offers send_email and cannot be changed or deleted", async ({
+    app,
+    screen,
+    browser,
+  }) => {
+    const developer = await createUser(await Api.admin(), { roles: ["developer"] });
+    const [server] = await developer.api.call<{ id: string; name: string }[]>(
+      "GET",
+      "/mcp-servers?q=transport:eq:builtin"
+    );
+    expect(server.name).toBe("A2Flow");
+    const tools = await developer.api.call<{ name: string }[]>(
+      "GET",
+      `/mcp-servers/${server.id}/tools`
+    );
+    expect(tools.map((t) => t.name)).toEqual(["send_email"]);
+    const patch = await developer.api.raw("PATCH", `/mcp-servers/${server.id}`, {
+      description: "changed",
+    });
+    expect(await errorCode(patch)).toBe("INVALID_MCP_SERVER");
+    const removal = await developer.api.raw("DELETE", `/mcp-servers/${server.id}`);
+    expect(await errorCode(removal)).toBe("INVALID_MCP_SERVER");
+
+    await developer.api.signIn(browser);
+    await app.open(`/mcp-servers/${server.id}`);
+    await expect(screen.getByText(/A2Flow provides this server/)).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByTestId("mcp-server-delete")).toHaveCount(0);
   });
 });
 

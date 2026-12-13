@@ -12,9 +12,13 @@ a file under ``tmp_path``. PostgreSQL runs only when ``A2FLOW_TEST_PG_URL``
 names a reachable server, against a database created for the one test and
 dropped afterwards -- a whole database rather than a schema, so the reflection
 below sees exactly what the migrations built and nothing else.
+
+A downgrade with data to clean up -- the ``builtin`` MCP transport's -- is
+tested too, on SQLite only.
 """
 
 import asyncio
+import sqlite3
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,18 +26,20 @@ from typing import Any
 
 import pytest
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import Connection, inspect, make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 
 import models  # noqa: F401 -- registers every table on SQLModel.metadata
+from alembic import command
 from infrastructure.database import to_async_url
 
 # The app's own upgrade, not a bare ``command.upgrade``: that would leave
 # ``env.py`` to call ``fileConfig()``, which disables every logger that already
 # exists and so breaks any ``caplog`` test that runs later in the same process.
-from infrastructure.migrations import _upgrade_to_head
+from infrastructure.migrations import BACKEND_DIR, _upgrade_to_head
 from tests._engine import PG_URL_ENV, pg_url
 
 
@@ -170,3 +176,68 @@ def test_upgrade_head_makes_user_password_nullable(migration_db: str) -> None:
     _upgrade_to_head()
 
     assert asyncio.run(_users_password_nullable(migration_db)) is True
+
+
+def _downgrade_builtin_transport() -> None:
+    """Undo the revision that added the ``builtin`` MCP transport."""
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False
+    command.downgrade(cfg, "ca6e55703967")
+
+
+def _insert(db: Path, table: str, **values: object) -> None:
+    """Insert one row with plain sqlite3, which enforces no foreign keys."""
+    stamp = {"created_at": "2026-01-01", "updated_at": "2026-01-01"}
+    row = {**stamp, "created_by": "u", "updated_by": "u", "tenant_id": "t", **values}
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+            list(row.values()),
+        )
+
+
+def _server(db: Path, server_id: str, transport: str) -> None:
+    """Insert an MCP server row of the given transport."""
+    empty = {"headers": "{}", "args": "[]", "env": "{}", "packages": "[]"}
+    _insert(
+        db, "mcp_servers", id=server_id, name=server_id, transport=transport, **empty
+    )
+
+
+def test_downgrade_removes_builtin_servers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Old code cannot load a builtin row, so the downgrade deletes them."""
+    db = tmp_path / "downgrade.db"
+    monkeypatch.setenv("DB_URL", f"sqlite:///{db}")
+    _upgrade_to_head()
+    _server(db, "builtin-1", "builtin")
+    _server(db, "http-1", "streamable_http")
+
+    _downgrade_builtin_transport()
+
+    with sqlite3.connect(db) as conn:
+        ids = [r[0] for r in conn.execute("SELECT id FROM mcp_servers")]
+    assert ids == ["http-1"]
+
+
+def test_downgrade_refuses_while_a_builtin_tool_is_still_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mock of a builtin tool would be left dangling, so the downgrade stops."""
+    db = tmp_path / "downgrade.db"
+    monkeypatch.setenv("DB_URL", f"sqlite:///{db}")
+    _upgrade_to_head()
+    _server(db, "builtin-1", "builtin")
+    _insert(
+        db,
+        "mcp_tool_mocks",
+        id="mock-1",
+        name="mock-1",
+        mcp_server_id="builtin-1",
+        tool_name="send_email",
+        responses="[]",
+    )
+
+    with pytest.raises(RuntimeError, match="mcp_tool_mocks"):
+        _downgrade_builtin_transport()

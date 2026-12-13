@@ -20,6 +20,7 @@ from dependencies.singletons import get_agent_registry, get_session_service
 from infrastructure.bootstrap import (
     apply_system_settings_env_overrides,
     rotate_master_key,
+    seed_builtin_mcp_servers,
     seed_default_tenant_and_admin_user,
     seed_root_user,
     seed_system_settings,
@@ -97,6 +98,7 @@ async def _bootstrap() -> None:
             # user, or root would never be seeded on a fresh database.
             await seed_root_user(session)
             await seed_default_tenant_and_admin_user(session)
+            await seed_builtin_mcp_servers(session)
 
 
 @asynccontextmanager

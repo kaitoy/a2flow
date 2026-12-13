@@ -282,4 +282,45 @@ describe("McpServerDetailPage", () => {
       expect(screen.queryByRole("button", { name: /fetch tools/i })).not.toBeInTheDocument();
     });
   });
+
+  it("shows the built-in server read-only, without Delete, and saves only its tags", async () => {
+    vi.mocked(useParams).mockReturnValue({ serverId: "mcp-b" });
+    const pushMock = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({
+      push: pushMock,
+      replace: vi.fn(),
+      back: vi.fn(),
+      prefetch: vi.fn(),
+      refresh: vi.fn(),
+      forward: vi.fn(),
+      bfcacheId: "",
+    });
+    let patched = false;
+    server.use(
+      http.get("http://localhost:8000/api/v1/mcp-servers/:serverId", () =>
+        envelope({
+          ...MCP_SERVER_1,
+          id: "mcp-b",
+          name: "A2Flow",
+          transport: "builtin",
+          url: null,
+          headers: {},
+        })
+      ),
+      http.patch("http://localhost:8000/api/v1/mcp-servers/:serverId", () => {
+        patched = true;
+        return envelope(MCP_SERVER_1);
+      })
+    );
+
+    renderPage();
+    expect(await screen.findByText(/A2Flow provides this server/)).toBeInTheDocument();
+    expect(screen.getByText("Built-in")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("A2Flow")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/mcp-servers"));
+    expect(patched).toBe(false);
+  });
 });

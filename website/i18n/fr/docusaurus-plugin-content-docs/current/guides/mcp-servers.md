@@ -21,6 +21,20 @@ Changer le transport d'un serveur existant efface les champs de l'ancien transpo
 
 ⚠️ **Enregistrer un serveur stdio revient à exécuter la commande choisie dans le conteneur du backend**, sous l'utilisateur non privilégié du conteneur. Cette opération exige le même rôle Développeur que toute autre écriture sur un serveur MCP. Les arguments sont transmis au processus sous forme de liste, jamais via un shell, et le processus enfant n'hérite que d'un petit ensemble sûr de variables d'environnement, auxquelles s'ajoutent celles que vous configurez : les clés d'API et l'URL de base de données du backend lui restent invisibles.
 
+## Le serveur intégré A2Flow {#the-built-in-a2flow-server}
+
+Chaque tenant démarre avec un serveur déjà enregistré : **A2Flow**, dont le **Transport** s'affiche comme **Intégré**. Ses outils font partie d'A2Flow lui-même : il n'y a rien à installer ni à connecter. Personne ne peut le modifier ni le supprimer, mais un Développeur peut toujours lui attribuer des [étiquettes](./tags.md) — une étiquette de contrôle d'accès, par exemple, pour limiter qui peut lier ses outils.
+
+Liez ses outils à un modèle de tâche comme ceux de n'importe quel autre serveur : la règle de liaison, les [approbations](./approvals.md) et les [simulacres d'outils](./tool-mocks.md) s'appliquent de la même façon — voir [Outils MCP des tâches](./workflows.md#mcp-tools-for-tasks).
+
+| Outil | Arguments | Ce qu'il fait |
+|---|---|---|
+| `send_email` | `to` : de 1 à 20 adresses ; `subject` : une seule ligne, jusqu'à 200 caractères ; `body` : texte brut, jusqu'à 4 000 caractères | Place une copie du message par adresse dans la [file d'envoi](./notifications.md#the-delivery-queue), avec la même adresse d'expéditeur que l'e-mail de notification. L'agent reçoit en retour les identifiants des messages mis en file. |
+
+Tant que l'envoi d'e-mails est désactivé dans les [Paramètres système](./system-settings.md), `send_email` échoue avec une erreur que l'agent peut lire, et rien n'est mis en file. Une fois en file, un message est cadencé, réessayé et abandonné comme n'importe quel e-mail de notification.
+
+⚠️ `send_email` accepte **n'importe quelle** adresse, à l'intérieur comme à l'extérieur de votre organisation. Laissez son approbation des entrées activée — c'est le réglage par défaut — afin qu'un approbateur voie les destinataires, l'objet et le corps exacts avant tout envoi.
+
 ## Écrire un script {#writing-a-script}
 
 Un serveur de script transforme vos propres fonctions en outils sans publier de paquet. Choisissez **Script** comme **Transport**, sélectionnez une **Langue**, puis collez le code dans **Source**.

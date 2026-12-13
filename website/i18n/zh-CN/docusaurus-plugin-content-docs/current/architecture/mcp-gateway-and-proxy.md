@@ -28,6 +28,8 @@ sidebar_position: 6
 | **凭据** | 仅在连接时，把已注册服务器的[密钥](./secrets.md)引用展开到连接中 |
 | **隔离** | 把获准的调用交给实际运行服务器的 [MCP 代理服务器](#the-sandbox) |
 
+唯一的例外是[内置的 A2Flow 服务器](../guides/mcp-servers.md#the-built-in-a2flow-server)。它的工具是 A2Flow 的一部分，需要访问其数据库，因此网关在经过同样的身份识别、授权、模拟和审计步骤后自行应答，不会交给代理服务器。
+
 ## MCP 代理服务器：已注册服务器的运行之处 {#the-sandbox}
 
 您注册的 MCP 服务器并不是 A2Flow 的代码。本地服务器是 A2Flow 代您启动的程序；远程服务器是 A2Flow 向外连接的服务。无论哪种，它一旦运行起来，所做的事情就不在 A2Flow 的控制之内。

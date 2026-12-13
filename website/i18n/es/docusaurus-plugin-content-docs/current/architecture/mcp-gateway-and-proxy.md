@@ -28,6 +28,8 @@ Quien decide es el gateway, y la mayor parte de esta página trata de él. El pr
 | **Credenciales** | Expande las referencias a [secretos](./secrets.md) del servidor registrado en una conexión, solo en el momento de conectar |
 | **Aislamiento** | Entrega la llamada permitida al [proxy MCP](#the-sandbox), que es quien ejecuta realmente el servidor |
 
+La única excepción es el [servidor integrado A2Flow](../guides/mcp-servers.md#the-built-in-a2flow-server). Sus herramientas forman parte de A2Flow y necesitan su base de datos, así que la pasarela las responde ella misma, tras los mismos pasos de identidad, autorización, simulación y auditoría, y no entrega nada al proxy.
+
 ## El proxy MCP: donde se ejecuta un servidor registrado {#the-sandbox}
 
 Un servidor MCP que registras no es código de A2Flow. Uno local es un programa que A2Flow inicia en tu nombre; uno remoto es un servicio al que A2Flow se conecta. En ambos casos, lo que haga queda fuera del control de A2Flow una vez en marcha.

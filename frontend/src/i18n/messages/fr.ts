@@ -37,6 +37,9 @@ export const fr = {
   "admin.branchOrTagOptional": "branche ou tag (facultatif)",
   "admin.breadcrumb": "Fil d'Ariane",
   "admin.browseMcpRegistry": "Parcourir le registre MCP",
+  "admin.builtIn": "Intégré",
+  "admin.builtInServerNote":
+    "A2Flow fournit ce serveur et ses outils : il ne peut être ni modifié ni supprimé. Vous pouvez toutefois l'étiqueter.",
   "admin.builtInTool": "Outil intégré",
   "admin.call": "Appel n°",
   "admin.changesThePromptMakesToTheGenerated":
