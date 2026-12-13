@@ -180,6 +180,8 @@ Private repositories are supported through the optional `repoAuthPassword` field
 
 The content at `repoUrl`/`repoPath` (e.g. `SKILL.md`) is loaded directly into the workflow agent's LLM prompt, unsandboxed — only register repositories you trust, since their content is effectively an instruction to the agent, not inert data.
 
+Every tenant also has one **built-in** skill (`builtin: true`), named `A2Flow`: a general-purpose skill whose SKILL.md ships with the backend in `builtin_skills/a2flow/` instead of a repository, so a workflow can be generated from a plain prompt without registering a skill first. It lists A2Flow's own tools by name and leaves the procedure to the prompt. The row is inserted by `SqlTenantRepository.create`, `SignupService.complete`, and `seed_builtin_agent_skills` at startup for tenants that predate it, and removed with its tenant. It is born `ready` at a fixed `commitSha`; `SkillManager.skill_dir` resolves it to the bundled directory whatever the sha, so a release's edit to the SKILL.md takes effect on restart. The API refuses to update, pull or delete it (`422 INVALID_AGENT_SKILL`); tags may still be set.
+
 ---
 
 ### Knowledge bases

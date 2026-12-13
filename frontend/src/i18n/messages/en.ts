@@ -44,6 +44,8 @@ export const en = {
   "admin.builtIn": "Built-in",
   "admin.builtInServerNote":
     "A2Flow provides this server and its tools, so it cannot be edited or deleted. You can still tag it.",
+  "admin.builtInSkillNote":
+    "A2Flow provides this general-purpose skill, so it cannot be edited, pulled, or deleted. Generate a workflow from it and describe the work in the prompt. You can still tag it.",
   "admin.builtInTool": "Built-in tool",
   "admin.call": "Call #",
   "admin.changesThePromptMakesToTheGenerated": "Changes the prompt makes to the generated prompt.",

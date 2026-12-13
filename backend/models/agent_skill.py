@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from pathlib import Path
 
 from pydantic import field_serializer
 from pydantic.alias_generators import to_camel
@@ -92,11 +93,17 @@ class AgentSkill(AgentSkillCreate, TenantScoped, BaseEntity, table=True):
     revision directory published under ``Settings.skills_dir`` and, being
     non-null only once a complete revision exists, is what gates whether a
     workflow may run on this skill.
+
+    ``builtin`` marks the one skill A2Flow seeds in every tenant
+    (:func:`builtin_skill_row`). Its SKILL.md ships with the backend in
+    :data:`BUILTIN_SKILL_DIR` rather than in a Git repository, so it has no
+    repository to pull, and it cannot be edited or deleted through the API.
     """
 
     __tablename__ = "agent_skills"
 
     tenant_id: str = Field(foreign_key="tenants.id", ondelete="RESTRICT")
+    builtin: bool = Field(default=False)
     sync_status: SkillSyncStatus = Field(default=SkillSyncStatus.pending)
     sync_error: str | None = None
     commit_sha: str | None = None
@@ -111,6 +118,45 @@ class AgentSkill(AgentSkillCreate, TenantScoped, BaseEntity, table=True):
     def _serialize_synced_at(self, dt: datetime | None) -> str | None:
         """Serialize the sync timestamp as ISO-8601 with a ``Z`` suffix, or ``None`` when unset."""
         return iso_z_or_none(dt)
+
+
+#: Name of the built-in skill row every tenant has.
+BUILTIN_SKILL_NAME = "A2Flow"
+
+#: Directory holding the built-in skill's SKILL.md, shipped with the backend.
+#: ADK requires its name to match the ``name`` in the SKILL.md frontmatter.
+BUILTIN_SKILL_DIR = Path(__file__).resolve().parent.parent / "builtin_skills" / "a2flow"
+
+#: The ``commit_sha`` recorded on the built-in skill. A release ships exactly one
+#: version of it and :meth:`infrastructure.skill_manager.SkillManager.skill_dir`
+#: ignores the sha for it, so a fixed value is all a non-null "ready" needs.
+BUILTIN_SKILL_COMMIT_SHA = "0" * 40
+
+
+def builtin_skill_row(tenant_id: str, user_id: str) -> AgentSkill:
+    """Build one tenant's built-in skill row, ready to add to a session.
+
+    Args:
+        tenant_id: The tenant the row belongs to.
+        user_id: The user recorded in its audit fields.
+
+    Returns:
+        The unsaved row, already ``ready`` at :data:`BUILTIN_SKILL_COMMIT_SHA`.
+    """
+    return AgentSkill(
+        name=BUILTIN_SKILL_NAME,
+        description=(
+            "General-purpose skill built into A2Flow: the workflow's prompt "
+            "says what to do."
+        ),
+        repo_url="",
+        builtin=True,
+        sync_status=SkillSyncStatus.ready,
+        commit_sha=BUILTIN_SKILL_COMMIT_SHA,
+        tenant_id=tenant_id,
+        created_by=user_id,
+        updated_by=user_id,
+    )
 
 
 class AgentSkillRead(BaseEntity):
@@ -141,6 +187,7 @@ class AgentSkillRead(BaseEntity):
     sync_error: str | None = None
     commit_sha: str | None = None
     synced_at: datetime | None = None
+    builtin: bool = False
     #: Ids of the tags attached to this skill.
     tag_ids: list[str] = []
 

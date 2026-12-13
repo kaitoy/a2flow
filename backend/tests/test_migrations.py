@@ -13,8 +13,8 @@ names a reachable server, against a database created for the one test and
 dropped afterwards -- a whole database rather than a schema, so the reflection
 below sees exactly what the migrations built and nothing else.
 
-A downgrade with data to clean up -- the ``builtin`` MCP transport's -- is
-tested too, on SQLite only.
+Downgrades with data to clean up -- the ``builtin`` MCP transport's and the
+built-in agent skill's -- are tested too, on SQLite only.
 """
 
 import asyncio
@@ -241,3 +241,64 @@ def test_downgrade_refuses_while_a_builtin_tool_is_still_used(
 
     with pytest.raises(RuntimeError, match="mcp_tool_mocks"):
         _downgrade_builtin_transport()
+
+
+def _downgrade_builtin_skill() -> None:
+    """Undo the revision that added the built-in agent skill."""
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False
+    command.downgrade(cfg, "b4d2e8f1a9c3")
+
+
+def _skill(db: Path, skill_id: str, *, builtin: bool) -> None:
+    """Insert an agent skill row, built-in or not."""
+    _insert(
+        db,
+        "agent_skills",
+        id=skill_id,
+        name=skill_id,
+        repo_url="",
+        repo_path="",
+        sync_status="ready",
+        builtin=builtin,
+    )
+
+
+def test_downgrade_removes_builtin_skills(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Old code would treat a built-in skill as a broken repository, so it goes."""
+    db = tmp_path / "downgrade.db"
+    monkeypatch.setenv("DB_URL", f"sqlite:///{db}")
+    _upgrade_to_head()
+    _skill(db, "builtin-1", builtin=True)
+    _skill(db, "git-1", builtin=False)
+
+    _downgrade_builtin_skill()
+
+    with sqlite3.connect(db) as conn:
+        ids = [r[0] for r in conn.execute("SELECT id FROM agent_skills")]
+    assert ids == ["git-1"]
+
+
+def test_downgrade_refuses_while_a_workflow_uses_the_builtin_skill(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A workflow on the built-in skill would be left dangling, so it stops."""
+    db = tmp_path / "downgrade.db"
+    monkeypatch.setenv("DB_URL", f"sqlite:///{db}")
+    _upgrade_to_head()
+    _skill(db, "builtin-1", builtin=True)
+    _insert(
+        db,
+        "workflows",
+        id="wf-1",
+        name="wf-1",
+        agent_skill_id="builtin-1",
+        agent_skill_commit_sha="0" * 40,
+        session_id="sess-1",
+        status="draft",
+    )
+
+    with pytest.raises(RuntimeError, match="workflow"):
+        _downgrade_builtin_skill()

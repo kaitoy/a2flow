@@ -46,6 +46,7 @@ from config import get_settings
 from infrastructure.auth_tokens import generate_token, hash_token
 from infrastructure.email_sender import SmtpConfig, SmtpEmailSender
 from infrastructure.password import hash_password
+from models.agent_skill import builtin_skill_row
 from models.constraints import Password, PersonName, Username
 from models.mcp_server import builtin_server_row
 from models.pending_signup import PendingSignup
@@ -220,7 +221,7 @@ class SignupService:
         await self._session.commit()
 
     async def complete(self, token: str) -> tuple[LoginResult, Tenant]:
-        """Create the tenant (and its built-in MCP server) and admin, then sign in.
+        """Create the tenant (with its built-in rows) and admin, then sign in.
 
         Args:
             token: The token from the confirmation link.
@@ -286,6 +287,7 @@ class SignupService:
                 await self._session.flush()
                 self._session.add(user)
                 self._session.add(builtin_server_row(tenant.id, SYSTEM_USER_ID))
+                self._session.add(builtin_skill_row(tenant.id, SYSTEM_USER_ID))
                 await self._session.exec(
                     delete(PendingSignup).where(col(PendingSignup.id) == pending_id)
                 )

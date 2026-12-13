@@ -11,8 +11,8 @@ import { filterList } from "./support/list.ts";
  * - website/docs/guides/mcp-servers.md — the save-time checks on a script,
  *   the built-in A2Flow server,
  *   "Testing a script", "Checking a server's tools", and `${env:NAME}`.
- * - website/docs/guides/agent-skills.md — no password over http://, and no
- *   Generate workflow without a cloned revision.
+ * - website/docs/guides/agent-skills.md — no password over http://, no
+ *   Generate workflow without a cloned revision, and the built-in A2Flow skill.
  * - website/docs/guides/knowledge-bases.md — what a source may be, and the
  *   tenant LLM a source needs.
  * (Deleting a server whose tools are bound is checked with the workflows.)
@@ -243,6 +243,40 @@ describe("agent skills", () => {
       timeout: 60_000,
     });
     await expect(row.getByTestId("agent-skill-generate")).toBeDisabled();
+  });
+
+  test("the built-in A2Flow skill is ready and cannot be changed, pulled or deleted", async ({
+    app,
+    screen,
+    browser,
+  }) => {
+    const developer = await createUser(await Api.admin(), { roles: ["developer"] });
+    const skills = await developer.api.call<
+      { id: string; builtin: boolean; syncStatus: string }[]
+    >("GET", "/agent-skills?q=name:eq:A2Flow");
+    const skill = skills.find((s) => s.builtin);
+    expect(skill?.syncStatus).toBe("ready");
+    const id = skill?.id ?? "";
+    const { content } = await developer.api.call<{ content: string }>(
+      "GET",
+      `/agent-skills/${id}/content`
+    );
+    expect(content).toContain("send_email");
+    const patch = await developer.api.raw("PATCH", `/agent-skills/${id}`, {
+      description: "changed",
+    });
+    expect(await errorCode(patch)).toBe("INVALID_AGENT_SKILL");
+    const pull = await developer.api.raw("POST", `/agent-skills/${id}/pull`);
+    expect(await errorCode(pull)).toBe("INVALID_AGENT_SKILL");
+    const removal = await developer.api.raw("DELETE", `/agent-skills/${id}`);
+    expect(await errorCode(removal)).toBe("INVALID_AGENT_SKILL");
+
+    await developer.api.signIn(browser);
+    await app.open(`/agent-skills/${id}`);
+    await expect(screen.getByText(/A2Flow provides this general-purpose skill/)).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(screen.getByTestId("agent-skill-delete")).toHaveCount(0);
   });
 });
 

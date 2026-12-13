@@ -389,4 +389,41 @@ describe("AgentSkillDetailPage", () => {
     expect(await screen.findByRole("heading", { name: "Access denied" })).toBeInTheDocument();
     expect(store.getState().toast.items.length).toBe(beforeCount);
   });
+
+  it("shows the built-in skill read-only, without Pull or Delete, and saves only its tags", async () => {
+    setup();
+    const pushMock = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({
+      push: pushMock,
+      replace: vi.fn(),
+      back: vi.fn(),
+      prefetch: vi.fn(),
+      refresh: vi.fn(),
+      forward: vi.fn(),
+      bfcacheId: "",
+    });
+    let patched = false;
+    server.use(
+      http.get(SKILL_URL, () =>
+        envelope({ ...FULL_SKILL, name: "A2Flow", repoUrl: "", builtin: true })
+      ),
+      http.patch(SKILL_URL, () => {
+        patched = true;
+        return envelope(FULL_SKILL);
+      })
+    );
+
+    render(<AgentSkillDetailPage />, { preloadedState: DEVELOPER });
+    expect(
+      await screen.findByText(/A2Flow provides this general-purpose skill/)
+    ).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("A2Flow")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pull/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /generate workflow/i })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/agent-skills"));
+    expect(patched).toBe(false);
+  });
 });

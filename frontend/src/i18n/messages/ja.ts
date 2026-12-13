@@ -39,6 +39,8 @@ export const ja = {
   "admin.builtIn": "組み込み",
   "admin.builtInServerNote":
     "このサーバーとツールは A2Flow が提供しているため、編集や削除はできません。タグは付けられます。",
+  "admin.builtInSkillNote":
+    "この汎用スキルは A2Flow が提供しているため、編集・プル・削除はできません。このスキルからワークフローを生成し、作業内容はプロンプトに書いてください。タグは付けられます。",
   "admin.builtInTool": "組み込みツール",
   "admin.call": "呼び出し番号",
   "admin.changesThePromptMakesToTheGenerated": "プロンプトが生成プロンプトに加えている変更です。",

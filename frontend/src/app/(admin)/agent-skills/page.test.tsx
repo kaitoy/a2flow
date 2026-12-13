@@ -277,4 +277,18 @@ describe("AgentSkillsPage", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /add skill/i })).not.toBeInTheDocument();
   });
+
+  it("offers no Pull or Delete for the built-in skill, and names it in place of a repository", async () => {
+    server.use(
+      http.get(SKILL_URL, () =>
+        envelope([{ ...CLONED_SKILL, name: "A2Flow", repoUrl: "", builtin: true }])
+      )
+    );
+    render(<AgentSkillsPage />, { preloadedState: FULL_ACCESS });
+    await waitFor(() => screen.getByText("A2Flow"));
+    expect(screen.getByText("Built-in")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /generate workflow/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pull/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
 });

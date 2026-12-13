@@ -39,6 +39,8 @@ export const ko = {
   "admin.builtIn": "내장",
   "admin.builtInServerNote":
     "이 서버와 도구는 A2Flow가 제공하므로 편집하거나 삭제할 수 없습니다. 태그는 지정할 수 있습니다.",
+  "admin.builtInSkillNote":
+    "이 범용 스킬은 A2Flow가 제공하므로 편집, 풀, 삭제할 수 없습니다. 이 스킬로 워크플로를 생성하고 작업 내용은 프롬프트에 적으세요. 태그는 지정할 수 있습니다.",
   "admin.builtInTool": "내장 도구",
   "admin.call": "호출 번호",
   "admin.changesThePromptMakesToTheGenerated":

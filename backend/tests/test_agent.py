@@ -759,10 +759,12 @@ def test_create_agent_with_skill_uses_execution_instruction(tmp_path: Any) -> No
     assert "do not invent a `ChoicePicker` for it" in rendered
     assert "a yes/no confirmation" in rendered
     assert "register_task_templates" not in rendered
-    # The Skill is generic, so the instruction owns the A2Flow half: how a
-    # go-ahead in the Skill maps onto an approval, and an external step onto
-    # the task's bound MCP tools.
-    assert "never names your tools" in rendered
+    # A Skill is usually generic, so the instruction owns the A2Flow half: how
+    # a go-ahead in the Skill maps onto an approval, and an external step onto
+    # the task's bound MCP tools. The built-in skill names tools, which the
+    # instruction tells the agent to take as given.
+    assert "without naming your tools" in rendered
+    assert "use that tool as named" in rendered
     assert "address the request to the one eligible group" in rendered
     assert "never assume either" in rendered
     # The execution agent only advances statuses; it cannot restructure tasks.

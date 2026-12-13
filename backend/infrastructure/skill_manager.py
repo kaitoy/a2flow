@@ -38,7 +38,7 @@ from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 from config import get_settings
 from infrastructure.url_safety import assert_public_address, assert_public_http_url
-from models.agent_skill import AgentSkill
+from models.agent_skill import BUILTIN_SKILL_DIR, AgentSkill
 from repositories.exceptions import SkillCloneError
 
 logger = logging.getLogger(__name__)
@@ -198,7 +198,9 @@ class SkillManager:
     def skill_dir(self, skill: AgentSkill, commit_sha: str) -> Path:
         """Return the directory containing SKILL.md for one revision of a skill.
 
-        That is the revision directory joined with the skill's ``repo_path``.
+        That is the revision directory joined with the skill's ``repo_path``,
+        except for the built-in skill, whose SKILL.md ships with the backend in
+        :data:`models.agent_skill.BUILTIN_SKILL_DIR` whatever ``commit_sha`` says.
 
         Args:
             skill: The AgentSkill whose repository revision to locate.
@@ -216,6 +218,8 @@ class SkillManager:
                 (or constructed directly rather than through the API) could
                 otherwise still reach here.
         """
+        if skill.builtin:
+            return BUILTIN_SKILL_DIR
         version = self.version_dir(skill.id, commit_sha).resolve()
         skill_dir = (
             (version / skill.repo_path).resolve() if skill.repo_path else version

@@ -75,6 +75,9 @@ interface SyncState {
  * that would hit a developer-only endpoint — Generate Workflow, Pull, Save,
  * Delete — is hidden rather than left to fail with a 403 on click, the same
  * convention `WorkflowDetailPage` follows.
+ *
+ * The built-in skill (`builtin`) is A2Flow's own: its fields are always
+ * read-only and Pull and Delete are hidden, leaving only its tags editable.
  */
 export default function AgentSkillDetailPage() {
   const t = useT();
@@ -94,6 +97,7 @@ export default function AgentSkillDetailPage() {
   // The persisted name, which titles the page. Kept out of the form so the
   // heading names the saved record rather than following every keystroke.
   const [name, setName] = useState("");
+  const [builtin, setBuiltin] = useState(false);
 
   // Tags live outside the form state: the picker is a controlled
   // multi-select rather than a registered input. `savedTagIds` is what the
@@ -128,6 +132,7 @@ export default function AgentSkillDetailPage() {
     getAgentSkill(skillId, SUPPRESS_FORBIDDEN_TOAST)
       .then((skill) => {
         setName(skill.name);
+        setBuiltin(skill.builtin ?? false);
         setTagIds(skill.tagIds ?? []);
         setSavedTagIds(skill.tagIds ?? []);
         reset({
@@ -188,7 +193,9 @@ export default function AgentSkillDetailPage() {
    */
   async function persist(values: AgentSkillFormValues) {
     await save.run(async () => {
-      await updateAgentSkill(skillId, toAgentSkillUpdateBody(values));
+      if (!builtin) {
+        await updateAgentSkill(skillId, toAgentSkillUpdateBody(values));
+      }
       // Tags are a separate sub-resource, so they are only written when
       // the selection actually changed.
       if (!sameIds(tagIds, savedTagIds)) {
@@ -210,6 +217,15 @@ export default function AgentSkillDetailPage() {
       // Failure toast is shown globally by api.ts; nothing else to do here.
     }
   }
+
+  // The built-in skill's fields are read-only and its empty repository URL
+  // would fail validation, so its Save skips the form and writes only tags.
+  const submitForm = builtin
+    ? (e: React.FormEvent) => {
+        e.preventDefault();
+        void onSubmit(getValues());
+      }
+    : handleSubmit(onSubmit);
 
   // Generating navigates away to the new workflow, so unsaved edits would be
   // lost. Offer to save them first rather than dropping them silently.
@@ -316,7 +332,7 @@ export default function AgentSkillDetailPage() {
           <StatusCard
             ariaLabel={t("agentSkills.repositorySync")}
             actions={
-              canEdit ? (
+              canEdit && !builtin ? (
                 <ActionIconButton
                   icon={RefreshCw}
                   label={t("agentSkills.pull")}
@@ -340,10 +356,13 @@ export default function AgentSkillDetailPage() {
         )}
 
         <form
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={submitForm}
           className="flex flex-col gap-5 rounded-2xl glass-panel-strong p-6"
         >
-          {canEdit ? (
+          {builtin && (
+            <p className="text-sm text-on-surface-variant">{t("admin.builtInSkillNote")}</p>
+          )}
+          {canEdit && !builtin ? (
             <AgentSkillFields register={register} control={control} errors={errors} />
           ) : (
             <AgentSkillFields readOnly values={getValues()} />
@@ -372,7 +391,7 @@ export default function AgentSkillDetailPage() {
             >
               {canEdit ? t("common.cancel") : t("common.back")}
             </Button>
-            {canEdit && (
+            {canEdit && !builtin && (
               <Button
                 data-testid="agent-skill-delete"
                 type="button"

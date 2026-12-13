@@ -58,6 +58,27 @@ Both secret types are offered. A Vault-backed secret has its entry keys read liv
 
 The reference is stored as a name and a key, and resolved at clone time — so deleting or renaming the secret later does not fail on the spot, it makes the next pull fail and records the reason on the skill. The detail page does not quietly drop a reference that no longer resolves: it stays selected, marked `(not found)`, with a warning. Clearing it is your call.
 
+## The built-in A2Flow skill {#the-built-in-a2flow-skill}
+
+Every tenant starts with one skill already registered: **A2Flow**, whose **Repo URL** shows as **Built-in**. It ships with A2Flow, so there is no repository to clone and it is `ready` from the start. It prescribes no procedure of its own. It tells the agent what A2Flow can do — approvals, input forms, files, waiting until a set time, [knowledge bases](./knowledge-bases.md), MCP tools, and the [built-in server](./mcp-servers.md#the-built-in-a2flow-server)'s `send_email` — and leaves the work itself to your prompt. Use it for a simple workflow you can describe in a few sentences, without writing and registering a skill first.
+
+Nobody can edit, pull or delete it, but a Developer can still give it [tags](./tags.md).
+
+1. Choose **Generate workflow** on the **A2Flow** row.
+2. In **Prompt**, describe the work step by step: what to gather, who must approve, what to produce, and where it goes.
+3. Check the generated task templates, adjust them in the design chat if needed, and publish.
+
+| Write in the prompt | The workflow gets |
+|---|---|
+| "Get the ops team's approval before sending" | An approval task ahead of the steps it gates |
+| "Ask me for the target date" | A form that asks the person running it |
+| "Write the result as a CSV file" | A file in the run's chat |
+| "Email the summary to ops@example.com" | A task that uses `send_email` |
+| "Check our runbook first" | Lookups in the workflow's knowledge bases |
+| "Not before 9:00 tomorrow" | A wait until that time |
+
+The skill puts an approval in front of anything irreversible or sent outside the run, such as an email, unless your prompt says no approval is needed.
+
 ## Generating a workflow from a skill
 
 Each row's Actions column carries **Generate workflow**, and a skill's detail page carries the same action as an icon button in its header. Both open the same dialog, and both are disabled until the skill has published a revision. See [Generating a workflow](./workflows.md#generating-a-workflow).

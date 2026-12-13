@@ -685,10 +685,12 @@ class ReasonError(RepositoryError):
 
 
 class AgentSkillValidationError(ReasonError):
-    """Raised when an AgentSkill create/update would send credentials unsafely.
+    """Raised when an AgentSkill write would send credentials unsafely, or touch the built-in skill.
 
-    The rule spans ``repo_url`` and ``repo_auth_password``, and a PATCH may
-    touch only one of them, so only the service can see the merged result.
+    The credential rule spans ``repo_url`` and ``repo_auth_password``, and a
+    PATCH may touch only one of them, so only the service can see the merged
+    result. The built-in skill (``builtin``) cannot be updated, pulled or
+    deleted at all.
     Carries a human-readable ``reason`` surfaced in the error envelope's
     ``details`` block when returning HTTP 422.
     """

@@ -10,6 +10,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from config import get_settings
 from infrastructure.password import hash_password
 from infrastructure.secret_cipher import SecretCipher, get_secret_cipher
+from models.agent_skill import BUILTIN_SKILL_NAME, AgentSkill, builtin_skill_row
 from models.mcp_ca import MCPCertificateAuthority
 from models.mcp_server import (
     BUILTIN_SERVER_NAME,
@@ -483,4 +484,38 @@ async def seed_builtin_mcp_servers(session: AsyncSession) -> None:
             )
             continue
         session.add(builtin_server_row(tenant_id, SYSTEM_USER_ID))
+    await session.commit()
+
+
+async def seed_builtin_agent_skills(session: AsyncSession) -> None:
+    """Give every tenant that lacks one its built-in agent skill row.
+
+    The counterpart of :func:`seed_builtin_mcp_servers` for
+    :func:`models.agent_skill.builtin_skill_row`, with the same rules: new
+    tenants get theirs at creation, this covers the ones that existed before,
+    and a tenant whose own skill already holds
+    :data:`models.agent_skill.BUILTIN_SKILL_NAME` is skipped with a warning.
+    Idempotent.
+
+    Args:
+        session: Database session used to read tenants and insert the rows.
+    """
+    has_builtin = select(AgentSkill.tenant_id).where(col(AgentSkill.builtin))
+    name_taken = select(AgentSkill.tenant_id).where(
+        col(AgentSkill.name) == BUILTIN_SKILL_NAME
+    )
+    missing = await session.exec(
+        select(Tenant.id).where(col(Tenant.id).not_in(has_builtin))
+    )
+    clashing = set((await session.exec(name_taken)).all())
+    for tenant_id in missing.all():
+        if tenant_id in clashing:
+            logger.warning(
+                "Tenant %s already has an agent skill named %r; its built-in "
+                "skill is added once that one is renamed",
+                tenant_id,
+                BUILTIN_SKILL_NAME,
+            )
+            continue
+        session.add(builtin_skill_row(tenant_id, SYSTEM_USER_ID))
     await session.commit()

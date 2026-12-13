@@ -58,6 +58,27 @@ Se ofrecen los dos tipos de secreto. En un secreto respaldado por Vault, las cla
 
 La referencia se guarda como un nombre y una clave, y se resuelve al clonar. Por eso, eliminar o renombrar el secreto más adelante no falla en ese momento: hace que falle la siguiente actualización y registra el motivo en la skill. La página de detalle no descarta en silencio una referencia que ya no se puede resolver: sigue seleccionada, marcada con `(no encontrado)` y con una advertencia. Borrarla es decisión tuya.
 
+## La skill integrada A2Flow {#the-built-in-a2flow-skill}
+
+Cada tenant empieza con una skill ya registrada: **A2Flow**, cuya **URL del repositorio** aparece como **Integrado**. Viene con A2Flow, así que no hay repositorio que clonar y está `listo` desde el principio. No impone ningún procedimiento propio. Le explica al agente lo que A2Flow puede hacer —aprobaciones, formularios de entrada, archivos, esperar hasta una hora fijada, [bases de conocimiento](./knowledge-bases.md), herramientas MCP y `send_email` del [servidor integrado](./mcp-servers.md#the-built-in-a2flow-server)— y deja el trabajo en sí a su prompt. Úsela para un flujo de trabajo sencillo que pueda describir en pocas frases, sin escribir ni registrar antes una skill.
+
+Nadie puede editarla, actualizarla ni eliminarla, pero un Desarrollador sí puede ponerle [etiquetas](./tags.md).
+
+1. Elija **Generar flujo de trabajo** en la fila de **A2Flow**.
+2. En **Prompt**, describa el trabajo paso a paso: qué reunir, quién debe aprobar, qué producir y adónde va.
+3. Revise las plantillas de tarea generadas, ajústelas en el chat de diseño si hace falta y publique.
+
+| Escriba en el prompt | El flujo de trabajo recibe |
+|---|---|
+| "Obtener la aprobación del equipo de operaciones antes de enviar" | Una tarea de aprobación delante de los pasos que controla |
+| "Pregúntame la fecha objetivo" | Un formulario que pregunta a quien lo ejecuta |
+| "Escribe el resultado como un archivo CSV" | Un archivo en el chat de la ejecución |
+| "Envía el resumen por correo a ops@example.com" | Una tarea que usa `send_email` |
+| "Consulta primero nuestro runbook" | Consultas a las bases de conocimiento del flujo de trabajo |
+| "No antes de las 9:00 de mañana" | Una espera hasta esa hora |
+
+La skill coloca una aprobación delante de todo lo irreversible o enviado fuera de la ejecución, como un correo, salvo que su prompt diga que no hace falta.
+
 ## Generar un flujo de trabajo a partir de una skill {#generating-a-workflow-from-a-skill}
 
 La columna **Acciones** de cada fila incluye **Generar flujo de trabajo**, y la página de detalle de una skill ofrece la misma acción como botón de icono en su encabezado. Ambos abren el mismo cuadro de diálogo, y ambos están deshabilitados hasta que la skill haya publicado una revisión. Consulta [Generar un flujo de trabajo](./workflows.md#generating-a-workflow).

@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, delete, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from models.agent_skill import AgentSkill, builtin_skill_row
 from models.mcp_server import MCPServer, McpTransport, builtin_server_row
 from models.system_settings import SystemSettings
 from models.tenant import (
@@ -153,7 +154,7 @@ class SqlTenantRepository:
     async def create(
         self, data: TenantCreate, *, user_id: str, data_key: str | None = None
     ) -> Tenant:
-        """Insert a tenant, together with its built-in MCP server row.
+        """Insert a tenant, together with its built-in MCP server and skill rows.
 
         Args:
             data: Fields of the new tenant.
@@ -175,9 +176,10 @@ class SqlTenantRepository:
         )
         self._db.add(tenant)
         try:
-            # Flushed first so the built-in server row's foreign key finds it.
+            # Flushed first so the built-in rows' foreign keys find it.
             await self._db.flush()
             self._db.add(builtin_server_row(tenant.id, user_id))
+            self._db.add(builtin_skill_row(tenant.id, user_id))
             await self._db.commit()
         except IntegrityError as e:
             await self._db.rollback()
@@ -226,9 +228,10 @@ class SqlTenantRepository:
     async def delete(self, tenant_id: str) -> None:
         """Delete a tenant, raising ReferencedError while users remain assigned to it.
 
-        The tenant's built-in MCP server row goes with it, since A2Flow, not an
-        admin, created it. A task template still binding its tools keeps the
-        tenant referenced like any other row.
+        The tenant's built-in MCP server and skill rows go with it, since
+        A2Flow, not an admin, created them. A task template still binding the
+        server's tools, or a workflow still on the skill, keeps the tenant
+        referenced like any other row.
         """
         tenant = await self._db.get(Tenant, tenant_id)
         if tenant is None:
@@ -240,6 +243,11 @@ class SqlTenantRepository:
                 delete(MCPServer).where(
                     col(MCPServer.tenant_id) == tenant_id,
                     col(MCPServer.transport) == McpTransport.builtin,
+                )
+            )
+            await self._db.exec(
+                delete(AgentSkill).where(
+                    col(AgentSkill.tenant_id) == tenant_id, col(AgentSkill.builtin)
                 )
             )
             await self._db.delete(tenant)

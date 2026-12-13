@@ -40,6 +40,8 @@ export const es = {
   "admin.builtIn": "Integrado",
   "admin.builtInServerNote":
     "A2Flow proporciona este servidor y sus herramientas, por lo que no se puede editar ni eliminar. Sí puede etiquetarlo.",
+  "admin.builtInSkillNote":
+    "A2Flow proporciona esta skill de uso general, por lo que no se puede editar, actualizar ni eliminar. Genere un flujo de trabajo a partir de ella y describa el trabajo en el prompt. Sí puede etiquetarla.",
   "admin.builtInTool": "Herramienta integrada",
   "admin.call": "Llamada n.º",
   "admin.changesThePromptMakesToTheGenerated":

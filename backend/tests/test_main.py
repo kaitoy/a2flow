@@ -57,9 +57,10 @@ async def test_concurrent_startups_bootstrap_one_at_a_time(
         "apply_system_settings_env_overrides",
         "seed_root_user",
         "seed_default_tenant_and_admin_user",
+        "seed_builtin_mcp_servers",
     ):
         monkeypatch.setattr(main, name, noop)
-    monkeypatch.setattr(main, "seed_builtin_mcp_servers", leave)
+    monkeypatch.setattr(main, "seed_builtin_agent_skills", leave)
 
     await asyncio.gather(*(main._bootstrap() for _ in range(3)))
     assert not overlapped

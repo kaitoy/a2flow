@@ -37,6 +37,8 @@ export const zhCN = {
   "admin.builtIn": "内置",
   "admin.builtInServerNote":
     "此服务器及其工具由 A2Flow 提供，因此无法编辑或删除。但可以为其添加标签。",
+  "admin.builtInSkillNote":
+    "此通用技能由 A2Flow 提供，因此无法编辑、拉取或删除。请基于它生成工作流，并在提示词中描述要做的工作。但可以为其添加标签。",
   "admin.builtInTool": "内置工具",
   "admin.call": "调用编号",
   "admin.changesThePromptMakesToTheGenerated": "提示词相对生成提示词所做的更改。",

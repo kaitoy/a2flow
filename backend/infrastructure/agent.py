@@ -205,9 +205,10 @@ def with_user_id(
 #: Shared rules for turning a Skill into task templates, used by both design
 #: instructions so the translation, DAG, and tool-binding rules stay identical.
 _DESIGN_REGISTRATION_RULES = (
-    "The Skill describes the work in plain terms. It knows nothing about "
-    "A2Flow's tasks, approvals, or MCP servers and never names a tool of "
-    "yours, so translating it is your job. Where the Skill says a person must "
+    "The Skill usually describes the work in plain terms, knowing nothing "
+    "about A2Flow's tasks, approvals, or MCP servers, so translating it is "
+    "your job; when it does name one of your tools, use that tool as named. "
+    "Where the Skill says a person must "
     "approve, sign off, or give a go-ahead before a step, register that ask as "
     "a task of its own, ordered before every step it gates: at run time an "
     "approval covers the task it names and every task after it up to the next "
@@ -301,8 +302,9 @@ EXECUTION_AGENT_INSTRUCTION = (
     "copied from the workflow's published templates (the workflow's prompt "
     "is provided as context). Begin executing immediately, without redesigning "
     "the tasks or asking anyone to approve them.\n\n"
-    "The Skill describes the work in plain terms and never names your tools. "
-    "Read it that way: where it says a person must approve, sign off, or give "
+    "The Skill usually describes the work in plain terms without naming your "
+    "tools; when it does name one, use that tool as named. Otherwise read it "
+    "that way: where it says a person must approve, sign off, or give "
     "a go-ahead, use the approval flow below; where it says to act on an "
     "external system, use the current task's bound MCP tools.\n\n"
     "Execute: loop until no `pending` task is assigned to you:\n"

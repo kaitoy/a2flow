@@ -216,9 +216,11 @@ class AgentSkillService:
             ForeignKeyViolationError: If the effective ``repo_auth_password``
                 names a Secret that does not exist or is hidden from the caller.
             AgentSkillValidationError: If the effective ``repo_auth_password``
-                is set on an ``http://`` ``repo_url``.
+                is set on an ``http://`` ``repo_url``, or the skill is the
+                built-in one.
         """
         existing = await self.get(skill_id)
+        _assert_not_builtin(existing)
         sent = data.model_fields_set
         await self._check_auth_password(
             str(data.repo_url) if data.repo_url is not None else existing.repo_url,
@@ -248,7 +250,10 @@ class AgentSkillService:
 
         Raises:
             NotFoundError: If no skill exists with the given ID.
+            AgentSkillValidationError: If it is the built-in skill, which has
+                no repository to pull.
         """
+        _assert_not_builtin(await self.get(skill_id))
         return await self._repo.set_sync_state(
             skill_id, status=SkillSyncStatus.pending, user_id=user_id
         )
@@ -261,7 +266,9 @@ class AgentSkillService:
 
         Raises:
             NotFoundError: If no skill exists with the given ID.
+            AgentSkillValidationError: If it is the built-in skill.
         """
+        _assert_not_builtin(await self.get(skill_id))
         await self._repo.delete(skill_id)
 
     async def get_content(self, skill_id: str) -> str:
@@ -282,3 +289,18 @@ class AgentSkillService:
             raise SkillNotReadyError(skill.id)
         skill_dir = self._skill_manager.skill_dir(skill, skill.commit_sha)
         return (skill_dir / _SKILL_MD_FILENAME).read_text(encoding="utf-8")
+
+
+def _assert_not_builtin(skill: AgentSkill) -> None:
+    """Refuse to change, pull or delete the built-in skill, which A2Flow manages.
+
+    Args:
+        skill: The stored skill about to be changed.
+
+    Raises:
+        AgentSkillValidationError: If it is the built-in skill.
+    """
+    if skill.builtin:
+        raise AgentSkillValidationError(
+            "The built-in skill cannot be changed, pulled or deleted"
+        )

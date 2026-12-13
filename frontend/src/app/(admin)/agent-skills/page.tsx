@@ -26,6 +26,7 @@ import { useTenantNames, useUserNames } from "@/hooks/useNames";
 import { useTableQuery } from "@/hooks/useTableQuery";
 import { useTags } from "@/hooks/useTags";
 import { useT } from "@/i18n/provider";
+import { getActiveTranslator } from "@/i18n/translate";
 import {
   formatRevision,
   formatSyncStatusLabel,
@@ -102,7 +103,8 @@ function buildColumns(
       sortField: "repoUrl",
       filterField: "repoUrl",
       className: "font-mono",
-      cell: (s) => s.repoUrl,
+      // The built-in skill ships with A2Flow and has no repository.
+      cell: (s) => (s.builtin ? getActiveTranslator()("admin.builtIn") : s.repoUrl),
     },
     {
       header: "common.repoPath" as const,
@@ -252,14 +254,19 @@ export default function AgentSkillsPage() {
                   // published a revision.
                   disabled={skill.syncStatus !== "ready"}
                 />
-                <ActionIconButton
-                  icon={RefreshCw}
-                  label={t("agentSkills.pull")}
-                  onClick={() => handlePull(skill.id)}
-                  disabled={pullingId !== null || skill.syncStatus === "pending"}
-                  spinning={pullingId === skill.id || skill.syncStatus === "pending"}
-                />
-                <DeleteIconButton onClick={() => handleDelete(skill.id, skill.name)} />
+                {/* The built-in skill is A2Flow's own: nothing to pull, and it cannot be deleted. */}
+                {!skill.builtin && (
+                  <>
+                    <ActionIconButton
+                      icon={RefreshCw}
+                      label={t("agentSkills.pull")}
+                      onClick={() => handlePull(skill.id)}
+                      disabled={pullingId !== null || skill.syncStatus === "pending"}
+                      spinning={pullingId === skill.id || skill.syncStatus === "pending"}
+                    />
+                    <DeleteIconButton onClick={() => handleDelete(skill.id, skill.name)} />
+                  </>
+                )}
               </div>
             ),
           },

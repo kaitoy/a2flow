@@ -58,6 +58,27 @@ Les deux types de secret sont proposés. Pour un secret de type Vault, les clés
 
 La référence est stockée sous la forme d'un nom et d'une clé, et résolue au moment du clonage. Supprimer ou renommer le secret par la suite n'échoue donc pas sur-le-champ : c'est la récupération suivante qui échoue, et le motif est consigné sur la compétence. La page de détail n'abandonne pas en silence une référence qui ne se résout plus : celle-ci reste sélectionnée, marquée `(introuvable)`, avec un avertissement. C'est à vous de décider de l'effacer.
 
+## La compétence intégrée A2Flow {#the-built-in-a2flow-skill}
+
+Chaque tenant démarre avec une compétence déjà enregistrée : **A2Flow**, dont l'**URL du dépôt** s'affiche comme **Intégré**. Elle est livrée avec A2Flow : il n'y a aucun dépôt à cloner et elle est `prêt` dès le départ. Elle n'impose aucune procédure. Elle indique à l'agent ce que fait A2Flow — approbations, formulaires de saisie, fichiers, attente jusqu'à une heure donnée, [bases de connaissances](./knowledge-bases.md), outils MCP et `send_email` du [serveur intégré](./mcp-servers.md#the-built-in-a2flow-server) — et laisse le travail lui-même à votre prompt. Servez-vous-en pour un workflow simple que vous pouvez décrire en quelques phrases, sans écrire ni enregistrer de compétence au préalable.
+
+Personne ne peut la modifier, la récupérer ni la supprimer, mais un Développeur peut toujours lui attribuer des [étiquettes](./tags.md).
+
+1. Choisissez **Générer un workflow** sur la ligne **A2Flow**.
+2. Dans **Prompt**, décrivez le travail étape par étape : quoi rassembler, qui doit approuver, quoi produire et où l'envoyer.
+3. Vérifiez les modèles de tâche générés, ajustez-les dans le chat de conception si besoin, puis publiez.
+
+| À écrire dans le prompt | Ce que reçoit le workflow |
+|---|---|
+| « Obtenir l'approbation de l'équipe d'exploitation avant l'envoi » | Une tâche d'approbation avant les étapes qu'elle conditionne |
+| « Demande-moi la date cible » | Un formulaire qui interroge la personne qui l'exécute |
+| « Écris le résultat dans un fichier CSV » | Un fichier dans le chat de l'exécution |
+| « Envoie le résumé par e-mail à ops@example.com » | Une tâche qui utilise `send_email` |
+| « Consulte d'abord notre runbook » | Des recherches dans les bases de connaissances du workflow |
+| « Pas avant 9 h demain » | Une attente jusqu'à cette heure |
+
+La compétence place une approbation avant toute action irréversible ou envoyée hors de l'exécution, comme un e-mail, sauf si votre prompt indique qu'aucune approbation n'est nécessaire.
+
 ## Générer un workflow à partir d'une compétence {#generating-a-workflow-from-a-skill}
 
 La colonne Actions de chaque ligne propose **Générer un workflow**, et la page de détail d'une compétence offre la même action sous forme de bouton à icône dans son en-tête. Les deux ouvrent la même boîte de dialogue, et les deux restent désactivés tant que la compétence n'a pas publié de révision. Voir [Générer un workflow](./workflows.md#generating-a-workflow).

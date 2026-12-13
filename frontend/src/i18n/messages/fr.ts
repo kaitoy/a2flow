@@ -40,6 +40,8 @@ export const fr = {
   "admin.builtIn": "Intégré",
   "admin.builtInServerNote":
     "A2Flow fournit ce serveur et ses outils : il ne peut être ni modifié ni supprimé. Vous pouvez toutefois l'étiqueter.",
+  "admin.builtInSkillNote":
+    "A2Flow fournit cette compétence polyvalente : elle ne peut être ni modifiée, ni récupérée, ni supprimée. Générez un workflow à partir d'elle et décrivez le travail dans le prompt. Vous pouvez toutefois l'étiqueter.",
   "admin.builtInTool": "Outil intégré",
   "admin.call": "Appel n°",
   "admin.changesThePromptMakesToTheGenerated":
