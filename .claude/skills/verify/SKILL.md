@@ -172,22 +172,38 @@ without reaching AWS.
 
 ### Driving the design chat
 
-`POST /api/v1/workflows/{id}/agent` is an AG-UI SSE stream, not an envelope
-route. A design session has no id of its own — read the workflow with
-`GET /api/v1/workflows/{id}`, then post a `RunAgentInput` whose `threadId` is
-that record's `sessionId`:
+The design chat runs on the server like a workflow session: the browser never
+runs the agent, so neither do you. Its session is addressed by the workflow
+id, and its row is the `execution_sessions` row with `kind = 'design'` and
+`id` = the workflow's `sessionId`.
 
-```json
-{"threadId":"<sessionId>","runId":"r1","state":{},
- "messages":[{"id":"m1","role":"user","content":"Add a task that …"}],
- "tools":[],"context":[],"forwardedProps":{"userId":"<ADMIN_ID>"}}
-```
+| Call | What it does |
+|---|---|
+| `POST /api/v1/workflows/{id}/input` | Queues `{"message": "…"}` or `{"a2uiAction": {"toolCallId": "…", "content": "…"}}`; `202`. `409 SESSION_RUN_IN_PROGRESS` while a turn is queued or running, the generation run and its post-run summary included |
+| `GET /api/v1/workflows/{id}/messages` | The history, plus `streamCursor` and `running`; each message carries `senderUserId` |
+| `GET /api/v1/workflows/{id}/stream?after=<streamCursor>` | The turn's AG-UI events as SSE; ends after the turn's terminal event |
 
-To see which tools the agent actually called, grep the stream for
-`"toolCallName":"…"` rather than trying to parse the whole SSE body. The agent
-may do less than you asked in one turn — a request to change *and* delete
-something often comes back as one edit plus a question — so assert on the tool
-calls you observed, not on the ones you hoped for.
+Open the stream *before* posting the input if you want the whole turn. To see
+which tools the agent actually called, look for `TOOL_CALL_START` events'
+`toolCallName` rather than parsing every event. The agent may do less than you
+asked in one turn — a request to change *and* delete something often comes
+back as one edit plus a question — so assert on the tool calls you observed,
+not on the ones you hoped for.
+
+To see whose authority a turn ran with, drive it as a second developer: create
+one with `POST /api/v1/users` (`"roles": ["developer"]`), sign in as them, and
+`POST /api/v1/auth/password` first. A user an admin created must change the
+password before any resource route answers anything but `403
+PASSWORD_CHANGE_REQUIRED`. What the turn writes then carries their id in
+`updated_by`, and their message carries it in `senderUserId`.
+
+**Recovery after a crash** can be driven for real. Post input, poll the row
+until `status = 'running'` with `active_run_id` set, and kill the process
+listening on 8099 (`Stop-Process` on its `OwningProcess`). Then start the
+backend again on the same `DB_URL`, and the runner resumes the turn with the
+recovery prompt. Killing it while a *generation* is in its post-run summary
+(row `running`, `pending_input` null, workflow still `generating`) should land
+the workflow in `failed` on restart, without running the agent again.
 
 ## Gotchas
 
