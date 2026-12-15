@@ -8,15 +8,12 @@ and agent-resolution business rules.
 
 import builtins
 import logging
-import uuid
 from collections.abc import Collection, Sequence
-from typing import Any
 
-from ag_ui_adk import ADKAgent, adk_events_to_messages
+from ag_ui_adk import ADKAgent
 from google.adk.sessions import BaseSessionService, Session
 
 from infrastructure.agent import AgentKind, AgentRegistry, tenant_app_name
-from infrastructure.client_tools import RENDER_A2UI_TOOL_NAME
 from infrastructure.llm_settings import LlmSettingsResolver
 from infrastructure.skill_manager import SkillManager
 from models.execution_session import (
@@ -39,7 +36,6 @@ from repositories.exceptions import (
     SessionAwaitingApprovalError,
     SessionInputValidationError,
     SessionRunInProgressError,
-    SkillNotReadyError,
 )
 from repositories.execution_session import ExecutionSessionRepository
 from repositories.mcp_tool_invocation import McpToolInvocationRepository
@@ -49,9 +45,10 @@ from repositories.session_stream import SessionStreamRepository
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
 from services import session_attribution
-from services.session_inputs import SessionInput, WaitingCall
+from services.session_history import read_session_history
+from services.session_inputs import SessionInput, WaitingCall, input_from_request
 from services.session_queue import queue_input
-from services.workflow import prompt_hidden_from
+from services.workflow import prompt_hidden_from, skill_agent
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
 
 logger = logging.getLogger(__name__)
@@ -431,44 +428,15 @@ class WorkflowExecutionService:
             SkillNotReadyError: If neither the revision the execution pinned nor
                 the skill's current revision is present in the store.
         """
-        skill = await self._skills.get(execution.agent_skill_id)
-        if skill is None:
-            raise SkillNotReadyError(execution.agent_skill_id)
-
-        # Executions created before the store was revisioned pinned no revision;
-        # they get the skill's current one.
-        commit_sha = execution.agent_skill_commit_sha or skill.commit_sha
-        if commit_sha is None:
-            raise SkillNotReadyError(skill.id)
-
-        skill_dir = self._skills_store.skill_dir(skill, commit_sha)
-        if not skill_dir.exists():
-            # The pinned revision is gone (a wiped volume, or a prune that
-            # outran an execution's insert). The skill's current revision is
-            # the only code left to run, so fall back to it rather than
-            # stranding the conversation -- loudly, because it is not the code
-            # the execution started with.
-            logger.warning(
-                "Skill revision %s of skill %s is missing from the store; "
-                "falling back to its current revision %s.",
-                commit_sha,
-                skill.id,
-                skill.commit_sha,
-            )
-            if skill.commit_sha is None:
-                raise SkillNotReadyError(skill.id)
-            commit_sha = skill.commit_sha
-            skill_dir = self._skills_store.skill_dir(skill, commit_sha)
-            if not skill_dir.exists():
-                raise SkillNotReadyError(skill.id)
-
-        return self._registry.get(
+        return await skill_agent(
             execution.agent_skill_id,
-            commit_sha,
-            skill_dir,
-            tenant_id=execution.tenant_id,
-            llm=await self._llms.resolve(execution.tenant_id),
+            execution.agent_skill_commit_sha,
+            execution.tenant_id,
             kind=AgentKind.execution,
+            skills=self._skills,
+            skills_store=self._skills_store,
+            registry=self._registry,
+            llms=self._llms,
         )
 
     async def list_sessions(
@@ -507,14 +475,9 @@ class WorkflowExecutionService:
 
         The ADK session is keyed by the run's initiator, so every authorized
         viewer -- a designated approver included -- reads the one shared
-        conversation. While a turn is under way, the history stops where that
-        turn began and the cursor points at the turn's first streamed event: a
-        viewer joining mid-turn gets the turn from the stream, once, instead of
-        half of it twice. The cursor is read before the history, so an event
-        written in between is streamed rather than lost. A turn's own message
-        is only in the history once the turn ends, so while one is queued or
-        running its message is appended (under a fresh id) and ``running``
-        is set.
+        conversation. A turn under way is left to the stream, and its message
+        shown as pending -- see
+        :func:`services.session_history.read_session_history`.
 
         Args:
             execution_id: Identifier of the WorkflowExecution.
@@ -535,35 +498,13 @@ class WorkflowExecutionService:
             execution_id, caller=caller, caller_roles=caller_roles
         )
         row = await self._session_of(execution_id, session_id)
-        cursor = await self._stream.cursor_before_run(session_id, row.active_run_id)
-        session = await self._adk_session(execution, session_id)
-        messages: list[dict[str, Any]] = []
-        if session is not None:
-            end = row.run_event_index if row.active_run_id is not None else None
-            # A branch's leading events are its parent's history, copied when it
-            # forked; its own chat starts after them.
-            events = session.events[row.fork_event_count : end]
-            meta = await self._meta.meta_for_session(
-                MessageScope.workflow_session(execution_id)
-            )
-            messages = session_attribution.merge_message_meta(
-                adk_events_to_messages(events), meta
-            )
-        # The queued or running turn's message reaches the history only once
-        # the turn ends, and the stream never carries it: show it now.
-        pending = row.pending_input
-        if pending is not None and pending.get("text"):
-            messages.append(
-                {
-                    "id": str(uuid.uuid4()),
-                    "role": "user",
-                    "content": pending["text"],
-                    "senderUserId": pending.get("sender_id"),
-                    "workflowTaskId": None,
-                }
-            )
-        return SessionHistory(
-            messages=messages, stream_cursor=cursor, running=pending is not None
+        return await read_session_history(
+            session_id=session_id,
+            row=row,
+            stream=self._stream,
+            meta=self._meta,
+            scope=MessageScope.workflow_session(execution_id),
+            load_session=lambda: self._adk_session(execution, session_id),
         )
 
     async def authorize_stream(
@@ -631,34 +572,16 @@ class WorkflowExecutionService:
         row = await self._session_of(execution_id, session_id)
         if row.parent_id is not None and row.status is ExecutionSessionStatus.done:
             raise SessionInputValidationError("this session has finished")
-        waiting = [WaitingCall.model_validate(c) for c in row.waiting_on]
-        if data.a2ui_action is not None:
-            if caller.id != execution.initiator_id:
-                raise ForbiddenError("only the run's initiator can answer its forms")
-            if not any(
-                c.tool_call_id == data.a2ui_action.tool_call_id
-                and c.name == RENDER_A2UI_TOOL_NAME
-                for c in waiting
-            ):
-                raise SessionInputValidationError(
-                    "the session is not waiting on that form"
-                )
-            session_input = SessionInput(
-                kind="tool_result",
-                tool_call_id=data.a2ui_action.tool_call_id,
-                content=data.a2ui_action.content,
-                sender_id=caller.id,
-                acting_user_id=caller.id,
-            )
-        else:
-            text = (data.message or "").strip()
-            if not text:
-                raise SessionInputValidationError("the message is empty")
-            if row.status is ExecutionSessionStatus.waiting_for_approval:
-                raise SessionAwaitingApprovalError(session_id)
-            session_input = SessionInput(
-                kind="message", text=text, sender_id=caller.id, acting_user_id=caller.id
-            )
+        if data.a2ui_action is not None and caller.id != execution.initiator_id:
+            raise ForbiddenError("only the run's initiator can answer its forms")
+        session_input = input_from_request(
+            data, [WaitingCall.model_validate(c) for c in row.waiting_on], caller.id
+        )
+        if (
+            session_input.kind == "message"
+            and row.status is ExecutionSessionStatus.waiting_for_approval
+        ):
+            raise SessionAwaitingApprovalError(session_id)
         if not await queue_input(
             self._sessions, session_id, session_input, user_id=caller.id
         ):
@@ -771,7 +694,11 @@ class WorkflowExecutionService:
         )
 
     async def attributable_keys(
-        self, execution_id: str, session_id: str | None = None
+        self,
+        execution_id: str,
+        session_id: str | None = None,
+        *,
+        upto: int | None = None,
     ) -> set[str]:
         """Return the correlation keys of the workflow session's attributable events.
 
@@ -783,6 +710,7 @@ class WorkflowExecutionService:
         Args:
             execution_id: Identifier of the WorkflowExecution whose events to read.
             session_id: The session to read; the main session when omitted.
+            upto: Read only the events before this index.
 
         Returns:
             The set of correlation keys (event ids and tool_call_ids)
@@ -794,7 +722,7 @@ class WorkflowExecutionService:
         """
         execution = await self._get(execution_id)
         return session_attribution.attributable_keys(
-            await self._adk_session(execution, session_id)
+            await self._adk_session(execution, session_id), upto
         )
 
     async def record_new_senders(

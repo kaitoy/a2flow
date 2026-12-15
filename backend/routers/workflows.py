@@ -2,8 +2,8 @@
 
 Workflows are not created here — they are born from
 ``POST /agent-skills/{skill_id}/workflows`` ("Generate workflow", see
-``routers/agent_skills.py``), which registers a draft and generates its task
-templates in the background. This router covers everything after that:
+``routers/agent_skills.py``), which registers a draft and queues the design
+run that generates its task templates. This router covers everything after that:
 inspecting a workflow and its templates, editing name/description, publishing
 it, deactivating it back to draft, and executing it. Editing (name/description,
 task templates, discarding changes) requires ``developer``; publishing and
@@ -12,30 +12,26 @@ access but the same read visibility, so a ``reviewer`` sees exactly what a
 ``developer`` sees before deciding whether to publish.
 
 The *design session* is the LLM chat a workflow's task templates are produced
-and refined in — the ADK session named by ``Workflow.session_id``. It has no
-table of its own, so it is identified by its workflow and served from this
-router's ``/messages`` and ``/agent`` sub-resources, mirroring
-``routers/workflow_executions.py``. Reading it (``GET /messages``) is shared by
-every ``developer`` and ``reviewer`` in the tenant (plus super admins and the
-workflow's creator); driving it (``POST /agent``) stays ``developer``-only, so
-— like a workflow session — each message is attributed to the user who
-actually sent it.
+and refined in — the ADK session named by ``Workflow.session_id``. It is
+identified by its workflow and served from this router's ``/messages``,
+``/input`` and ``/stream`` sub-resources, mirroring a workflow execution's
+sessions in ``routers/workflow_executions.py``: its turns are run by the server
+(:mod:`services.session_runner`), and the chat only queues input and watches
+them. Reading and watching it is shared by every ``developer`` and
+``reviewer`` in the tenant (plus super admins and the workflow's creator);
+driving it (``POST /input``) stays ``developer``-only, so — like a workflow
+session — each message is attributed to the user who actually sent it.
 """
 
-from collections.abc import AsyncGenerator
-from contextlib import AsyncExitStack
-from typing import Any
+from typing import Annotated
 
-import anyio
-from ag_ui.core import RunAgentInput, SystemMessage
-from ag_ui.encoder import EventEncoder
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from dependencies.auth import CurrentUserDep, CurrentUserIdDep, EffectiveRolesDep
 from dependencies.authz import require_roles
 from dependencies.context import (
-    APP_NAME,
     ApiMetaDep,
     FilterDep,
     PaginationDep,
@@ -49,9 +45,12 @@ from dependencies.service import (
     WorkflowServiceDep,
     WorkflowTaskTemplateServiceDep,
 )
-from infrastructure.agent import tenant_app_name, with_user_id
-from infrastructure.locks import LockNotAcquiredError, advisory_lock, agent_run_key
-from infrastructure.streamed_text_dedup import drop_restreamed_text
+from infrastructure import database
+from models.execution_session import (
+    ExecutionSession,
+    SessionHistory,
+    SessionInputCreate,
+)
 from models.knowledge import KnowledgeBaseIdsUpdate, KnowledgeBaseRead
 from models.response import ApiResponse
 from models.tag import TagIdsUpdate
@@ -66,8 +65,7 @@ from models.workflow import (
 from models.workflow_execution import WorkflowExecutionRead
 from models.workflow_published_version import WorkflowVersionRead
 from models.workflow_task_template import WorkflowTaskTemplateRead
-from repositories.exceptions import NotFoundError, SessionRunInProgressError
-from services.session_stream import SSE_HEADERS
+from services.session_stream import SSE_HEADERS, stream_events
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -175,168 +173,104 @@ async def list_workflow_task_templates(
     return ApiResponse(meta=meta, data=items)
 
 
-@router.get("/{workflow_id}/messages", response_model=ApiResponse[list[dict[str, Any]]])
+@router.get("/{workflow_id}/messages", response_model=ApiResponse[SessionHistory])
 async def get_design_session_messages(
     workflow_id: str,
     service: WorkflowServiceDep,
     caller: CurrentUserDep,
     caller_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
-    request: Request,
-    response: Response,
-) -> ApiResponse[list[dict[str, Any]]] | Response:
-    """Return the chat history of a Workflow's design session.
+) -> ApiResponse[SessionHistory]:
+    """Return the design session's chat history and the cursor to stream what follows from.
 
     Restricted to the tenant's developers and reviewers (plus super admins and
-    the workflow's creator) — a read, unlike ``POST /workflows/{id}/agent``
+    the workflow's creator) -- a read, unlike ``POST /workflows/{id}/input``
     below, so ``reviewer`` is admitted alongside ``developer``. The history is
     keyed by the session owner (the workflow's ``createdBy``), so everyone
     opening the chat sees the one shared conversation rather than an empty,
     separate session, and each message carries the ``senderUserId`` recorded
-    for it. Returns an empty list when the
-    ADK session has not been created yet (the background generation run has not
-    started). Raises HTTP 404 if the workflow does not exist.
+    for it. While a turn is under way the history stops where it began, and the
+    turn is replayed from ``GET /workflows/{id}/stream?after=<streamCursor>``.
+    Empty when the ADK session has not been created yet. Raises HTTP 404 if the
+    workflow does not exist.
 
-    Unlike ``POST /workflows/{id}/agent`` below, this is a read: a
-    platform-scoped super_admin who has selected "All tenants"
+    A read: a platform-scoped super_admin who has selected "All tenants"
     (``X-Tenant-Id: __all__``) can read this chat for a workflow in any
     tenant, not just the one they've picked -- see ``WorkflowServiceDep``
-    and ``dependencies.auth.get_current_tenant_scope``. The agent route stays
-    on the strict, single-tenant dependency, since driving the chat is a write.
-
-    The chat is polled, so the history carries a weak ``ETag`` and
-    ``Cache-Control: private, no-cache``: the browser revalidates each poll with
-    ``If-None-Match`` on its own, and an unchanged history answers ``304`` without
-    loading a single ADK event (see ``WorkflowService.get_messages``). The header
-    is read from the request rather than declared as a parameter so the OpenAPI
-    spec, and the client generated from it, stay as they were -- the browser
-    never shows a ``304`` to the page.
+    and ``dependencies.auth.get_current_tenant_scope``. Sending input stays
+    single-tenant, since driving the chat is a write.
     """
-    etag, messages = await service.get_messages(
-        workflow_id,
-        caller=caller,
-        caller_roles=caller_roles,
-        if_none_match=request.headers.get("if-none-match"),
+    history = await service.get_messages(
+        workflow_id, caller=caller, caller_roles=caller_roles
     )
-    headers = (
-        {} if etag is None else {"ETag": etag, "Cache-Control": "private, no-cache"}
-    )
-    if messages is None:
-        return Response(status_code=304, headers=headers)
-    response.headers.update(headers)
-    return ApiResponse(meta=meta, data=messages)
+    return ApiResponse(meta=meta, data=history)
 
 
-@router.post("/{workflow_id}/agent", include_in_schema=False)
-async def design_session_agent(
+@router.post(
+    "/{workflow_id}/input",
+    response_model=ApiResponse[ExecutionSession],
+    status_code=202,
+)
+async def send_design_session_input(
     workflow_id: str,
-    input_data: RunAgentInput,
-    request: Request,
+    data: SessionInputCreate,
     service: WorkflowServiceDep,
     caller: CurrentUserDep,
     caller_roles: EffectiveRolesDep,
-    db: DBSessionDep,
-) -> StreamingResponse:
-    """Stream AG-UI events from the agent driving a Workflow's design session.
+    meta: ApiMetaDep,
+) -> ApiResponse[ExecutionSession]:
+    """Queue a chat message, or a form's answer, for the design session's next turn.
 
-    Restricted to the tenant's developers (plus super admins and the workflow's
-    creator) — driving the chat is a write, so unlike ``GET
-    /workflows/{id}/messages`` above, ``reviewer`` is not admitted here. The
-    skill directory is resolved from the Workflow record (pinned
-    revision) and the agent runs with the interactive design instruction and
-    toolset, editing the workflow's task templates. SystemMessages are stripped
-    to prevent prompt injection, and the run is keyed by the session owner
-    (``Workflow.created_by``) so every developer continuing the chat shares the
-    same ADK session.
+    The turn itself runs on the server (:mod:`services.session_runner`), with
+    the interactive design agent acting with the sender's authority; this
+    returns as soon as the input is queued, and the turn reaches the chat
+    through ``GET /workflows/{id}/stream``. Restricted to the tenant's
+    developers (plus super admins and the workflow's creator); the turn's
+    messages are attributed to the sender in the shared chat.
 
-    Because the run is keyed by the owner, the new messages are attributed to
-    the actual sender (the caller) once the run ends: the session's attributable
-    keys present before the run are snapshotted, and any that appear afterwards
-    are recorded as the current user's (see
-    ``WorkflowService.record_new_senders``). "Ends" includes ending badly: a run
-    the client abandoned mid-stream has still appended its messages, so the
-    attribution runs on the cancellation path too, shielded from it. This
-    mirrors ``routers/workflow_executions.py``; only the task association has no
-    counterpart here, since a design session edits task templates rather than
-    working through status-ful tasks.
-
-    The run is serialized per ADK session by the same cross-process lock the
-    workflow-execution endpoint uses — so two developers hitting send at once is
-    an ordinary collision, not an edge case, and the second surfaces as HTTP 409.
-    The lock also excludes the background generation run, so reopening the chat
-    while generation is still in flight surfaces the same way instead of
-    corrupting the session.
-
-    The request's database session is closed before the stream starts, so the
-    run does not pin a pooled connection (see ``infrastructure.database.get_session``);
-    the attribution at the end reopens one only for as long as it needs.
+    409 ``SESSION_RUN_IN_PROGRESS`` when the session already has a turn queued
+    or running -- another developer's, or the generation run's.
     """
-    # Resolve (and authorize) before locking, so a caller with no business here
-    # gets their 403/404 rather than queueing behind someone else's run.
-    adk_agent, workflow = await service.resolve_agent(
+    session = await service.send_design_input(
+        workflow_id, data, caller=caller, caller_roles=caller_roles
+    )
+    return ApiResponse(meta=meta, data=session)
+
+
+@router.get("/{workflow_id}/stream", include_in_schema=False)
+async def stream_design_session(
+    workflow_id: str,
+    service: WorkflowServiceDep,
+    caller: CurrentUserDep,
+    caller_roles: EffectiveRolesDep,
+    request: Request,
+    db: DBSessionDep,
+    after: Annotated[int, Query(ge=0)] = 0,
+) -> StreamingResponse:
+    """Stream the design session's AG-UI events after ``after``, until its turn ends.
+
+    Whichever replica runs the turn, every viewer gets its events as they come;
+    between turns the stream waits for the next one, sending keepalive
+    comments. It ends after the turn's last event, and the client re-reads the
+    history and subscribes again. Read access, like the history: a reviewer can
+    watch the design being written without being able to drive it.
+
+    The request's database session is closed once the caller is authorized:
+    the stream reads through short sessions of its own, and an idle viewer must
+    not pin a pooled connection (see ``infrastructure.database.get_session``).
+    """
+    session_id = await service.authorize_design_stream(
         workflow_id, caller=caller, caller_roles=caller_roles
     )
-    # The thread id picks the ADK session the run drives, and the caller was
-    # authorized against this workflow only -- so it must be this workflow's
-    # design session, or the caller could drive any other thread its owner has.
-    if input_data.thread_id != workflow.session_id:
-        raise NotFoundError("DesignSession", input_data.thread_id)
-    current_user_id = caller.id
-
-    filtered = [m for m in input_data.messages if not isinstance(m, SystemMessage)]
-    input_data = input_data.model_copy(update={"messages": filtered})
-    input_data = with_user_id(input_data, workflow.created_by, acting_user_id=caller.id)
-    encoder = EventEncoder(accept=request.headers.get("accept") or "")
-
-    async with AsyncExitStack() as stack:
-        # Lock on the owner's id, matching how the ADK session is keyed above:
-        # every developer in the tenant shares the one session, and no
-        # client-side "already running" guard can see across users.
-        try:
-            await stack.enter_async_context(
-                advisory_lock(
-                    agent_run_key(
-                        tenant_app_name(APP_NAME, workflow.tenant_id),
-                        workflow.created_by,
-                        input_data.thread_id,
-                    )
-                )
-            )
-        except LockNotAcquiredError as exc:
-            raise SessionRunInProgressError(input_data.thread_id) from exc
-
-        # Snapshot inside the lock: this is the "before" half of a read-then-diff
-        # over session state, and a concurrent run appending between the two
-        # halves would misattribute its messages to this caller.
-        prior_keys = await service.attributable_keys(workflow_id)
-
-        run_stack = stack.pop_all()
-
-    async def event_generator() -> AsyncGenerator[str, None]:
-        async with run_stack:
-            try:
-                async for event in drop_restreamed_text(adk_agent.run(input_data)):
-                    yield encoder.encode(event)
-            finally:
-                # A client that goes away mid-stream (tab closed, page reloaded)
-                # makes Starlette cancel this generator wherever it is suspended
-                # -- usually inside the run itself. Whatever the run already
-                # appended to the shared ADK session stays there, so the
-                # bookkeeping has to happen on the way out too, or an abandoned
-                # run's messages end up attributed to nobody. It also has to be
-                # shielded: without that, the cancellation unwinding us would
-                # abort it at its first await, which is the same silent loss.
-                with anyio.CancelScope(shield=True):
-                    # Still inside the run lock -- this is the "after" half of
-                    # the read-then-diff the snapshot above opened.
-                    await service.record_new_senders(
-                        workflow_id, prior_keys, current_user_id
-                    )
-
     await db.close()
     return StreamingResponse(
-        event_generator(),
-        media_type=encoder.get_content_type(),
+        stream_events(
+            session_id,
+            after,
+            open_db=lambda: AsyncSession(database.engine),
+            disconnected=request.is_disconnected,
+        ),
+        media_type="text/event-stream",
         headers=SSE_HEADERS,
     )
 

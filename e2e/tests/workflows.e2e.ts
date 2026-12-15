@@ -24,6 +24,8 @@ import {
  * - website/docs/guides/notifications.md — the bell's draft-ready, approval and
  *   completion notifications.
  * - website/docs/guides/audit-logs.md — Tool Invocations and Certificates.
+ * - website/docs/architecture/sessions.md — a design-session turn runs to its
+ *   end with no chat open.
  * - website/docs/guides/tool-mocks.md — mocks in a draft run only.
  *
  * The backend's scripted LLM (backend/scripts/e2e_server.py) designs a
@@ -271,6 +273,42 @@ describe("workflow design", () => {
     });
     expect(await statusOf(c.developer.api, workflow.id)).toBe("draft");
   });
+
+  test(
+    "a design-chat message is answered by the server, whether or not a chat is open",
+    { timeout: 300_000 },
+    async ({ app, screen, browser }) => {
+      const c = await cast();
+      const workflow = await generateWorkflow(c);
+
+      // Sent with no chat open: the server runs the turn on its own.
+      const queued = await c.developer.api.raw("POST", `/workflows/${workflow.id}/input`, {
+        message: "Anything else to add?",
+      });
+      expect(queued.status).toBe(202);
+      await expect
+        .poll(
+          async () =>
+            (
+              await c.developer.api.call<{ running: boolean }>(
+                "GET",
+                `/workflows/${workflow.id}/messages`
+              )
+            ).running,
+          { timeout: 60_000, interval: 1_000 }
+        )
+        .toBe(false);
+
+      // Opening the chat afterwards shows both replies: the generation's and this one's.
+      await c.developer.api.signIn(browser);
+      await app.open(`/workflows/${workflow.id}/design-session`);
+      await expect(
+        screen
+          .getByTestId("chat-message-assistant")
+          .filter({ hasText: "Registered the task templates." })
+      ).toHaveCount(2, { timeout: 60_000 });
+    }
+  );
 
   test("task templates refuse a cycle and an over-long title", { timeout: 300_000 }, async () => {
     const c = await cast();

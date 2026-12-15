@@ -34,19 +34,6 @@ from tests._seed import DEFAULT_TEST_TENANT_ID, seed_branch_session
 from tests._workflow import create_published_workflow
 from tests.conftest import FAKE_COMMIT_SHA
 
-#: Minimal well-formed body for the streaming ``POST .../agent`` routes --
-#: enough to pass request validation so a 403 unambiguously comes from the
-#: tenant dependency, not from a 422 on the body.
-_RUN_AGENT_INPUT_BODY = {
-    "threadId": "t1",
-    "runId": "r1",
-    "state": {},
-    "messages": [],
-    "tools": [],
-    "context": [],
-    "forwardedProps": {},
-}
-
 
 def _user(tenant_id: str | None) -> User:
     return User(
@@ -631,24 +618,25 @@ async def test_super_admin_all_tenants_reads_design_session_messages_in_other_te
     response = await client.get(
         f"/api/v1/workflows/{workflow_id}/messages", headers=_all_tenants_headers()
     )
-    messages = assert_ok(response)
+    messages = assert_ok(response)["messages"]
     assert [m["content"] for m in messages] == ["hello from tenant-b"]
 
 
-async def test_super_admin_all_tenants_rejects_design_session_agent(
+async def test_super_admin_all_tenants_rejects_design_session_input(
     workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
 ) -> None:
-    """The mutating agent route stays on the strict, single-tenant dependency.
+    """Driving the design chat stays on the strict, single-tenant dependency.
 
-    ``resolve_agent``'s DI graph (``WorkflowRepositoryDep`` ->
-    ``CurrentTenantIdDep``) raises before the route body or ``workflow_id`` is
-    ever resolved, so a nonexistent id is enough to prove the 403 comes from
-    the tenant dependency itself, mirroring ``test_super_admin_all_tenants_rejects_create``.
+    Sending input is a ``POST``, so the repository factories' tenant scope
+    (``CurrentTenantScopeDep``) refuses the all-tenants sentinel before the
+    route body or ``workflow_id`` is ever resolved: a nonexistent id is enough
+    to prove the 403 comes from the tenant dependency itself, mirroring
+    ``test_super_admin_all_tenants_rejects_create``.
     """
     client, _eng = workflow_client_with_engine
     response = await client.post(
-        "/api/v1/workflows/nonexistent/agent",
-        json=_RUN_AGENT_INPUT_BODY,
+        "/api/v1/workflows/nonexistent/input",
+        json={"message": "hi"},
         headers=_all_tenants_headers(),
     )
     assert_err(response, "FORBIDDEN", 403)

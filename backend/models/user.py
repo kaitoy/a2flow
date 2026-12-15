@@ -87,7 +87,7 @@ class Role(StrEnum):
     #: see :meth:`services.workflow.WorkflowService.get_for_read`,
     #: ``.list``, ``._published_view``, and ``.get_messages``), but has no
     #: create/update/delete access to workflows or their task templates, and
-    #: cannot drive a design session (``POST /workflows/{id}/agent``).
+    #: cannot drive a design session (``POST /workflows/{id}/input``).
     reviewer = "reviewer"
     #: Workflow execution (``POST /workflows/{id}/execute``), restricted to the
     #: published design — a ``modified`` workflow runs, and reads as, the

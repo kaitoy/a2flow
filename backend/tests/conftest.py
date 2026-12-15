@@ -364,10 +364,10 @@ def mock_sync_job() -> AsyncMock:
 
 @pytest.fixture()
 def mock_generation_job() -> AsyncMock:
-    """Stand-in for the background design job ("Generate workflow").
+    """Stand-in for what starts a generated workflow's design run.
 
-    The real job runs a full agent turn against an LLM and opens database
-    sessions on the application engine, so it is replaced wholesale.
+    The real one queues the run for the session runner, which runs a full
+    agent turn against an LLM, so it is replaced wholesale.
     ``workflow_client`` gives it a side effect that flips the workflow to
     ``draft`` — standing in for a generation run that finished without
     registering templates, which tests then add through the API. Tests can
@@ -458,7 +458,9 @@ async def _workflow_client_env(
 
     mock_sync_job.side_effect = fake_sync
 
-    async def fake_generate(workflow_id: str, prompt: str, *, user_id: str) -> None:
+    async def fake_generate(
+        workflow_id: str, prompt: str, *, session_id: str, user_id: str
+    ) -> None:
         """Flip the workflow to ``draft``, as a finished generation run would."""
         from models.workflow import WorkflowStatus
         from repositories.agent_skill import SqlAgentSkillRepository

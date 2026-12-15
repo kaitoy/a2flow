@@ -173,16 +173,22 @@ describe("getDesignSessionHistory", () => {
   it("reads the history and its attribution off the design session's own endpoint", async () => {
     server.use(
       http.get(`${BASE}/api/v1/workflows/:workflowId/messages`, () =>
-        envelope([
-          // The unattended background generation run records no sender.
-          { id: "m1", role: "user", content: "Build me a report", senderUserId: null },
-          { id: "m2", role: "user", content: "add a step", senderUserId: "dev-2" },
-          { id: "m3", role: "assistant", content: "done", senderUserId: null },
-        ])
+        envelope({
+          messages: [
+            // The generation run records no sender.
+            { id: "m1", role: "user", content: "Build me a report", senderUserId: null },
+            { id: "m2", role: "user", content: "add a step", senderUserId: "dev-2" },
+            { id: "m3", role: "assistant", content: "done", senderUserId: null },
+          ],
+          streamCursor: 7,
+          running: true,
+        })
       )
     );
     const result = await getDesignSessionHistory("wf-1");
     expect(result.messages).toHaveLength(3);
+    expect(result.streamCursor).toBe(7);
+    expect(result.running).toBe(true);
     expect(result.senders.get("m2")).toBe("dev-2");
     expect(result.senders.has("m1")).toBe(false);
     expect(result.senders.has("m3")).toBe(false);

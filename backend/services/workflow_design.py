@@ -1,12 +1,13 @@
 """Workflow generation ("Generate workflow") and publication use cases.
 
 ``WorkflowDesignService.generate`` registers a draft Workflow synchronously,
-minting the id of the design session it will be designed in; the actual design
-run — :func:`generate_workflow_design` — runs as a background job because it is
-a full agent run against an LLM and must not hold the HTTP request open. The job
-drives the ``initial_design`` agent through the same ``ADKAgent`` machinery
-the chat endpoints use, so the prompt and the agent's reply land in the same
-ADK session the design chat later reopens.
+minting the id of the design session it will be designed in;
+:func:`start_workflow_generation` then queues the prompt as that session's
+first input. The design run itself is a full agent run against an LLM, so it
+must not hold the HTTP request open: the session runner
+(:mod:`services.session_runner`) drives the ``initial_design`` agent on it like
+any other design-session turn, streaming it to the design chat, and calls
+:func:`finish_workflow_generation` once it ends.
 
 ``WorkflowDesignService.publish`` gates execution: it freezes the current
 design into a ``WorkflowPublishedVersion`` snapshot and marks the workflow
@@ -20,20 +21,14 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 
-from ag_ui.core import RunAgentInput, RunErrorEvent, UserMessage
+from ag_ui.core import RunErrorEvent
 from google.adk.sessions import BaseSessionService
 
 from infrastructure.agent import (
-    USER_ID_PROP_KEY,
-    AgentKind,
-    AgentRegistry,
     tenant_app_name,
 )
 from infrastructure.llm_settings import LlmSettingsResolver
-from infrastructure.locks import advisory_lock, agent_run_key
 from infrastructure.secret_cipher import get_secret_cipher
-from infrastructure.skill_manager import SkillManager
-from infrastructure.streamed_text_dedup import drop_restreamed_text
 from infrastructure.summarizer import (
     build_design_transcript,
     describe_design_transcript,
@@ -58,6 +53,7 @@ from repositories.exceptions import (
     WorkflowNotRunnableError,
     WorkflowPromptNotGeneratableError,
 )
+from repositories.execution_session import ExecutionSessionRepository
 from repositories.knowledge import KnowledgeBaseRepository
 from repositories.workflow import WorkflowRepository
 from repositories.workflow_published_version import WorkflowPublishedVersionRepository
@@ -65,6 +61,8 @@ from repositories.workflow_task_template import (
     MAX_TASK_TEMPLATES,
     WorkflowTaskTemplateRepository,
 )
+from services.session_inputs import SessionInput
+from services.session_queue import queue_input
 from services.workflow import build_workflow_read
 
 logger = logging.getLogger(__name__)
@@ -72,10 +70,6 @@ logger = logging.getLogger(__name__)
 #: Signature of the summarizer, injectable for tests: the transcript, and the
 #: tenant's LLM as the keyword ``llm``.
 Summarizer = Callable[..., Awaitable[str]]
-
-#: Signature of the background design job as the router hands it to
-#: ``BackgroundTasks``.
-WorkflowGenerationJob = Callable[..., Awaitable[None]]
 
 #: Failure reason recorded when the run completed without registering anything.
 NO_TASK_TEMPLATES_REASON = "The design run registered no task templates."
@@ -191,13 +185,13 @@ class WorkflowDesignService:
 
         Creates the workflow in ``generating`` status, minting the id of the
         design session it will be designed in and pinning it to the skill's
-        current published revision, then returns; the caller schedules
-        :func:`generate_workflow_design` as a background job to fill in the
-        task templates. The prompt itself is not stored — it becomes the design
+        current published revision, then returns; the caller queues the design
+        run with :func:`start_workflow_generation` to fill in the task
+        templates. The prompt itself is not stored — it becomes the design
         session's first chat message. The workflow also inherits the skill's
         tag attachments as a one-time copy at creation time; the two records'
         tags are independent from then on. ``knowledge_base_ids`` are linked
-        before this returns, so the background design run can consult them.
+        before this returns, so the design run can consult them.
 
         Args:
             skill_id: Identifier of the skill to generate a workflow from.
@@ -438,53 +432,97 @@ class WorkflowDesignService:
         return build_design_transcript(session.events)
 
 
-async def generate_workflow_design(
+async def start_workflow_generation(
+    sessions: ExecutionSessionRepository,
     workflow_id: str,
     prompt: str,
     *,
+    session_id: str,
     user_id: str,
-    registry: AgentRegistry,
     session_service: BaseSessionService,
-    skills_store: SkillManager,
     app_name: str,
 ) -> None:
-    """Run the unattended design agent that fills in a workflow's templates.
+    """Queue a newly generated workflow's design run on its design session. Never raises.
 
-    The background half of "Generate workflow". Sends ``prompt`` as the user
-    message of the workflow's design session and drives the
-    ``initial_design`` agent to completion; the agent registers the task
-    templates through its design tools. Afterwards the conversation is
-    summarized into the workflow's ``generated_prompt``, a short
-    requester-facing ``description`` is written alongside it (unless one was
-    already typed in), the status becomes ``draft``, and a ``workflow_draft_ready`` notification is sent to
-    the generating user. Like the skill sync job, this function never raises.
-
-    Any failure lands on the row as ``status=failed`` plus a reason (which the
-    admin UI and the design chat both show) and raises a
-    ``workflow_generation_failed`` notification. Three kinds of failure reach
-    that path, and the agent run is the subtle one: ``ADKAgent`` turns an LLM
-    error into a ``RunErrorEvent`` in the stream instead of raising, so the
-    loop below inspects the events rather than relying on ``except``. A run
-    that errors is failed even if it managed to register templates first — a
-    half-designed workflow handed over as ``draft`` would misreport itself as
-    complete. The templates and the design conversation survive either way, so
-    the user can carry on in the design chat or generate again. Recorded
-    reasons are fixed summaries; the raw provider/exception text is logged
-    server-side only.
-
-    Opens its own database sessions (the request-scoped one is closed by the
-    time it runs). Collaborators that are process-wide singletons (registry,
-    session service, skill store, app name) are passed in by the DI factory
-    that builds the job.
+    The second half of "Generate workflow", once
+    :meth:`WorkflowDesignService.generate` has registered the workflow:
+    ``prompt`` becomes the design session's first message, and the session
+    runner (:mod:`services.session_runner`) runs the ``initial_design`` agent on
+    it like any other design turn -- so whoever has the design chat open sees
+    the templates being written, and a process that dies mid-run is resumed.
+    When the turn ends, the runner calls :func:`finish_workflow_generation`.
+    A run that cannot be queued is failed through it at once: the workflow is
+    already registered as ``generating``, and no turn would ever finish it.
 
     Args:
+        sessions: Repository holding the workflow's design-session row, scoped
+            to its tenant.
         workflow_id: Identifier of the workflow to design.
         prompt: The user's request to break into task templates.
+        session_id: The workflow's design session.
+        user_id: ID of the user generating the workflow; the run's tools act
+            with their authority.
+        session_service: ADK session store, for recording a failure.
+        app_name: Base ADK application name (see :func:`tenant_app_name`).
+    """
+    try:
+        await sessions.ensure_design(
+            workflow_id=workflow_id, session_id=session_id, user_id=user_id
+        )
+        if not await queue_input(
+            sessions,
+            session_id,
+            SessionInput(kind="generation", text=prompt, acting_user_id=user_id),
+            user_id=user_id,
+        ):
+            raise RuntimeError(f"the design session {session_id} is already busy")
+    except Exception as exc:
+        await finish_workflow_generation(
+            workflow_id,
+            user_id=user_id,
+            session_service=session_service,
+            app_name=app_name,
+            crash=exc,
+        )
+
+
+async def finish_workflow_generation(
+    workflow_id: str,
+    *,
+    user_id: str,
+    session_service: BaseSessionService,
+    app_name: str,
+    run_error: RunErrorEvent | None = None,
+    crash: Exception | None = None,
+) -> None:
+    """Record how a workflow's generation run ended. Never raises.
+
+    Called by the session runner once the generation turn queued by
+    :func:`start_workflow_generation` is over. A run that went well is
+    summarized into the workflow's ``generated_prompt``, gets a short
+    requester-facing ``description`` (unless one was already typed in), moves
+    to ``draft``, and raises a ``workflow_draft_ready`` notification for the
+    workflow's owner.
+
+    Anything else lands on the row as ``status=failed`` plus a reason (which the
+    admin UI and the design chat both show) and raises a
+    ``workflow_generation_failed`` notification for ``user_id``: the agent could
+    not be resolved (``crash``), it reported an error (``run_error`` --
+    ``ADKAgent`` turns an LLM failure into a ``RunErrorEvent`` rather than
+    raising), or it finished without registering a template. A run that errored
+    is failed even if it registered templates first: a half-designed workflow
+    handed over as ``draft`` would misreport itself as complete. The templates
+    and the design conversation survive either way, so the user can carry on in
+    the design chat or generate again. Recorded reasons are fixed summaries;
+    the raw provider/exception text is logged server-side only.
+
+    Args:
+        workflow_id: Identifier of the generated workflow.
         user_id: ID of the user who triggered the generation.
-        registry: Registry resolving ADK agents per skill revision and kind.
-        session_service: ADK session store shared with the chat endpoints.
-        skills_store: Store locating a skill revision's directory on disk.
-        app_name: ADK application name keying sessions in the store.
+        session_service: ADK session store holding the design conversation.
+        app_name: Base ADK application name (see :func:`tenant_app_name`).
+        run_error: The first error the run reported, if any.
+        crash: The exception that kept the run from starting or finishing.
     """
     from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -548,56 +586,8 @@ async def generate_workflow_design(
                 )
 
     try:
-        async with AsyncSession(database.engine, expire_on_commit=False) as db:
-            skills = SqlAgentSkillRepository(db, tenant_id=tenant_id)
-            workflow = await SqlWorkflowRepository(db, skills, tenant_id=tenant_id).get(
-                workflow_id
-            )
-            if workflow is None:
-                raise NotFoundError("Workflow", workflow_id)
-            skill = await skills.get(workflow.agent_skill_id)
-            if skill is None:
-                raise NotFoundError("AgentSkill", workflow.agent_skill_id)
-            # Capture before the session closes: the design session's ADK
-            # coordinates are read again after every commit below.
-            session_id = workflow.session_id
-            owner_id = workflow.created_by
-            commit_sha = workflow.agent_skill_commit_sha
-            llm = await LlmSettingsResolver(db, get_secret_cipher()).resolve(tenant_id)
-
-        skill_dir = skills_store.skill_dir(skill, commit_sha)
-        if not skill_dir.exists():
-            raise SkillNotReadyError(skill.id)
-        scoped_app_name = tenant_app_name(app_name, tenant_id)
-        agent = registry.get(
-            skill.id,
-            commit_sha,
-            skill_dir,
-            tenant_id=tenant_id,
-            llm=llm,
-            kind=AgentKind.initial_design,
-        )
-
-        input_data = RunAgentInput(
-            thread_id=session_id,
-            run_id=str(uuid.uuid4()),
-            state=None,
-            messages=[UserMessage(id=str(uuid.uuid4()), role="user", content=prompt)],
-            tools=[],
-            context=[],
-            forwarded_props={USER_ID_PROP_KEY: owner_id},
-        )
-        run_error: RunErrorEvent | None = None
-        async with advisory_lock(agent_run_key(scoped_app_name, owner_id, session_id)):
-            async for event in drop_restreamed_text(agent.run(input_data)):
-                # ``ADKAgent`` never raises an LLM failure — it yields it as a
-                # ``RunErrorEvent`` and ends the stream normally. Keeping the
-                # first one preserves the root cause (later events, if any, are
-                # cascades), and the loop still drains so the agent's own
-                # session-persistence cleanup runs.
-                if isinstance(event, RunErrorEvent) and run_error is None:
-                    run_error = event
-
+        if crash is not None:
+            raise crash
         if run_error is not None:
             logger.warning(
                 "The design run of workflow %s reported %s: %s",
@@ -609,25 +599,32 @@ async def generate_workflow_design(
             return
 
         async with AsyncSession(database.engine, expire_on_commit=False) as db:
-            templates_repo = SqlWorkflowTaskTemplateRepository(
+            skills = SqlAgentSkillRepository(db, tenant_id=tenant_id)
+            workflow = await SqlWorkflowRepository(db, skills, tenant_id=tenant_id).get(
+                workflow_id
+            )
+            if workflow is None:
+                raise NotFoundError("Workflow", workflow_id)
+            session_id = workflow.session_id
+            owner_id = workflow.created_by
+            templates = await SqlWorkflowTaskTemplateRepository(
                 db,
-                SqlWorkflowRepository(
-                    db,
-                    SqlAgentSkillRepository(db, tenant_id=tenant_id),
-                    tenant_id=tenant_id,
-                ),
+                SqlWorkflowRepository(db, skills, tenant_id=tenant_id),
                 SqlMCPServerRepository(db, tenant_id=tenant_id),
                 tenant_id=tenant_id,
-            )
-            templates = await templates_repo.list(
-                limit=1, offset=0, workflow_id=workflow_id
-            )
+            ).list(limit=1, offset=0, workflow_id=workflow_id)
+            if templates:
+                llm = await LlmSettingsResolver(db, get_secret_cipher()).resolve(
+                    tenant_id
+                )
         if not templates:
             await _set_failed(NO_TASK_TEMPLATES_REASON)
             return
 
         session = await session_service.get_session(
-            app_name=scoped_app_name, user_id=owner_id, session_id=session_id
+            app_name=tenant_app_name(app_name, tenant_id),
+            user_id=owner_id,
+            session_id=session_id,
         )
         transcript = build_design_transcript(session.events) if session else ""
         generated_prompt: str | None

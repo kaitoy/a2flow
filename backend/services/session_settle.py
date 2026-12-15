@@ -34,7 +34,7 @@ from repositories.execution_session import ExecutionSessionRepository
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
 from services.execution_branching import assign_runnable_tasks
-from services.session_inputs import SessionInput, WaitingCall, waiting_on_from_events
+from services.session_inputs import SessionInput, WaitingCall
 from services.session_queue import decision_input, queue_input
 
 #: Most tasks read when settling a turn; mirrors the scheduler's scan.
@@ -51,8 +51,7 @@ async def settle_turn(
     tasks: WorkflowTaskRepository,
     session_id: str,
     execution_id: str,
-    previous: Sequence[WaitingCall],
-    answered: Iterable[str],
+    waiting: Sequence[WaitingCall],
     events: Sequence[BaseEvent],
     failed: bool,
     turn_started: datetime,
@@ -61,8 +60,8 @@ async def settle_turn(
 ) -> None:
     """Record where a finished turn left its session, and act on it.
 
-    The session now waits on what it waited on before minus what this turn
-    answered, plus the client-tool calls this turn left open. It is waiting for
+    The session now waits on ``waiting``
+    (:func:`services.session_inputs.remaining_calls`). It is waiting for
     an approval if any of those is ``render_approval``, for input if one is
     ``render_a2ui``. Otherwise it is ``waiting_for_initiator`` when its agent
     tried to start a task held back for the run's initiator (the row's
@@ -86,8 +85,7 @@ async def settle_turn(
         tasks: Repository used to read the run's tasks.
         session_id: The session the turn ran in.
         execution_id: The run it belongs to.
-        previous: What the session waited on before the turn.
-        answered: The tool-call ids the turn's input answered.
+        waiting: What the session waits on now the turn is over.
         events: The AG-UI events the turn produced.
         failed: Whether the turn ended in an error.
         turn_started: When the turn began; tasks assigned since then are the
@@ -95,9 +93,6 @@ async def settle_turn(
         input_kind: The ``SessionInput.kind`` the turn ran on.
         user_id: Recorded on the session's audit fields.
     """
-    answered_ids = set(answered)
-    waiting = [call for call in previous if call.tool_call_id not in answered_ids]
-    waiting += waiting_on_from_events(events)
     names = {call.name for call in waiting}
     row = await sessions.get(session_id)
     execution = await executions.get(execution_id)

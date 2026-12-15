@@ -46,14 +46,18 @@ async def resolve_workflow_execution_tenant(
         .limit(1)
     )
     row = (await db.exec(stmt)).first()
-    if row is None:
-        branch = (
-            select(ExecutionSession.workflow_execution_id, ExecutionSession.tenant_id)
-            .where(col(ExecutionSession.id) == session_id)
-            .limit(1)
-        )
-        row = (await db.exec(branch)).first()
-    return (row[0], row[1]) if row is not None else None
+    if row is not None:
+        return row[0], row[1]
+    branch = (
+        select(ExecutionSession.workflow_execution_id, ExecutionSession.tenant_id)
+        .where(col(ExecutionSession.id) == session_id)
+        .limit(1)
+    )
+    found = (await db.exec(branch)).first()
+    # A design session's row belongs to a workflow, not a run.
+    if found is None or found[0] is None:
+        return None
+    return found[0], found[1]
 
 
 async def resolve_workflow_design_tenant(

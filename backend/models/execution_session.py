@@ -17,6 +17,12 @@ Which session works a task is recorded on the task itself
 (:attr:`models.workflow_task.WorkflowTask.session_id`): the server assigns
 tasks to sessions (:mod:`services.execution_branching`), and a session may only
 advance the tasks assigned to it.
+
+A workflow's **design session** -- the chat its task templates are designed in,
+named by :attr:`models.workflow.Workflow.session_id` -- has a row here too
+(``kind`` ``design``), so its turns are queued and run by the server the same
+way (:mod:`services.session_runner`). It belongs to a workflow rather than a
+run: ``workflow_id`` is set instead of ``workflow_execution_id``.
 """
 
 from datetime import UTC, datetime
@@ -25,7 +31,7 @@ from typing import Any
 
 from pydantic import field_serializer, model_validator
 from pydantic.alias_generators import to_camel
-from sqlalchemy import Column, ForeignKeyConstraint, Index, Text, text
+from sqlalchemy import CheckConstraint, Column, ForeignKeyConstraint, Index, Text, text
 from sqlmodel import Field, SQLModel
 from sqlmodel._compat import SQLModelConfig
 
@@ -78,6 +84,10 @@ class ExecutionSessionKind(StrEnum):
     questions before the decision. Works no task, changes none, feeds nothing
     back into the run, and closes once that approval is decided."""
 
+    design = "design"
+    """A workflow's design session, where its task templates are designed.
+    Belongs to the workflow (``workflow_id``), not to any run."""
+
 
 #: The rows ``uq_execution_sessions_open_consultation`` covers: consultations
 #: not yet closed. Spelled as SQL because a partial index takes a literal
@@ -86,18 +96,28 @@ _OPEN_CONSULTATION = "kind = 'consultation' AND status != 'done'"
 
 
 class ExecutionSession(TenantScoped, BaseEntity, table=True):
-    """Database-persisted ADK session of a WorkflowExecution.
+    """Database-persisted ADK session the server runs turns for.
+
+    A session of a WorkflowExecution, or a workflow's design session: exactly
+    one of ``workflow_execution_id`` and ``workflow_id`` is set (the
+    ``ck_execution_sessions_owner`` constraint).
 
     ``id`` *is* the ADK session id rather than a surrogate key, so an agent tool
     holding only ``tool_context.session.id`` can find its row directly
     (:func:`repositories.tenant_bootstrap.resolve_workflow_execution_tenant`).
-    Rows cascade-delete with their execution; ``parent_id`` is ``NULL`` for the
-    main session and names the session a branch was forked from otherwise.
+    Rows cascade-delete with their execution or workflow; ``parent_id`` is
+    ``NULL`` for the main session (and the design session) and names the
+    session a branch was forked from otherwise.
     """
 
     __tablename__ = "execution_sessions"
     __table_args__ = (
         Index("ix_execution_sessions_workflow_execution_id", "workflow_execution_id"),
+        Index("ix_execution_sessions_workflow_id", "workflow_id"),
+        CheckConstraint(
+            "(workflow_execution_id IS NULL) <> (workflow_id IS NULL)",
+            name="ck_execution_sessions_owner",
+        ),
         # Every replica's session runner looks up the due sessions by status
         # every couple of seconds (repositories/execution_session_queue.py).
         Index("ix_execution_sessions_status", "status"),
@@ -117,6 +137,12 @@ class ExecutionSession(TenantScoped, BaseEntity, table=True):
             name="fk_execution_sessions_workflow_execution_id",
         ),
         ForeignKeyConstraint(
+            ["workflow_id"],
+            ["workflows.id"],
+            ondelete="CASCADE",
+            name="fk_execution_sessions_workflow_id",
+        ),
+        ForeignKeyConstraint(
             ["parent_id"],
             ["execution_sessions.id"],
             ondelete="CASCADE",
@@ -124,10 +150,13 @@ class ExecutionSession(TenantScoped, BaseEntity, table=True):
         ),
     )
 
-    workflow_execution_id: str
+    #: The run the session belongs to; ``None`` for a design session.
+    workflow_execution_id: str | None = None
+    #: The workflow a design session belongs to; ``None`` for a run's session.
+    workflow_id: str | None = None
     parent_id: str | None = None
-    #: Whether the session works tasks or is a consultation; see
-    #: :class:`ExecutionSessionKind`.
+    #: Whether the session works tasks, is a consultation, or designs a
+    #: workflow; see :class:`ExecutionSessionKind`.
     kind: ExecutionSessionKind = Field(
         default=ExecutionSessionKind.task,
         sa_column_kwargs={"server_default": ExecutionSessionKind.task.value},

@@ -219,10 +219,11 @@ class Workflow(WorkflowCreate, TenantScoped, BaseEntity, table=True):
     design agent's tools can map the session they run in back to the workflow
     whose templates they edit. ``created_by`` doubles as that chat's owner: it
     keys the ADK session, so everyone reading or driving the conversation
-    through ``/messages`` and ``/agent`` shares one history instead of forking
-    a private session. Access itself is not tied to it — reading it
-    (``/messages``) is open to every ``developer`` and ``reviewer`` in the
-    tenant, while driving it (``/agent``) stays ``developer``-only (see
+    through ``/messages``, ``/stream`` and ``/input`` shares one history instead
+    of forking a private session. Access itself is not tied to it — reading it
+    (``/messages``, ``/stream``) is open to every ``developer`` and
+    ``reviewer`` in the tenant, while driving it (``/input``) stays
+    ``developer``-only (see
     ``services.workflow.WorkflowService._assert_design_access``), and each
     message is attributed to its real sender through ``models.message_meta``.
     """

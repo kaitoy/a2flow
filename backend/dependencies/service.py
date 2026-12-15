@@ -51,7 +51,7 @@ from services.user import UserService
 from services.user_avatar import UserAvatarService
 from services.user_group import UserGroupService
 from services.workflow import WorkflowService
-from services.workflow_design import WorkflowDesignService, generate_workflow_design
+from services.workflow_design import WorkflowDesignService, start_workflow_generation
 from services.workflow_execution import WorkflowExecutionService
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
 from services.workflow_task import WorkflowTaskService
@@ -510,17 +510,17 @@ def get_workflow_service(
     versions: WorkflowPublishedVersionRepositoryDep,
     meta: MessageMetaRepositoryDep,
     mocks: MCPToolMockRepositoryDep,
-    skills_store: SkillManagerDep,
-    registry: AgentRegistryDep,
     llms: LlmSettingsResolverDep,
     session_service: SessionServiceDep,
+    db: DBSessionDep,
 ) -> WorkflowService:
-    """Create a WorkflowService wiring its repositories, skill store, agent registry, and session store.
+    """Create a WorkflowService wiring its repositories, LLM resolver, and session store.
 
-    The last six collaborators serve the workflow's design session: the store,
-    registry and LLM resolver build the design agent, the session store holds
-    its chat history, and the metadata repository records which developer sent
-    each message in that shared chat.
+    The design session is served by the session store, which holds its chat
+    history, the metadata repository, which records which developer sent each
+    message in that shared chat, and the stream repository, which tells a
+    viewer where to pick up a turn under way. Its turns themselves are run by
+    the session runner, not here.
     """
     return WorkflowService(
         workflows,
@@ -532,8 +532,7 @@ def get_workflow_service(
         versions,
         meta,
         mocks,
-        skills_store,
-        registry,
+        SessionStreamRepository(db),
         llms,
         session_service,
         APP_NAME,
@@ -569,33 +568,32 @@ WorkflowDesignServiceDep = Annotated[
     WorkflowDesignService, Depends(get_workflow_design_service)
 ]
 
-#: The background design job, as the agent-skills router hands it to
-#: ``BackgroundTasks``.
+#: Starts a generated workflow's design run, as the agent-skills router calls it.
 WorkflowGenerationJob = Callable[..., Awaitable[None]]
 
 
 def get_workflow_generation_job(
-    registry: AgentRegistryDep,
+    sessions: ExecutionSessionRepositoryDep,
     session_service: SessionServiceDep,
-    skills_store: SkillManagerDep,
 ) -> WorkflowGenerationJob:
-    """Return the background job that generates a workflow's initial task templates.
+    """Return what starts the design run of a newly generated workflow.
 
-    Injected rather than called by name so tests can override it: the real job
-    runs a full agent turn against an LLM and opens database sessions of its
-    own on the application engine. The process-wide singletons the job needs
-    are captured here, where DI can resolve them, because the job itself runs
-    after the request scope is gone.
+    It queues the prompt on the workflow's design session for the session
+    runner (:func:`services.workflow_design.start_workflow_generation`).
+    Injected rather than called by name so tests can override it: the real
+    run is a full agent turn against an LLM.
     """
 
-    async def job(workflow_id: str, prompt: str, *, user_id: str) -> None:
-        await generate_workflow_design(
+    async def job(
+        workflow_id: str, prompt: str, *, session_id: str, user_id: str
+    ) -> None:
+        await start_workflow_generation(
+            sessions,
             workflow_id,
             prompt,
+            session_id=session_id,
             user_id=user_id,
-            registry=registry,
             session_service=session_service,
-            skills_store=skills_store,
             app_name=APP_NAME,
         )
 

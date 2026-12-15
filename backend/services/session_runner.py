@@ -15,23 +15,36 @@ resumed with a prompt telling the agent so.
 A server-driven turn acts as the run's initiator, whoever queued it. What it
 adds to the chat is attributed to the input's sender -- the approver, for a
 decision -- so the chat still shows who decided.
+
+A workflow's design session is run here too (``kind`` ``design``): its
+generation run, queued by "Generate workflow", and every message a developer
+sends it afterwards. Its ADK session and run lock are keyed by the workflow's
+owner, and each turn acts with the authority of whoever sent its input.
 """
 
 import asyncio
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import anyio
 from ag_ui.core import BaseEvent, Context, EventType, RunAgentInput, RunErrorEvent
+from ag_ui_adk import ADKAgent
 from google.adk.sessions import BaseSessionService
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
 from infrastructure import database
-from infrastructure.agent import AgentRegistry, tenant_app_name, with_user_id
+from infrastructure.agent import (
+    AgentKind,
+    AgentRegistry,
+    tenant_app_name,
+    with_user_id,
+)
 from infrastructure.client_tools import (
+    RENDER_A2UI_TOOL_NAME,
     RENDER_APPROVAL_TOOL_NAME,
     a2ui_context,
     client_tools,
@@ -47,6 +60,8 @@ from models.execution_session import (
     ExecutionSessionKind,
     ExecutionSessionStatus,
 )
+from models.message_meta import MessageScope
+from models.workflow import Workflow, WorkflowStatus
 from models.workflow_execution import WorkflowExecution
 from repositories.agent_skill import SqlAgentSkillRepository
 from repositories.approval import SqlApprovalRepository
@@ -60,19 +75,25 @@ from repositories.message_meta import SqlMessageMetaRepository
 from repositories.session_stream import SessionStreamRepository
 from repositories.user import SqlUserRepository
 from repositories.user_group import SqlUserGroupRepository
+from repositories.workflow import SqlWorkflowRepository
 from repositories.workflow_execution import SqlWorkflowExecutionRepository
 from repositories.workflow_task import SqlWorkflowTaskRepository
+from services import session_attribution
 from services.approver_groups import ApproverGroupResolver
 from services.session_file import build_session_file_store, describe_session_files
 from services.session_inputs import (
+    DESIGN_RECOVERY_PROMPT,
+    RECOVERY_PROMPT,
     SessionInput,
     WaitingCall,
-    answered_calls,
     build_messages,
+    remaining_calls,
 )
 from services.session_queue import wait_for_wake
 from services.session_settle import settle_turn
 from services.session_stream import StreamWriter
+from services.workflow import skill_agent
+from services.workflow_design import finish_workflow_generation
 from services.workflow_execution import WorkflowExecutionService
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
 
@@ -120,6 +141,9 @@ _CONSULTATION_CONTEXT = (
 #: Stands in for the input of a ``running`` session whose turn was cut off.
 _RECOVERY = SessionInput(kind="recovery")
 
+#: The same, for a design session, whose agent works on task templates.
+_DESIGN_RECOVERY = SessionInput(kind="recovery", text=DESIGN_RECOVERY_PROMPT)
+
 
 class SessionRunner:
     """Runs one server-driven turn at a time for whichever session is due.
@@ -159,18 +183,37 @@ class SessionRunner:
             tenant_id: The tenant it belongs to.
         """
         async with AsyncSession(database.engine, expire_on_commit=False) as db:
-            executions = SqlWorkflowExecutionRepository(db, tenant_id=tenant_id)
             sessions = SqlExecutionSessionRepository(db, tenant_id=tenant_id)
             row = await sessions.get(session_id)
-            execution = await executions.get(row.workflow_execution_id) if row else None
-            if row is None or execution is None:
+            if row is None:
                 return
-            key = agent_run_key(
-                tenant_app_name(self._app_name, tenant_id),
-                execution.initiator_id,
-                session_id,
-            )
+            app_name = tenant_app_name(self._app_name, tenant_id)
             try:
+                if row.workflow_id is not None:
+                    workflow = await SqlWorkflowRepository(
+                        db,
+                        SqlAgentSkillRepository(db, tenant_id=tenant_id),
+                        tenant_id=tenant_id,
+                    ).get(row.workflow_id)
+                    if workflow is None:
+                        return
+                    # The ADK session is keyed by the workflow's owner, like
+                    # the lock every design run of it takes.
+                    key = agent_run_key(app_name, workflow.created_by, session_id)
+                    async with advisory_lock(key, wait_seconds=0):
+                        await self._run_design_locked(
+                            db, tenant_id, session_id, workflow
+                        )
+                    return
+                executions = SqlWorkflowExecutionRepository(db, tenant_id=tenant_id)
+                execution = (
+                    await executions.get(row.workflow_execution_id)
+                    if row.workflow_execution_id
+                    else None
+                )
+                if execution is None:
+                    return
+                key = agent_run_key(app_name, execution.initiator_id, session_id)
                 async with advisory_lock(key, wait_seconds=0):
                     await self._run_locked(db, tenant_id, session_id, execution)
             except LockNotAcquiredError:
@@ -205,21 +248,7 @@ class SessionRunner:
         try:
             agent = await service.agent_for(execution)
         except Exception as exc:
-            # Left ``running``, the session would be retried on every poll.
-            logger.exception("cannot resolve the agent for session %s", session_id)
-            if isinstance(exc, LlmNotConfiguredError):
-                # The one cause its viewers can act on: tell them, as a turn
-                # that ended in an error.
-                writer = StreamWriter(db, session_id, str(uuid.uuid4()))
-                await writer.start()
-                await writer.write(RunErrorEvent(message=str(exc), code=exc.code))
-                await writer.flush()
-            await sessions.set_state(
-                session_id,
-                status=ExecutionSessionStatus.error,
-                user_id=initiator,
-                clear_input=True,
-            )
+            await _fail_unresolved(db, sessions, session_id, exc, user_id=initiator)
             return
         app_name = tenant_app_name(self._app_name, tenant_id)
         parent_id = row.parent_id
@@ -280,38 +309,34 @@ class SessionRunner:
             ),
             initiator,
             # A person's own input runs with their authority -- an approver
-            # typing in the chat must not gain the initiator's. Input nobody
-            # typed (kickoff, a decision's resumption, recovery) runs as the
-            # initiator.
+            # typing in the chat must not gain the initiator's -- and so does
+            # the recovery of a turn they started. Input nobody typed (kickoff,
+            # a decision's resumption) runs as the initiator.
             acting_user_id=session_input.acting_user_id or initiator,
         )
+        cut_off = _cut_off_turn(row)
+        if cut_off is not None:
+            start, sender = cut_off
+            await service.record_new_senders(
+                execution.id,
+                await service.attributable_keys(execution.id, session_id, upto=start),
+                sender,
+                session_id=session_id,
+            )
         prior_keys = await service.attributable_keys(execution.id, session_id)
-        await sessions.mark_run(
-            session_id,
-            run_id=run_id,
-            event_index=len(adk_session.events) if adk_session else 0,
-            user_id=initiator,
-        )
-        writer = StreamWriter(db, session_id, run_id)
-        await writer.start()
         events: list[BaseEvent] = []
         try:
-            async for event in drop_restreamed_text(agent.run(input_data)):
-                events.append(event)
-                await writer.write(event)
+            await _stream_turn(
+                db,
+                sessions,
+                agent,
+                input_data,
+                events,
+                event_index=len(adk_session.events) if adk_session else 0,
+                user_id=initiator,
+            )
         finally:
             with anyio.CancelScope(shield=True):
-                await writer.flush()
-                # Clearing the input with the run id keeps a history read in
-                # between from showing the turn's message twice: once from the
-                # history, once as still pending.
-                await sessions.mark_run(
-                    session_id,
-                    run_id=None,
-                    event_index=0,
-                    user_id=initiator,
-                    clear_input=True,
-                )
                 if session_input.sender_id is not None:
                     await service.record_new_senders(
                         execution.id,
@@ -337,12 +362,181 @@ class SessionRunner:
                     turn_started=turn_started,
                     input_kind=session_input.kind,
                     execution_id=execution_id,
-                    previous=waiting,
-                    answered=answered_calls(waiting, session_input),
+                    waiting=remaining_calls(waiting, session_input, events),
                     events=events,
-                    failed=any(isinstance(e, RunErrorEvent) for e in events)
-                    or not any(e.type == EventType.RUN_FINISHED for e in events),
+                    failed=_turn_failed(events),
                     user_id=initiator,
+                )
+
+    async def _run_design_locked(
+        self,
+        db: AsyncSession,
+        tenant_id: str,
+        session_id: str,
+        workflow: Workflow,
+    ) -> None:
+        """Run a turn of a workflow's design session, once its run lock is held.
+
+        The ``generation`` input runs the unattended ``initial_design`` agent
+        with no client tools, as "Generate workflow" always has, and hands the
+        outcome to :func:`services.workflow_design.finish_workflow_generation`;
+        any other input runs the interactive ``design`` agent, which may draw
+        a form (``render_a2ui``) and then waits for its answer. Either acts
+        with the authority of whoever sent the input.
+        """
+        sessions = SqlExecutionSessionRepository(db, tenant_id=tenant_id)
+        # Re-read under the lock: the row may have moved on since it was due.
+        row = await sessions.get(session_id)
+        if row is None or row.status not in (
+            ExecutionSessionStatus.queued,
+            ExecutionSessionStatus.running,
+        ):
+            return
+        owner = workflow.created_by
+        if (
+            row.status is ExecutionSessionStatus.running
+            and row.pending_input is None
+            and workflow.status is WorkflowStatus.generating
+        ):
+            # The generation turn ended -- its input is cleared once it does --
+            # but the process died before recording how. Running the agent
+            # again would not finish the workflow; failing it does, leaving the
+            # templates and the conversation to carry on from.
+            await finish_workflow_generation(
+                workflow.id,
+                user_id=owner,
+                session_service=self._session_service,
+                app_name=self._app_name,
+                crash=RuntimeError("the design run ended before it finished"),
+            )
+            await sessions.set_state(
+                session_id,
+                status=ExecutionSessionStatus.idle,
+                user_id=owner,
+                clear_input=True,
+            )
+            return
+        session_input = _input_of(row)
+        waiting = [WaitingCall.model_validate(c) for c in row.waiting_on]
+        acting = session_input.acting_user_id or owner
+        generation = session_input.kind == "generation"
+        await sessions.set_state(
+            session_id, status=ExecutionSessionStatus.running, user_id=owner
+        )
+
+        async def finish(
+            run_error: RunErrorEvent | None = None, crash: Exception | None = None
+        ) -> None:
+            """Finish a generation run, whatever became of it."""
+            if generation:
+                await finish_workflow_generation(
+                    workflow.id,
+                    user_id=acting,
+                    session_service=self._session_service,
+                    app_name=self._app_name,
+                    run_error=run_error,
+                    crash=crash,
+                )
+
+        try:
+            agent = await skill_agent(
+                workflow.agent_skill_id,
+                workflow.agent_skill_commit_sha,
+                tenant_id,
+                kind=AgentKind.initial_design if generation else AgentKind.design,
+                skills=SqlAgentSkillRepository(db, tenant_id=tenant_id),
+                skills_store=self._skills_store,
+                registry=self._registry,
+                llms=LlmSettingsResolver(db, get_secret_cipher()),
+            )
+        except Exception as exc:
+            # Finished first, while the row is still ``running``: a process
+            # that dies in between leaves it due, not the workflow generating.
+            await finish(crash=exc)
+            await _fail_unresolved(db, sessions, session_id, exc, user_id=owner)
+            return
+        app_name = tenant_app_name(self._app_name, tenant_id)
+        adk_session = await self._session_service.get_session(
+            app_name=app_name, user_id=owner, session_id=session_id
+        )
+        run_id = str(uuid.uuid4())
+        input_data = with_user_id(
+            RunAgentInput(
+                thread_id=session_id,
+                run_id=run_id,
+                state={},
+                messages=build_messages(waiting, session_input),
+                # The generation run is unattended: nobody is there to answer
+                # a form. The design agent asks for no approvals either.
+                tools=[]
+                if generation
+                else [t for t in client_tools() if t.name != RENDER_APPROVAL_TOOL_NAME],
+                context=[] if generation else a2ui_context(),
+                forwarded_props={},
+            ),
+            owner,
+            acting_user_id=acting,
+        )
+        meta = SqlMessageMetaRepository(db, tenant_id=tenant_id)
+        scope = MessageScope.design_session(workflow.id)
+        cut_off = _cut_off_turn(row)
+        if cut_off is not None:
+            start, sender = cut_off
+            await session_attribution.record_new_senders(
+                meta,
+                scope,
+                adk_session,
+                session_attribution.attributable_keys(adk_session, start),
+                sender,
+            )
+        prior_keys = session_attribution.attributable_keys(adk_session)
+        events: list[BaseEvent] = []
+        try:
+            await _stream_turn(
+                db,
+                sessions,
+                agent,
+                input_data,
+                events,
+                event_index=len(adk_session.events) if adk_session else 0,
+                user_id=owner,
+            )
+        finally:
+            with anyio.CancelScope(shield=True):
+                if session_input.sender_id is not None:
+                    await session_attribution.record_new_senders(
+                        meta,
+                        scope,
+                        await self._session_service.get_session(
+                            app_name=app_name, user_id=owner, session_id=session_id
+                        ),
+                        prior_keys,
+                        session_input.sender_id,
+                    )
+                run_error = next(
+                    (e for e in events if isinstance(e, RunErrorEvent)), None
+                )
+                still_waiting = remaining_calls(waiting, session_input, events)
+                if _turn_failed(events):
+                    status = ExecutionSessionStatus.error
+                elif any(c.name == RENDER_A2UI_TOOL_NAME for c in still_waiting):
+                    status = ExecutionSessionStatus.waiting_for_input
+                else:
+                    status = ExecutionSessionStatus.idle
+                # Finished before the row leaves ``running``: a process that
+                # dies in between leaves it due, not the workflow generating.
+                if run_error is not None or not _turn_failed(events):
+                    await finish(run_error=run_error)
+                else:
+                    await finish(
+                        crash=RuntimeError("the design run ended before it finished")
+                    )
+                await sessions.set_state(
+                    session_id,
+                    status=status,
+                    user_id=owner,
+                    waiting_on=[c.model_dump() for c in still_waiting],
+                    clear_input=True,
                 )
 
     async def _context(
@@ -489,12 +683,125 @@ def current_time() -> str:
     )
 
 
+async def _fail_unresolved(
+    db: AsyncSession,
+    sessions: SqlExecutionSessionRepository,
+    session_id: str,
+    exc: Exception,
+    *,
+    user_id: str,
+) -> None:
+    """Leave a session whose agent could not be resolved in ``error``.
+
+    Left ``running``, it would be retried on every poll. Call from the
+    ``except`` block, so the traceback is logged.
+    """
+    logger.exception("cannot resolve the agent for session %s", session_id)
+    if isinstance(exc, LlmNotConfiguredError):
+        # The one cause its viewers can act on: tell them, as a turn that
+        # ended in an error.
+        writer = StreamWriter(db, session_id, str(uuid.uuid4()))
+        await writer.start()
+        await writer.write(RunErrorEvent(message=str(exc), code=exc.code))
+        await writer.flush()
+    await sessions.set_state(
+        session_id,
+        status=ExecutionSessionStatus.error,
+        user_id=user_id,
+        clear_input=True,
+    )
+
+
+async def _stream_turn(
+    db: AsyncSession,
+    sessions: SqlExecutionSessionRepository,
+    agent: ADKAgent,
+    input_data: RunAgentInput,
+    events: list[BaseEvent],
+    *,
+    event_index: int,
+    user_id: str,
+) -> None:
+    """Run a turn's agent, streaming its events to the session's viewers.
+
+    Marks the session's row with the turn's run while it streams, and clears
+    the run and the input once it ends, however it ends. ``events`` collects
+    what the turn produced; it is the caller's, so a turn cut off still leaves
+    the caller what it streamed.
+
+    Args:
+        db: The turn's database session.
+        sessions: Repository holding the session's row.
+        agent: The agent to run.
+        input_data: The turn's input; its ``thread_id`` is the session.
+        events: Receives each event the turn produced, in order.
+        event_index: Where the turn's events start in the ADK session.
+        user_id: Recorded on the row's audit fields.
+    """
+    session_id = input_data.thread_id
+    run_id = input_data.run_id
+    await sessions.mark_run(
+        session_id, run_id=run_id, event_index=event_index, user_id=user_id
+    )
+    writer = StreamWriter(db, session_id, run_id)
+    await writer.start()
+    try:
+        async for event in drop_restreamed_text(agent.run(input_data)):
+            events.append(event)
+            await writer.write(event)
+    finally:
+        with anyio.CancelScope(shield=True):
+            await writer.flush()
+            # Clearing the input with the run id keeps a history read in
+            # between from showing the turn's message twice: once from the
+            # history, once as still pending.
+            await sessions.mark_run(
+                session_id,
+                run_id=None,
+                event_index=0,
+                user_id=user_id,
+                clear_input=True,
+            )
+
+
+def _turn_failed(events: Sequence[BaseEvent]) -> bool:
+    """Whether a turn ended in an error, or was cut off before it finished."""
+    return any(isinstance(e, RunErrorEvent) for e in events) or not any(
+        e.type == EventType.RUN_FINISHED for e in events
+    )
+
+
+def _cut_off_turn(row: ExecutionSession) -> tuple[int, str] | None:
+    """Return where a cut-off turn's events start, and who sent its input.
+
+    A turn records its sender's messages once it ends, so one whose process
+    died recorded none. Its recovery runs on the recovery prompt, which nobody
+    sent; what the cut-off turn did append -- its message, a form's answer --
+    is attributed with this before the recovery starts.
+
+    Returns:
+        The ADK event index the cut-off turn started at and its input's sender,
+        or ``None`` unless the row is a ``running`` turn that was cut off
+        mid-run with a sender.
+    """
+    pending = row.pending_input
+    if (
+        row.status is not ExecutionSessionStatus.running
+        or row.active_run_id is None
+        or not pending
+        or not pending.get("sender_id")
+    ):
+        return None
+    return row.run_event_index, str(pending["sender_id"])
+
+
 def _input_of(row: ExecutionSession) -> SessionInput:
     """Return the input a due session's turn runs on.
 
     A ``running`` row is only due when the process running it died -- a live
-    turn holds the lock -- so it is resumed with the recovery prompt, whatever
-    input it was given. A ``scheduled`` row is due because its ``resume_at``
+    turn holds the lock -- so it is resumed with the recovery prompt in place
+    of any text it was given, still on behalf of whoever sent it. A
+    ``scheduled`` row is due because its ``resume_at``
     has come, and is told so.
     """
     if row.status is ExecutionSessionStatus.scheduled:
@@ -508,9 +815,30 @@ def _input_of(row: ExecutionSession) -> SessionInput:
             text=f"It is now past {at}, the time you chose to wait until with "
             "wait_until. Continue the workflow from where you paused.",
         )
-    if row.status is ExecutionSessionStatus.running or row.pending_input is None:
-        return _RECOVERY
-    return SessionInput.model_validate(row.pending_input)
+    pending = (
+        SessionInput.model_validate(row.pending_input)
+        if row.pending_input is not None
+        else None
+    )
+    design = row.kind is ExecutionSessionKind.design
+    if pending is None:
+        return _DESIGN_RECOVERY if design else _RECOVERY
+    if row.status is not ExecutionSessionStatus.running:
+        return pending
+    # Cut off mid-turn: resumed with the recovery prompt, but still as whoever
+    # sent the input -- the session's owner may see more than they do -- and
+    # still carrying the answer it gave a form or an approval. A generation run
+    # cut off is still a generation run: it has to end in ``draft`` or
+    # ``failed``, not stay ``generating``.
+    return pending.model_copy(
+        update={
+            "kind": pending.kind
+            if pending.kind in ("tool_result", "generation")
+            else "recovery",
+            "text": DESIGN_RECOVERY_PROMPT if design else RECOVERY_PROMPT,
+            "sender_id": None,
+        }
+    )
 
 
 async def run_session_dispatcher(runner: SessionRunner, *, concurrency: int) -> None:

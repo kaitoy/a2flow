@@ -17,7 +17,7 @@ En la barra de herramientas superior, tanto en el encabezado del chat como en la
 | Tipo | Cuándo se genera | Quién lo recibe |
 |---|---|---|
 | borrador listo | La ejecución de diseño en segundo plano de [Generar flujo de trabajo](./workflows.md#generating-a-workflow) ha terminado y las plantillas de tareas del borrador están listas para revisarlas. | Quien inició la generación |
-| generación fallida | Esa misma ejecución de diseño ha fallado. Se ejecuta sin supervisión y sin ningún cliente conectado, así que esta es la forma de enterarte; el motivo aparece en la página de detalle del flujo de trabajo y en su chat de diseño. | Quien inició la generación |
+| generación fallida | Esa misma ejecución de diseño ha fallado. Se ejecuta sin supervisión, tenga o no alguien abierto su chat de diseño, así que esta es la forma de enterarte; el motivo aparece en la página de detalle del flujo de trabajo y en su chat de diseño. | Quien inició la generación |
 | solicitud de aprobación | El agente pide una decisión durante la ejecución y se queda esperando. | El [aprobador designado](./approvals.md#human-approval); si el destino es un grupo, una por cada miembro apto |
 | ejecución finalizada | Todas las tareas de una ejecución han llegado a un estado final. Se genera una sola vez por ejecución. | Quien inició la ejecución |
 | solicitud de entrada | Está a punto de empezar una tarea cuyo servidor MCP pedirá [confirmaciones](./workflow-executions.md#mcp-server-confirmations), y la ejecución espera a que la reanudes desde el chat. | Quien inició la ejecución |

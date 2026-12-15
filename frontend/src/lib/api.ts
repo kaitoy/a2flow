@@ -1777,49 +1777,6 @@ function tasksFrom(records: SessionMessageRecord[]): Map<string, string> {
   return tasks;
 }
 
-/**
- * Fetch a session chat's `/messages` response once and derive every view of it.
- *
- * The history, its sender attribution, and its task association are all folded
- * into the same records by the backend, so they are parsed together rather than
- * re-fetched one view at a time — one request per poll instead of three, and a
- * single consistent snapshot behind all three.
- */
-async function fetchSessionHistory(
-  call: Promise<SdkResult<unknown>>,
-  options?: CallOptions
-): Promise<SessionHistory> {
-  const records = (await unwrap(call, options)) as SessionMessageRecord[];
-  return {
-    messages: records as unknown as Message[],
-    senders: sendersFrom(records),
-    tasks: tasksFrom(records),
-  };
-}
-
-/**
- * Fetch the chat history of a workflow's design session, with its attribution.
- *
- * A design session has no record of its own, so it is addressed by its
- * workflow's id. Returns an empty history while the background generation run
- * has not started yet. The chat is shared by every developer in the tenant, so
- * its messages carry the same `senderUserId` a workflow session's do; those
- * from the unattended background generation run have none, so callers fall back
- * to the workflow's `createdBy`. The returned `tasks` map is always empty — a
- * design session edits task *templates* and has no status-ful tasks.
- */
-export async function getDesignSessionHistory(
-  workflowId: string,
-  options?: CallOptions
-): Promise<SessionHistory> {
-  return fetchSessionHistory(
-    sdk.getDesignSessionMessagesApiV1WorkflowsWorkflowIdMessagesGet({
-      path: { workflow_id: workflowId },
-    }),
-    options
-  );
-}
-
 /** Fetch a WorkflowExecution record by ID. */
 export async function getWorkflowExecution(
   id: string,
@@ -1843,6 +1800,29 @@ export interface StreamedSessionHistory extends SessionHistory {
 }
 
 /**
+ * Fetch a server-run session's `/messages` response once and derive every view
+ * of it: the history, its sender attribution, its task association, and the
+ * cursor its stream continues from.
+ */
+async function fetchStreamedSessionHistory(
+  call: Promise<SdkResult<unknown>>,
+  options?: CallOptions
+): Promise<StreamedSessionHistory> {
+  const data = (await unwrap(call, options)) as {
+    messages: SessionMessageRecord[];
+    streamCursor: number;
+    running?: boolean;
+  };
+  return {
+    messages: data.messages as unknown as Message[],
+    senders: sendersFrom(data.messages),
+    tasks: tasksFrom(data.messages),
+    streamCursor: data.streamCursor,
+    running: data.running ?? false,
+  };
+}
+
+/**
  * Fetch the chat history of one session of a WorkflowExecution, with its sender
  * attribution, per-message task association, and stream cursor.
  *
@@ -1863,19 +1843,36 @@ export async function getExecutionSessionHistory(
   sessionId: string,
   options?: CallOptions
 ): Promise<StreamedSessionHistory> {
-  const data = (await unwrap(
+  return fetchStreamedSessionHistory(
     sdk.getWorkflowSessionMessagesApiV1WorkflowExecutionsExecutionIdSessionsSessionIdMessagesGet({
       path: { execution_id: executionId, session_id: sessionId },
     }),
     options
-  )) as { messages: SessionMessageRecord[]; streamCursor: number; running?: boolean };
-  return {
-    messages: data.messages as unknown as Message[],
-    senders: sendersFrom(data.messages),
-    tasks: tasksFrom(data.messages),
-    streamCursor: data.streamCursor,
-    running: data.running ?? false,
-  };
+  );
+}
+
+/**
+ * Fetch the chat history of a workflow's design session, with its sender
+ * attribution and stream cursor.
+ *
+ * A design session is addressed by its workflow's id, and its turns -- the
+ * generation run included -- are run by the server like a workflow session's,
+ * so the history works the same way as {@link getExecutionSessionHistory}'s;
+ * {@link createDesignSessionStreamAgent} replays a turn under way. It is empty
+ * until the generation run has started. Messages from the generation run carry
+ * no sender, so callers fall back to the workflow's `createdBy`. `tasks` is
+ * always empty -- a design session edits task *templates*, not status-ful tasks.
+ */
+export async function getDesignSessionHistory(
+  workflowId: string,
+  options?: CallOptions
+): Promise<StreamedSessionHistory> {
+  return fetchStreamedSessionHistory(
+    sdk.getDesignSessionMessagesApiV1WorkflowsWorkflowIdMessagesGet({
+      path: { workflow_id: workflowId },
+    }),
+    options
+  );
 }
 
 /**
@@ -1904,6 +1901,26 @@ export async function sendSessionInput(
   await unwrap(
     sdk.sendWorkflowSessionInputApiV1WorkflowExecutionsExecutionIdSessionsSessionIdInputPost({
       path: { execution_id: executionId, session_id: sessionId },
+      body: input,
+    }),
+    options
+  );
+}
+
+/**
+ * Queue input for a workflow design session's next turn, which the server runs.
+ *
+ * Fails with 409 `SESSION_RUN_IN_PROGRESS` while the session already has a turn
+ * queued or running -- another developer's, or the generation run's.
+ */
+export async function sendDesignSessionInput(
+  workflowId: string,
+  input: SessionInput,
+  options?: CallOptions
+): Promise<void> {
+  await unwrap(
+    sdk.sendDesignSessionInputApiV1WorkflowsWorkflowIdInputPost({
+      path: { workflow_id: workflowId },
       body: input,
     }),
     options
@@ -2533,6 +2550,13 @@ class SessionStreamAgent extends CredentialedHttpAgent {
   }
 }
 
+/** Create a {@link SessionStreamAgent} on `url`, with the A2UI middleware. */
+function createStreamAgent(url: string, sessionId: string): HttpAgent {
+  const agent = new SessionStreamAgent({ url, threadId: sessionId });
+  agent.use(createA2UIMiddleware());
+  return agent;
+}
+
 /**
  * Create an agent that streams one workflow session's next turn, starting after
  * the event `after` (a history's `streamCursor`).
@@ -2547,24 +2571,24 @@ export function createSessionStreamAgent(
   after: number
 ): HttpAgent {
   const base = `${API_BASE}/api/v1/workflow-executions/${encodeURIComponent(workflowExecutionId)}`;
-  const agent = new SessionStreamAgent({
-    url: `${base}/sessions/${encodeURIComponent(sessionId)}/stream?after=${after}`,
-    threadId: sessionId,
-  });
-  agent.use(createA2UIMiddleware());
-  return agent;
+  return createStreamAgent(
+    `${base}/sessions/${encodeURIComponent(sessionId)}/stream?after=${after}`,
+    sessionId
+  );
 }
 
 /**
- * Create an HttpAgent scoped to a workflow's design session endpoint, pre-configured
- * with the A2UI middleware so the design agent can render interactive surfaces
- * while the user refines the workflow's task templates.
+ * Create an agent that streams a workflow design session's next turn, starting
+ * after the event `after` -- the design-session counterpart of
+ * {@link createSessionStreamAgent}.
  */
-export function createDesignSessionAgent(workflowId: string, sessionId: string): HttpAgent {
-  const agent = new CredentialedHttpAgent({
-    url: `${API_BASE}/api/v1/workflows/${encodeURIComponent(workflowId)}/agent`,
-    threadId: sessionId,
-  });
-  agent.use(createA2UIMiddleware());
-  return agent;
+export function createDesignSessionStreamAgent(
+  workflowId: string,
+  sessionId: string,
+  after: number
+): HttpAgent {
+  return createStreamAgent(
+    `${API_BASE}/api/v1/workflows/${encodeURIComponent(workflowId)}/stream?after=${after}`,
+    sessionId
+  );
 }

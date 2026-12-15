@@ -37,7 +37,7 @@ from repositories.message_meta import MessageMetaRepository
 RENDER_ACK_RESPONSE = {"status": "rendered"}
 
 
-def attributable_keys(session: Session | None) -> set[str]:
+def attributable_keys(session: Session | None, upto: int | None = None) -> set[str]:
     """Return the correlation keys of a session's attributable events.
 
     Two kinds of events can be attributed to a sender: ADK ``"user"`` events
@@ -50,6 +50,8 @@ def attributable_keys(session: Session | None) -> set[str]:
     Args:
         session: The ADK session to read, or ``None`` when it does not exist yet
             (before the first run).
+        upto: Read only the events before this index -- what a turn that
+            started there found, when snapshotting after the fact.
 
     Returns:
         The set of correlation keys (event ids and tool_call_ids) representing
@@ -58,7 +60,7 @@ def attributable_keys(session: Session | None) -> set[str]:
     if session is None:
         return set()
     keys: set[str] = set()
-    for event in session.events:
+    for event in session.events[:upto]:
         if event.author == "user":
             keys.add(event.id)
         for fr in event.get_function_responses():

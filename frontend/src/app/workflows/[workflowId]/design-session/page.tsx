@@ -54,7 +54,8 @@ const WORKFLOW_POLL_INTERVAL_MS = 2_000;
  * The design chat of a workflow's design session: the template
  * timeline on the left, the conversation with the design agent on the right.
  * The chat is shared by every developer in the tenant, so each message carries
- * its sender's avatar and the history is polled for their messages. A Reviewer
+ * its sender's avatar, and every turn — theirs, or the generation run that wrote
+ * the first draft — streams in live, run by the server. A Reviewer
  * may read this chat but not drive it, so no input renders for them at all.
  * Templates are re-fetched after every agent turn (and on an interval) so the
  * timeline follows the task templates the agent is editing. A developer can also open
@@ -64,8 +65,8 @@ const WORKFLOW_POLL_INTERVAL_MS = 2_000;
  * then reviews the change once it lands.
  *
  * Two error paths land here: a live run error from the chat stream, and — for
- * the unattended initial design run, which no client streams — the failure
- * recorded on the workflow itself, polled while generation is in flight.
+ * the generation run, whose outcome is decided once its turn has ended — the
+ * failure recorded on the workflow itself, polled while generation is in flight.
  */
 function DesignSessionView({
   workflow,
@@ -96,8 +97,8 @@ function DesignSessionView({
 
   // The design chat is shared by the tenant's developers, so each message shows
   // who sent it and takes their side of the thread — the same resolution the
-  // workflow session uses. Messages with no attribution (the background
-  // generation run's) fall back to the workflow's creator, who the ADK session
+  // workflow session uses. Messages with no attribution (the generation
+  // run's) fall back to the workflow's creator, who the ADK session
   // is keyed by.
   const { renderAvatar, isOwnMessage } = useSessionSenderRenderer({
     agentLabel: workflow.name,

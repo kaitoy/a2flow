@@ -35,6 +35,10 @@ class ExecutionSessionRepository(Protocol):
         self, *, execution_id: str, session_id: str, user_id: str
     ) -> ExecutionSession: ...
 
+    async def ensure_design(
+        self, *, workflow_id: str, session_id: str, user_id: str
+    ) -> ExecutionSession: ...
+
     async def open_consultation(self, parent_id: str) -> ExecutionSession | None: ...
 
     async def get(self, session_id: str) -> ExecutionSession | None: ...
@@ -127,22 +131,55 @@ class SqlExecutionSessionRepository(TenantScopedRepository[ExecutionSession]):
         Returns:
             The main-session row.
         """
-        existing = await self._get_scoped(session_id)
+        return await self._ensure(
+            ExecutionSession(
+                id=session_id,
+                workflow_execution_id=execution_id,
+                tenant_id=self._require_tenant(),
+                created_by=user_id,
+                updated_by=user_id,
+            )
+        )
+
+    async def ensure_design(
+        self, *, workflow_id: str, session_id: str, user_id: str
+    ) -> ExecutionSession:
+        """Return a workflow's design-session row, creating it if it does not exist yet.
+
+        Created on the session's first input, so a workflow made before design
+        sessions ran on the server gets its row the same way. Idempotent under
+        concurrency, like :meth:`ensure_main`.
+
+        Args:
+            workflow_id: Primary key of the workflow.
+            session_id: The workflow's ``session_id``, which the row shares.
+            user_id: Recorded on the audit fields of a newly created row.
+
+        Returns:
+            The design-session row.
+        """
+        return await self._ensure(
+            ExecutionSession(
+                id=session_id,
+                workflow_id=workflow_id,
+                kind=ExecutionSessionKind.design,
+                tenant_id=self._require_tenant(),
+                created_by=user_id,
+                updated_by=user_id,
+            )
+        )
+
+    async def _ensure(self, row: ExecutionSession) -> ExecutionSession:
+        """Insert ``row`` unless a row with its id exists, returning whichever is stored."""
+        existing = await self._get_scoped(row.id)
         if existing is not None:
             return existing
-        row = ExecutionSession(
-            id=session_id,
-            workflow_execution_id=execution_id,
-            tenant_id=self._require_tenant(),
-            created_by=user_id,
-            updated_by=user_id,
-        )
         self._db.add(row)
         try:
             await self._db.commit()
         except IntegrityError:
             await self._db.rollback()
-            raced = await self._get_scoped(session_id)
+            raced = await self._get_scoped(row.id)
             if raced is None:
                 raise
             return raced

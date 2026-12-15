@@ -72,7 +72,7 @@ A2Flow has two kinds of chat, and they are gated in two different ways:
 
 ### Design session {#design-session-access}
 
-A workflow's design chat (`GET /workflows/{id}/messages`, `POST /workflows/{id}/agent`) is shared along role lines rather than per-record participation, so a team can refine a design together.
+A workflow's design chat is shared along role lines rather than per-record participation, so a team can refine a design together.
 
 | Who | Read the history | Drive the agent |
 |---|---|---|

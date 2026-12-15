@@ -14,7 +14,7 @@ A skill with no published revision can be neither generated from nor run against
 
 ## The design run
 
-Generating registers the workflow immediately and does the design work in the background. It is a full agent run against an LLM, so the record refreshes itself while the work proceeds rather than holding a screen open for it.
+Generating registers the workflow immediately and does the design work in the background. It is a full agent run against an LLM, so the record refreshes itself while the work proceeds rather than holding a screen open for it. The run is the first turn of the workflow's design session, so opening the design chat while it is under way shows the templates being written.
 
 1. The prompt from the Generate dialog is sent as the first message of the workflow's **design session**.
 2. The design agent reads the skill, breaks the request into steps, and registers them as **task templates** — a dependency graph, each step declaring which steps must finish before it.

@@ -4,10 +4,12 @@ Holds the Workflow read/update/delete operations, the multi-collaborator
 ``execute`` orchestration (resolve workflow → resolve skill → create a
 WorkflowExecution and copy the published task templates into it), and the
 workflow's **design session** — the chat its task templates are produced and
-refined in. That chat has no record of its own, so it is identified by its
-workflow and served here through :meth:`WorkflowService.get_messages` and
-:meth:`WorkflowService.resolve_agent`, mirroring how
-``services/workflow_execution.py`` serves an execution's workflow session.
+refined in. It is identified by its workflow and served here through
+:meth:`WorkflowService.get_messages`, :meth:`WorkflowService.send_design_input`
+and :meth:`WorkflowService.authorize_design_stream`, mirroring how
+``services/workflow_execution.py`` serves an execution's workflow session; its
+turns are run by the session runner (:mod:`services.session_runner`), with the
+agent :func:`skill_agent` resolves.
 Like a workflow session, a design session is shared: every ``developer`` in the
 tenant may read and drive it, every ``reviewer`` may also read it, and each
 message is attributed to the user who actually sent it. Sharing follows from
@@ -29,16 +31,19 @@ import logging
 import secrets
 import uuid
 from collections.abc import Collection, Sequence
-from typing import Any
 
-from ag_ui_adk import ADKAgent, adk_events_to_messages
+from ag_ui_adk import ADKAgent
 from google.adk.sessions import BaseSessionService, Session
-from google.adk.sessions.base_session_service import GetSessionConfig
 
 from infrastructure.agent import AgentKind, AgentRegistry, tenant_app_name
 from infrastructure.llm_settings import LlmSettingsResolver
 from infrastructure.skill_manager import SkillManager
 from infrastructure.tool_mocks import snapshot_mock
+from models.execution_session import (
+    ExecutionSession,
+    SessionHistory,
+    SessionInputCreate,
+)
 from models.mcp_tool_mock import MCPToolMock
 from models.message_meta import MessageScope
 from models.user import Role, User, has_any_role
@@ -64,6 +69,7 @@ from repositories.exceptions import (
     ForbiddenError,
     ForeignKeyViolationError,
     NotFoundError,
+    SessionRunInProgressError,
     SkillNotReadyError,
     WorkflowNotDeactivatableError,
     WorkflowNotModifiedError,
@@ -73,6 +79,7 @@ from repositories.execution_session import ExecutionSessionRepository
 from repositories.mcp_tool_mock import MCPToolMockRepository
 from repositories.message_meta import MessageMetaRepository
 from repositories.query import FilterSpec, SortSpec
+from repositories.session_stream import SessionStreamRepository
 from repositories.workflow import WorkflowRepository
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_published_version import WorkflowPublishedVersionRepository
@@ -81,9 +88,14 @@ from repositories.workflow_task_template import (
     MAX_TASK_TEMPLATES,
     WorkflowTaskTemplateRepository,
 )
-from services import session_attribution
 from services.execution_branching import assign_runnable_tasks
-from services.session_inputs import EXECUTION_KICKOFF_PROMPT, SessionInput
+from services.session_history import read_session_history
+from services.session_inputs import (
+    EXECUTION_KICKOFF_PROMPT,
+    SessionInput,
+    WaitingCall,
+    input_from_request,
+)
 from services.session_queue import queue_input
 
 logger = logging.getLogger(__name__)
@@ -240,8 +252,7 @@ class WorkflowService:
         versions: WorkflowPublishedVersionRepository,
         meta: MessageMetaRepository,
         mocks: MCPToolMockRepository,
-        skills_store: SkillManager,
-        registry: AgentRegistry,
+        stream: SessionStreamRepository,
         llms: LlmSettingsResolver,
         session_service: BaseSessionService,
         app_name: str,
@@ -265,8 +276,8 @@ class WorkflowService:
                 attribution for the shared design session.
             mocks: Repository providing MCPToolMock persistence, read at execute
                 time to snapshot the mocks a draft run applies.
-            skills_store: Store locating a skill revision's directory on disk.
-            registry: Registry resolving ADK agents per skill revision and kind.
+            stream: Repository holding the design session's streamed events,
+                read for the cursor its history hands a viewer.
             llms: Resolver of the LLM the workflow's tenant runs its agents on.
             session_service: ADK session store holding the design chat history.
             app_name: ADK application name keying sessions in the store.
@@ -280,8 +291,7 @@ class WorkflowService:
         self._versions = versions
         self._meta = meta
         self._mocks = mocks
-        self._skills_store = skills_store
-        self._registry = registry
+        self._stream = stream
         self._llms = llms
         self._session_service = session_service
         self._app_name = app_name
@@ -362,10 +372,9 @@ class WorkflowService:
         ``get_for_design`` reaches this after fetching through the ordinary,
         tenant-scoped repository for every caller except one: a platform-scoped
         super_admin who has selected "All tenants" reaches ``get_messages``
-        through ``WorkflowReadServiceDep`` instead (``GET
-        /workflows/{id}/messages`` only -- ``POST /workflows/{id}/agent``'s
-        ``resolve_agent`` always stays on the strict, tenant-scoped
-        ``WorkflowServiceDep``). In that read-only, all-tenants mode
+        and ``authorize_design_stream`` with no tenant filter (``GET`` only --
+        ``POST /workflows/{id}/input``'s ``send_design_input`` is refused the
+        all-tenants scope, as every write is). In that read-only, all-tenants mode
         ``tenant_id`` is unfiltered, so another tenant's workflow resolves
         instead of 404ing, and the checks below are the *only* thing standing
         between an unrelated caller and another tenant's design session --
@@ -421,67 +430,6 @@ class WorkflowService:
         self._assert_design_access(workflow, caller, caller_roles, write=write)
         return workflow
 
-    async def resolve_agent(
-        self, workflow_id: str, *, caller: User, caller_roles: Collection[str]
-    ) -> tuple[ADKAgent, Workflow]:
-        """Resolve the design agent bound to a workflow's design session.
-
-        Mirrors ``WorkflowExecutionService.resolve_agent``: the skill revision
-        pinned on the record is loaded from the shared store, falling back to
-        the skill's current revision (loudly) when the pinned directory is
-        gone, and the agent is resolved with :attr:`AgentKind.design` so the
-        chat runs under the interactive design instruction and toolset.
-
-        Args:
-            workflow_id: Identifier of the workflow whose agent to resolve.
-            caller: The authenticated user driving the agent run.
-            caller_roles: The caller's effective roles, including any inherited
-                from their groups.
-
-        Returns:
-            An ``(agent, workflow)`` tuple.
-
-        Raises:
-            NotFoundError: If no workflow exists with the given ID.
-            ForbiddenError: If the caller is neither a developer, a super admin,
-                nor the workflow's creator.
-            SkillNotReadyError: If neither the pinned revision nor the skill's
-                current revision is present in the store.
-        """
-        workflow = await self.get_for_design(
-            workflow_id, caller=caller, caller_roles=caller_roles
-        )
-        skill = await self._skills.get(workflow.agent_skill_id)
-        if skill is None:
-            raise SkillNotReadyError(workflow.agent_skill_id)
-
-        commit_sha = workflow.agent_skill_commit_sha
-        skill_dir = self._skills_store.skill_dir(skill, commit_sha)
-        if not skill_dir.exists():
-            logger.warning(
-                "Skill revision %s of skill %s is missing from the store; "
-                "falling back to its current revision %s.",
-                commit_sha,
-                skill.id,
-                skill.commit_sha,
-            )
-            if skill.commit_sha is None:
-                raise SkillNotReadyError(skill.id)
-            commit_sha = skill.commit_sha
-            skill_dir = self._skills_store.skill_dir(skill, commit_sha)
-            if not skill_dir.exists():
-                raise SkillNotReadyError(skill.id)
-
-        agent = self._registry.get(
-            workflow.agent_skill_id,
-            commit_sha,
-            skill_dir,
-            tenant_id=workflow.tenant_id,
-            llm=await self._llms.resolve(workflow.tenant_id),
-            kind=AgentKind.design,
-        )
-        return agent, workflow
-
     async def _adk_session(self, workflow: Workflow) -> Session | None:
         """Return the ADK session holding a workflow's design session chat.
 
@@ -508,40 +456,31 @@ class WorkflowService:
         *,
         caller: User,
         caller_roles: Collection[str],
-        if_none_match: str | None = None,
-    ) -> tuple[str | None, builtins.list[dict[str, Any]] | None]:
-        """Return the chat history of a workflow's design session, with its ETag.
+    ) -> SessionHistory:
+        """Return the design session's chat history and the cursor to stream it from.
 
         The history is keyed by the session's owner (``created_by``), so every
         developer sees the one shared conversation. Each message carries the
         ``senderUserId`` recorded for it, letting the UI show who said what;
-        agent messages and the unattended background generation run's messages
-        have none and fall back in the UI. ``workflowTaskId`` is always ``None``
-        here — a design session edits task *templates*, not the status-ful tasks
-        a run works through — but is still emitted so the payload shape matches
-        the workflow-execution messages endpoint and the frontend chat
-        components can be reused unchanged.
-
-        The chat is polled, and rebuilding it means loading every ADK event, so
-        the history comes with a weak ETag built from what it is made of: the
-        session's ``last_update_time`` (moved by every appended event) and the
-        fingerprint of its MessageMeta rows (sender attribution lands after the
-        run's last event). Both are read without loading any event, and before
-        the history itself, so a write landing in between can only leave the
-        ETag older than the body -- which the next poll re-reads -- never newer.
+        agent messages and the generation run's messages have none and fall
+        back in the UI. ``workflowTaskId`` is always ``None`` here -- a design
+        session edits task *templates*, not the status-ful tasks a run works
+        through -- but is still emitted so the payload shape matches the
+        workflow-execution messages endpoint and the frontend chat components
+        can be reused unchanged. A turn under way is left to the stream, and
+        its message shown as pending -- see
+        :func:`services.session_history.read_session_history`.
 
         Args:
             workflow_id: Identifier of the workflow whose messages to fetch.
             caller: The authenticated user requesting the history.
             caller_roles: The caller's effective roles, including any inherited
                 from their groups.
-            if_none_match: The ETag the caller already holds, if any.
 
         Returns:
-            ``(etag, messages)``, the messages as plain JSON-serializable dicts.
-            ``messages`` is ``None`` when ``if_none_match`` still matches, and
-            ``etag`` is ``None`` (with an empty list) when the ADK session does
-            not exist yet.
+            The messages, as plain JSON-serializable dicts, and the stream
+            cursor. Empty, at cursor ``0``, when the ADK session does not exist
+            yet.
 
         Raises:
             NotFoundError: If no workflow exists with the given ID.
@@ -551,82 +490,91 @@ class WorkflowService:
         workflow = await self.get_for_design(
             workflow_id, caller=caller, caller_roles=caller_roles, write=False
         )
-        header = await self._session_service.get_session(
-            app_name=tenant_app_name(self._app_name, workflow.tenant_id),
-            user_id=workflow.created_by,
+        return await read_session_history(
             session_id=workflow.session_id,
-            config=GetSessionConfig(num_recent_events=0),
-        )
-        if header is None:
-            return None, []
-        scope = MessageScope.design_session(workflow_id)
-        count, latest = await self._meta.version_for_session(scope)
-        etag = f'W/"{header.last_update_time}:{count}:{latest}"'
-        if if_none_match == etag:
-            return etag, None
-        session = await self._adk_session(workflow)
-        if session is None:
-            return None, []
-        meta = await self._meta.meta_for_session(scope)
-        return etag, session_attribution.merge_message_meta(
-            adk_events_to_messages(session.events), meta
+            row=await self._sessions.get(workflow.session_id),
+            stream=self._stream,
+            meta=self._meta,
+            scope=MessageScope.design_session(workflow_id),
+            load_session=lambda: self._adk_session(workflow),
         )
 
-    async def attributable_keys(self, workflow_id: str) -> set[str]:
-        """Return the correlation keys of the design session's attributable events.
+    async def authorize_design_stream(
+        self, workflow_id: str, *, caller: User, caller_roles: Collection[str]
+    ) -> str:
+        """Check the caller may watch the design session's stream, before it is opened.
 
-        Snapshotting this set before an agent run lets the router attribute
-        whatever appears afterwards to the user who drove the run — see
-        :func:`services.session_attribution.attributable_keys`. Returns an empty
-        set when the ADK session does not exist yet (before the first run).
-
-        Called only after :meth:`resolve_agent` has already authorized the
-        caller, so it deliberately skips the design-access check.
-
-        Args:
-            workflow_id: Identifier of the workflow whose events to read.
+        Read access, like the history: a reviewer may watch the design being
+        written without being able to drive it.
 
         Returns:
-            The set of correlation keys (event ids and tool_call_ids)
-            representing attributable events already present in the design
-            session.
+            The design session's id, to stream.
 
         Raises:
             NotFoundError: If no workflow exists with the given ID.
+            ForbiddenError: If the caller is none of developer, reviewer,
+                super admin, or the workflow's creator.
         """
-        workflow = await self.get(workflow_id)
-        return session_attribution.attributable_keys(await self._adk_session(workflow))
+        workflow = await self.get_for_design(
+            workflow_id, caller=caller, caller_roles=caller_roles, write=False
+        )
+        return workflow.session_id
 
-    async def record_new_senders(
-        self, workflow_id: str, prior_keys: set[str], sender_user_id: str
-    ) -> None:
-        """Attribute the design session's new events to ``sender_user_id``.
+    async def send_design_input(
+        self,
+        workflow_id: str,
+        data: SessionInputCreate,
+        *,
+        caller: User,
+        caller_roles: Collection[str],
+    ) -> ExecutionSession:
+        """Queue a person's input for the design session's next turn, which the server runs.
 
-        Everything the session gained since ``prior_keys`` was snapshotted was
-        produced by the current user, so it is recorded against them — see
-        :func:`services.session_attribution.record_new_senders` for the
-        read-then-diff rules. Does nothing when the ADK session does not exist.
-
-        Like :meth:`attributable_keys`, this runs after the caller was
-        authorized by :meth:`resolve_agent`, so it skips the access check.
+        Driving the chat is developer work (see :meth:`_assert_design_access`).
+        The turn runs with the sender's own authority, so the design agent's
+        tools see only what the sender may see, and its messages are
+        attributed to them in the shared chat.
 
         Args:
-            workflow_id: Identifier of the workflow that was run.
-            prior_keys: The attributable keys present before the run.
-            sender_user_id: The user who sent the new messages.
+            workflow_id: Identifier of the workflow whose design session to drive.
+            data: A chat message, or the answer to a form the session waits on.
+            caller: The authenticated user sending it.
+            caller_roles: The caller's effective roles.
+
+        Returns:
+            The design session, now ``queued``.
 
         Raises:
             NotFoundError: If no workflow exists with the given ID.
-            ForeignKeyViolationError: If ``sender_user_id`` does not match a user.
+            ForbiddenError: If the caller may not drive the design session.
+            SessionInputValidationError: If the input is empty, or answers a
+                form the session is not waiting on.
+            SessionRunInProgressError: If the session already has a turn queued
+                or running -- the generation run included.
+            LlmNotConfiguredError: If the tenant has no LLM to run the turn on.
         """
-        workflow = await self.get(workflow_id)
-        await session_attribution.record_new_senders(
-            self._meta,
-            MessageScope.design_session(workflow_id),
-            await self._adk_session(workflow),
-            prior_keys,
-            sender_user_id,
+        workflow = await self.get_for_design(
+            workflow_id, caller=caller, caller_roles=caller_roles
         )
+        # Read before anything commits: a commit on the request's database
+        # session expires the loaded workflow.
+        session_id = workflow.session_id
+        caller_id = caller.id
+        await self._llms.ensure_configured(workflow.tenant_id)
+        row = await self._sessions.ensure_design(
+            workflow_id=workflow_id, session_id=session_id, user_id=caller_id
+        )
+        session_input = input_from_request(
+            data, [WaitingCall.model_validate(c) for c in row.waiting_on], caller_id
+        )
+        if not await queue_input(
+            self._sessions, session_id, session_input, user_id=caller_id
+        ):
+            raise SessionRunInProgressError(session_id)
+        queued = await self._sessions.get(session_id)
+        if queued is None:  # pragma: no cover - ensured above
+            raise NotFoundError("DesignSession", session_id)
+        return queued
 
     async def list(
         self,
@@ -1400,3 +1348,75 @@ class WorkflowService:
         return await self._workflows.set_status(
             workflow_id, WorkflowStatus.draft, user_id=user_id
         )
+
+
+async def skill_agent(
+    skill_id: str,
+    commit_sha: str | None,
+    tenant_id: str,
+    *,
+    kind: AgentKind,
+    skills: AgentSkillRepository,
+    skills_store: SkillManager,
+    registry: AgentRegistry,
+    llms: LlmSettingsResolver,
+) -> ADKAgent:
+    """Resolve the agent that runs on a pinned revision of a skill.
+
+    Shared by a workflow's design session and a run's sessions. With no
+    revision pinned (runs created before the store was revisioned), the
+    skill's current one is used. When the pinned revision's directory is gone
+    (a wiped volume, or a prune that outran an insert), the skill's current
+    revision is the only code left to run, so it falls back to that rather
+    than stranding the conversation -- loudly, because it is not the code the
+    conversation started with.
+
+    Args:
+        skill_id: The skill to run.
+        commit_sha: The revision pinned on the workflow or run, if any.
+        tenant_id: The tenant whose LLM the agent runs on.
+        kind: The agent to resolve: the instruction and toolset.
+        skills: Repository holding the skill, scoped to its tenant.
+        skills_store: Store locating a skill revision's directory on disk.
+        registry: Registry resolving ADK agents per skill revision and kind.
+        llms: Resolver of the LLM the tenant runs its agents on.
+
+    Returns:
+        The agent.
+
+    Raises:
+        SkillNotReadyError: If neither the pinned revision nor the skill's
+            current revision is present in the store.
+        LlmNotConfiguredError: If the tenant has no LLM to run it on.
+    """
+    skill = await skills.get(skill_id)
+    if skill is None:
+        raise SkillNotReadyError(skill_id)
+
+    commit_sha = commit_sha or skill.commit_sha
+    if commit_sha is None:
+        raise SkillNotReadyError(skill.id)
+    skill_dir = skills_store.skill_dir(skill, commit_sha)
+    if not skill_dir.exists():
+        logger.warning(
+            "Skill revision %s of skill %s is missing from the store; "
+            "falling back to its current revision %s.",
+            commit_sha,
+            skill.id,
+            skill.commit_sha,
+        )
+        if skill.commit_sha is None:
+            raise SkillNotReadyError(skill.id)
+        commit_sha = skill.commit_sha
+        skill_dir = skills_store.skill_dir(skill, commit_sha)
+        if not skill_dir.exists():
+            raise SkillNotReadyError(skill.id)
+
+    return registry.get(
+        skill_id,
+        commit_sha,
+        skill_dir,
+        tenant_id=tenant_id,
+        llm=await llms.resolve(tenant_id),
+        kind=kind,
+    )

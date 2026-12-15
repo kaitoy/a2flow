@@ -47,4 +47,4 @@ sidebar_position: 2
 | **所有租户**（超级管理员） | 所有租户 | ❌ 403 | 所有租户 | ❌ 403 |
 | 未选择（超级管理员） | ❌ 403 | ❌ 403 | ❌ 403 | ❌ 403 |
 
-“聊天历史记录”指 `GET /workflows/{id}/messages` 和 `GET /workflow-executions/{id}/messages`，因此超级管理员在审查其他租户的工作流或运行时，也能读取其中的对话。*驱动*这些聊天的代理端点（`POST .../agent`）属于写入操作，始终要求选择一个具体的租户。在所有租户的选择下，工作流 ID 的解析不受租户限制，因此设计会话自身的角色检查在这里代替了租户边界。请参阅[设计会话](./authorization.md#design-session-access)。
+“聊天历史记录”指 `GET /workflows/{id}/messages` 和 `GET /workflow-executions/{id}/messages`，因此超级管理员在审查其他租户的工作流或运行时，也能读取其中的对话。向其中任一聊天发送消息都属于写入操作，始终要求选择一个具体的租户。在所有租户的选择下，工作流 ID 的解析不受租户限制，因此设计会话自身的角色检查在这里代替了租户边界。请参阅[设计会话](./authorization.md#design-session-access)。

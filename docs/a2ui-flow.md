@@ -234,7 +234,7 @@ Button click
 
 The `render_a2ui` tool call ID used above is captured by `onToolCallEndEvent` during the previous turn and stored in `pendingRenderCalls` in `chatSlice`.
 
-That is the design session's path, where the browser drives the run. In a workflow session the browser posts only `{ toolCallId, content }` to `POST /workflow-executions/{id}/sessions/{sid}/input` (`useExecutionSessionChat`), and the session runner builds the same carrier and tool message server-side (`build_messages` in `backend/services/session_inputs.py`) — acknowledging every other open `render_a2ui` call with `{"status":"rendered"}` exactly as `buildRenderAckMessages` does.
+That is the general chat's path, where the browser drives the run. In a workflow session or a design session the browser posts only `{ toolCallId, content }` to the session's input endpoint — `POST /workflow-executions/{id}/sessions/{sid}/input` (`useExecutionSessionChat`) or `POST /workflows/{id}/input` (`useDesignSessionChat`) — and the session runner builds the same carrier and tool message server-side (`build_messages` in `backend/services/session_inputs.py`) — acknowledging every other open `render_a2ui` call with `{"status":"rendered"}` exactly as `buildRenderAckMessages` does.
 
 ### Why the tool result is JSON, and why it carries the whole data model
 
@@ -270,7 +270,7 @@ the surface is acted on, and AG-UI state only travels with a run.
 `ADKAgent._extract_tool_results` resolves a tool result's **function name** by scanning
 `RunAgentInput.messages` for the assistant message that issued the call, and falls back to the
 literal string `"unknown"` when it finds none. Every send builds a fresh `HttpAgent`
-(`createChatAgent` / `createDesignSessionAgent`), whose message
+(`createChatAgent`), whose message
 list starts empty — so a request that carried only the tool results made ADK persist
 `FunctionResponse(name="unknown")`, and Gemini rejected the whole request with
 `400 INVALID_ARGUMENT`, because no function by that name had been declared. The failure is

@@ -14,7 +14,7 @@ Con una skill sin revisión publicada no se puede generar ni ejecutar nada. Lo q
 
 ## La ejecución de diseño {#the-design-run}
 
-Al generar, el flujo de trabajo se registra de inmediato y el trabajo de diseño se hace en segundo plano. Es una ejecución completa del agente contra un LLM, así que el registro se actualiza solo mientras avanza el trabajo, sin mantener una pantalla abierta para ello.
+Al generar, el flujo de trabajo se registra de inmediato y el trabajo de diseño se hace en segundo plano. Es una ejecución completa del agente contra un LLM, así que el registro se actualiza solo mientras avanza el trabajo, sin mantener una pantalla abierta para ello. La ejecución es el primer turno de la sesión de diseño del flujo de trabajo, así que si abres el chat de diseño mientras está en curso, ves cómo se escriben las plantillas.
 
 1. El prompt del diálogo Generar se envía como primer mensaje de la **sesión de diseño** del flujo de trabajo.
 2. El agente de diseño lee la skill, divide la solicitud en pasos y los registra como **plantillas de tareas**: un grafo de dependencias en el que cada paso declara qué pasos deben terminar antes que él.

@@ -72,7 +72,7 @@ A2Flow tiene dos tipos de chat, y se controlan de dos formas distintas:
 
 ### Sesión de diseño {#design-session-access}
 
-El chat de diseño de un flujo de trabajo (`GET /workflows/{id}/messages`, `POST /workflows/{id}/agent`) se comparte por roles, no por participación en cada registro, para que un equipo pueda refinar un diseño en común.
+El chat de diseño de un flujo de trabajo se comparte por roles, no por participación en cada registro, para que un equipo pueda refinar un diseño en común.
 
 | Quién | Leer el historial | Dirigir el agente |
 |---|---|---|

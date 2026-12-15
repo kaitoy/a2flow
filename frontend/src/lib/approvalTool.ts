@@ -2,8 +2,8 @@ import type { Tool } from "@ag-ui/core";
 
 /**
  * Name of the client-side (frontend) tool the workflow agent calls to show
- * approve/reject controls in the chat. Declared to the agent via
- * {@link RENDER_APPROVAL_TOOL} so it surfaces as a long-running client tool.
+ * approve/reject controls in the chat. Defined by {@link RENDER_APPROVAL_TOOL},
+ * so it surfaces as a long-running client tool.
  */
 export const RENDER_APPROVAL_TOOL_NAME = "render_approval";
 
@@ -28,10 +28,10 @@ export interface ApprovalToolArgs {
 }
 
 /**
- * AG-UI frontend tool definition for rendering approve/reject controls. Passed
- * to `runAgent({ tools: [RENDER_APPROVAL_TOOL] })` so the agent can invoke it;
- * the call is handled on the client, which renders the controls and writes the
- * decision back via `PATCH /approvals/{id}`.
+ * AG-UI frontend tool definition for rendering approve/reject controls. The
+ * server offers it on every run it drives: `clientContract.test.ts` writes it
+ * into the backend's `client_contract.json`. The call is handled on the client,
+ * which renders the controls; the decision goes back via `PATCH /approvals/{id}`.
  */
 export const RENDER_APPROVAL_TOOL: Tool = {
   name: RENDER_APPROVAL_TOOL_NAME,

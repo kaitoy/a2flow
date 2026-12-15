@@ -41,6 +41,8 @@ from infrastructure.client_tools import (
     RENDER_A2UI_TOOL_NAME,
     RENDER_APPROVAL_TOOL_NAME,
 )
+from models.execution_session import SessionInputCreate
+from repositories.exceptions import SessionInputValidationError
 from services.session_attribution import RENDER_ACK_RESPONSE
 
 #: The first message of every run, sent on its initiator's behalf when the run
@@ -56,6 +58,13 @@ RECOVERY_PROMPT = (
     "list_workflow_tasks to see where the run stands, then continue."
 )
 
+#: The recovery prompt of a design session, whose agent works on task templates
+#: rather than tasks.
+DESIGN_RECOVERY_PROMPT = (
+    "The previous turn was interrupted before it finished. Call "
+    "list_task_templates to see where the design stands, then continue."
+)
+
 
 class SessionInput(BaseModel):
     """The one piece of input queued on a session for its next server-driven turn.
@@ -69,8 +78,12 @@ class SessionInput(BaseModel):
             message, but never followed by another such note
             (:func:`services.session_settle.settle_turn`); ``scheduled``
             wakes a session whose ``wait_until`` time has come, telling it so
-            in ``text``.
-        text: The user message, for ``message``.
+            in ``text``; ``generation`` sends ``text``, the request a workflow
+            was generated from, as the first message of its design session,
+            and finishes the generation once the turn ends
+            (:func:`services.workflow_design.finish_workflow_generation`).
+        text: The user message, for ``message`` and ``generation``; for
+            ``recovery``, a prompt to send instead of :data:`RECOVERY_PROMPT`.
         tool_call_id: The paused call being answered, for ``tool_result``.
         content: The answer, for ``tool_result``.
         sender_id: Who the turn's new messages are attributed to in the shared
@@ -81,7 +94,9 @@ class SessionInput(BaseModel):
             approval decision, which resumes the run on the initiator's behalf.
     """
 
-    kind: Literal["message", "tool_result", "recovery", "assigned", "scheduled"]
+    kind: Literal[
+        "message", "tool_result", "recovery", "assigned", "scheduled", "generation"
+    ]
     text: str | None = None
     tool_call_id: str | None = None
     content: str | None = None
@@ -102,6 +117,73 @@ class WaitingCall(BaseModel):
     tool_call_id: str
     name: str
     approval_id: str | None = None
+
+
+def input_from_request(
+    data: SessionInputCreate, waiting_on: Sequence[WaitingCall], sender_id: str
+) -> SessionInput:
+    """Turn what a person sent to a session into the input its next turn runs on.
+
+    The turn acts with the sender's own authority, and its messages are
+    attributed to them. Checks only what every session kind requires; who may
+    send it, and when, is the caller's to check.
+
+    Args:
+        data: A chat message, or the answer to a form the session waits on.
+        waiting_on: The calls the session's last turn left unanswered.
+        sender_id: The person sending it.
+
+    Returns:
+        A ``tool_result`` for a form's answer, a ``message`` otherwise.
+
+    Raises:
+        SessionInputValidationError: If the message is empty, or the answer is
+            for a form the session is not waiting on.
+    """
+    if data.a2ui_action is not None:
+        if not any(
+            c.tool_call_id == data.a2ui_action.tool_call_id
+            and c.name == RENDER_A2UI_TOOL_NAME
+            for c in waiting_on
+        ):
+            raise SessionInputValidationError("the session is not waiting on that form")
+        return SessionInput(
+            kind="tool_result",
+            tool_call_id=data.a2ui_action.tool_call_id,
+            content=data.a2ui_action.content,
+            sender_id=sender_id,
+            acting_user_id=sender_id,
+        )
+    text = (data.message or "").strip()
+    if not text:
+        raise SessionInputValidationError("the message is empty")
+    return SessionInput(
+        kind="message", text=text, sender_id=sender_id, acting_user_id=sender_id
+    )
+
+
+def remaining_calls(
+    previous: Sequence[WaitingCall],
+    session_input: SessionInput,
+    events: Iterable[BaseEvent],
+) -> list[WaitingCall]:
+    """Return what a session waits on once a turn on ``session_input`` has run.
+
+    What it waited on before, minus what the turn answered
+    (:func:`answered_calls`), plus the client-tool calls the turn left open.
+
+    Args:
+        previous: The calls the session waited on before the turn.
+        session_input: The input the turn ran on.
+        events: The AG-UI events the turn produced.
+
+    Returns:
+        The calls still open.
+    """
+    answered = set(answered_calls(previous, session_input))
+    return [
+        c for c in previous if c.tool_call_id not in answered
+    ] + waiting_on_from_events(events)
 
 
 def answered_calls(
@@ -179,7 +261,9 @@ def build_messages(
             )
             for call_id, _, content in results
         )
-    text = RECOVERY_PROMPT if session_input.kind == "recovery" else session_input.text
+    text = session_input.text
+    if session_input.kind == "recovery":
+        text = text or RECOVERY_PROMPT
     if text:
         messages.append(UserMessage(id=str(uuid.uuid4()), role="user", content=text))
     return messages

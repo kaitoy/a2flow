@@ -14,7 +14,7 @@ Une compétence sans révision publiée ne permet ni de générer un workflow, n
 
 ## L'exécution de conception {#the-design-run}
 
-La génération enregistre aussitôt le workflow et effectue le travail de conception en arrière-plan. Il s'agit d'une véritable exécution d'agent qui interroge un LLM : l'enregistrement s'actualise donc de lui-même au fil du travail, sans monopoliser un écran.
+La génération enregistre aussitôt le workflow et effectue le travail de conception en arrière-plan. Il s'agit d'une véritable exécution d'agent qui interroge un LLM : l'enregistrement s'actualise donc de lui-même au fil du travail, sans monopoliser un écran. Cette exécution est le premier tour de la session de conception du workflow : ouvrir la discussion de conception pendant qu'elle se déroule montre les modèles en train de s'écrire.
 
 1. Le prompt saisi dans la boîte de dialogue Générer est envoyé comme premier message de la **session de conception** du workflow.
 2. L'agent de conception lit la compétence, décompose la demande en étapes et les enregistre sous forme de **modèles de tâches** : un graphe de dépendances dans lequel chaque étape déclare celles qui doivent se terminer avant elle.

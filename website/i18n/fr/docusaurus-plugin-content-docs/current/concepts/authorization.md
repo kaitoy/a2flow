@@ -72,7 +72,7 @@ A2Flow propose deux types de discussion, soumis à deux contrôles différents 
 
 ### Session de conception {#design-session-access}
 
-La discussion de conception d'un workflow (`GET /workflows/{id}/messages`, `POST /workflows/{id}/agent`) est partagée selon les rôles et non selon une participation propre à chaque enregistrement, afin qu'une équipe puisse affiner une conception ensemble.
+La discussion de conception d'un workflow est partagée selon les rôles et non selon une participation propre à chaque enregistrement, afin qu'une équipe puisse affiner une conception ensemble.
 
 | Qui | Lire l'historique | Piloter l'agent |
 |---|---|---|

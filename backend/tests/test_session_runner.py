@@ -28,7 +28,9 @@ from ag_ui.core import (
     ToolMessage,
     UserMessage,
 )
+from google.adk.events.event import Event
 from google.adk.sessions import InMemorySessionService
+from google.genai import types
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel import select
@@ -42,6 +44,7 @@ from infrastructure.workflow_task_tools import update_workflow_task, wait_until
 from models.approval import Approval, ApprovalStatus
 from models.execution_session import ExecutionSession, ExecutionSessionStatus
 from models.mcp_server import MCPServer, McpTransport
+from models.message_meta import MessageMeta
 from models.notification import Notification, NotificationType
 from models.tenant import LlmMode
 from models.user import SYSTEM_USER_ID
@@ -264,6 +267,46 @@ async def test_a_turn_cut_off_mid_run_is_resumed_with_the_recovery_prompt(
     assert [m.content for m in sent.messages if isinstance(m, UserMessage)] == [
         RECOVERY_PROMPT
     ]
+
+
+async def test_a_cut_off_turn_keeps_its_sender_on_what_it_appended(
+    runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
+    real_session_service: InMemorySessionService,
+) -> None:
+    """Senders are recorded when a turn ends; one cut off has them recorded on recovery."""
+    client, engine, runner, registry = runner_env
+    execution = await _execute(client)
+    key = {
+        "app_name": tenant_app_name(APP_NAME, DEFAULT_TEST_TENANT_ID),
+        "user_id": execution["initiatorId"],
+        "session_id": execution["sessionId"],
+    }
+    # The kickoff turn got as far as persisting its message before its process died.
+    session = await real_session_service.create_session(**key)
+    kickoff = Event(
+        author="user",
+        content=types.Content(role="user", parts=[types.Part(text="kickoff")]),
+    )
+    await real_session_service.append_event(session, kickoff)
+    async with AsyncSession(engine) as db:
+        row = await db.get(ExecutionSession, execution["sessionId"])
+        assert row is not None
+        row.status = ExecutionSessionStatus.running
+        row.active_run_id = "cut-off-run"
+        row.run_event_index = 0
+        db.add(row)
+        await db.commit()
+    registry.get.return_value = ScriptedAgent()
+
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    async with AsyncSession(engine) as db:
+        senders = {
+            m.adk_event_id: m.sender_user_id
+            for m in (await db.exec(select(MessageMeta))).all()
+            if m.sender_user_id is not None
+        }
+    assert senders == {kickoff.id: execution["initiatorId"]}
 
 
 async def test_a_session_someone_else_is_running_is_left_alone(

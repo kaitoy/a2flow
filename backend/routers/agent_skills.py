@@ -101,7 +101,6 @@ async def pull_agent_skill(
 async def generate_workflow(
     skill_id: str,
     body: GenerateWorkflowRequest,
-    background: BackgroundTasks,
     service: WorkflowDesignServiceDep,
     generation_job: WorkflowGenerationJobDep,
     user_id: CurrentUserIdDep,
@@ -110,9 +109,11 @@ async def generate_workflow(
     """Generate a draft Workflow from this skill ("Generate workflow").
 
     Registers the workflow (``status: "generating"``) and its design session
-    immediately, then breaks ``prompt`` into the workflow's task templates in a
-    background agent run rather than holding the request open for an LLM
-    round trip. The outcome lands on the row, which the admin UI polls:
+    immediately, then queues ``prompt`` as the design session's first message:
+    the server breaks it into the workflow's task templates in an agent run of
+    its own, which the design chat shows live, rather than holding the request
+    open for an LLM round trip. The outcome lands on the row, which the admin
+    UI polls:
     success leaves a ``draft`` with templates and a summarized description,
     failure leaves ``failed`` with the reason — the design chat stays usable
     to fix the task templates by hand. Requires the skill to have a published revision
@@ -127,7 +128,9 @@ async def generate_workflow(
         user_id=user_id,
         knowledge_base_ids=body.knowledge_base_ids,
     )
-    background.add_task(generation_job, workflow.id, body.prompt, user_id=user_id)
+    await generation_job(
+        workflow.id, body.prompt, session_id=workflow.session_id, user_id=user_id
+    )
     return ApiResponse(meta=meta, data=await service.to_read(workflow))
 
 

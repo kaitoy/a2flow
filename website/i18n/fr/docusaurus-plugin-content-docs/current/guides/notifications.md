@@ -17,7 +17,7 @@ Une **icône en forme de cloche** se trouve dans la barre d'outils supérieure, 
 | Type | Déclenché lorsque | Destinataire |
 |---|---|---|
 | brouillon prêt | L'exécution de conception en arrière-plan de [Générer un workflow](./workflows.md#generating-a-workflow) s'est terminée et les modèles de tâches du brouillon sont prêts à être examinés. | La personne qui a lancé la génération |
-| génération échouée | Cette même exécution de conception a échoué. Elle se déroule sans surveillance, sans aucun client connecté : c'est donc ainsi que vous l'apprenez. Le motif figure sur la page de détail du workflow et dans sa discussion de conception. | La personne qui a lancé la génération |
+| génération échouée | Cette même exécution de conception a échoué. Elle se déroule sans surveillance, que quelqu'un ait ou non sa discussion de conception ouverte : c'est donc ainsi que vous l'apprenez. Le motif figure sur la page de détail du workflow et dans sa discussion de conception. | La personne qui a lancé la génération |
 | demande d'approbation | L'agent demande une décision en cours d'exécution et attend. | L'[approbateur désigné](./approvals.md#human-approval) — une notification par membre éligible lorsque la destination est un groupe |
 | exécution terminée | Toutes les tâches d'une exécution ont atteint un état final. Déclenché une seule fois par exécution. | La personne qui a lancé l'exécution |
 | demande de saisie | Une tâche dont le serveur MCP demandera des [confirmations](./workflow-executions.md#mcp-server-confirmations) est sur le point de démarrer, et l'exécution attend que vous la repreniez depuis la discussion. | La personne qui a lancé l'exécution |
