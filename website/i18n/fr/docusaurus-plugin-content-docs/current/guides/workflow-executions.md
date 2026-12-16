@@ -48,10 +48,11 @@ La discussion d'une exécution est **partagée par ses participants** ; elle n'
 |---|---|
 | L'**initiateur** qui a lancé l'exécution | Toute la conversation et la zone de saisie de la discussion |
 | Un **approbateur désigné** de l'une de ses [approbations](./approvals.md) | La même conversation et le même état : approuver reprend l'exécution d'origine au lieu d'en démarrer une nouvelle, vide. Son approbation est la seule chose sur laquelle il peut agir : un formulaire de saisie affiché par l'agent pour toute autre étape, ou une [confirmation demandée par un serveur MCP](#mcp-server-confirmations), est en lecture seule pour lui, avec la mention « En attente de la réponse de l'initiateur. » en dessous |
+| Toute personne à qui l'exécution a **demandé une saisie** (voir [Demandes de saisie](#input-requests)) | La même conversation, en lecture seule, quels que soient ses rôles. Elle répond au formulaire qui lui est adressé et, tant qu'il est ouvert, peut poser des questions à son sujet dans une [consultation](#consultations) |
 | Un **Administrateur** du tenant | Une visibilité en lecture seule |
 | Toute autre personne | Aucun accès |
 
-Lorsqu'une approbation est adressée à un **groupe**, chaque membre détenant le rôle Approbateur est participant : l'accès à la discussion suit donc la composition du groupe. Ajouter une personne à un groupe d'approbateurs lui ouvre toutes les exécutions pour lesquelles ce groupe a été sollicité, et l'en retirer les lui referme. C'est la conséquence directe de « n'importe quel membre peut trancher » : décider est ce que l'accès à la discussion doit rendre possible. Un membre qui ne détient pas le rôle Approbateur n'obtient rien de son appartenance au groupe.
+Lorsqu'une approbation est adressée à un **groupe**, chaque membre détenant le rôle Approbateur est participant : l'accès à la discussion suit donc la composition du groupe. Ajouter une personne à un groupe d'approbateurs lui ouvre toutes les exécutions pour lesquelles ce groupe a été sollicité, et l'en retirer les lui referme. C'est la conséquence directe de « n'importe quel membre peut trancher » : décider est ce que l'accès à la discussion doit rendre possible. Un membre qui ne détient pas le rôle Approbateur n'obtient rien de son appartenance au groupe. Il en va autrement d'un groupe à qui l'on demande une **saisie** : répondre n'exige aucun rôle, donc tous ses membres peuvent lire l'exécution.
 
 ### Avatars des expéditeurs {#sender-avatars}
 
@@ -71,7 +72,7 @@ Les deux sont liés dans les deux sens :
 
 Chaque participant qui suit l'exécution voit chaque réponse au fil de son écriture, quel que soit l'auteur du message qui l'a déclenchée, ainsi que les tours qu'A2Flow lance de lui-même, comme le lancement, la reprise après une approbation et la reprise d'une session qui attendait l'heure prévue. Quand une réponse commence (à un message que vous avez envoyé, où que vous soyez dans le fil, ou à celui de quelqu'un d'autre si vous êtes près du bas), le chat défile une seule fois pour placer le dernier message en haut de l'écran, et la réponse s'écrit dans l'espace libre en dessous ; l'affichage ne bouge pas pendant l'écriture, même quand la réponse dépasse le bas de l'écran. En dehors d'une réponse, l'affichage ne suit les nouveaux messages vers le bas que si vous êtes déjà près du bas, et il ne défile jamais pendant que vous lisez des messages plus haut. Quand un nouveau message arrive, ou qu'une réponse se termine, hors de vue sous l'écran, un bouton **Nouveaux messages plus bas** apparaît en bas du chat. Cliquez dessus pour aller au dernier message ; si la réponse est encore en cours d'écriture, l'affichage la suit ensuite jusqu'à la fin.
 
-Un message que vous envoyez attend l'agent : tant que celui-ci travaille encore sur un tour, le message est refusé et vous pouvez le renvoyer une fois la réponse terminée. Une session en attente d'approbation n'accepte aucun message, car c'est la décision d'approbation qui la fait avancer. Une question envoyée à ce moment-là va à une [consultation](#consultations).
+Un message que vous envoyez attend l'agent : tant que celui-ci travaille encore sur un tour, le message est refusé et vous pouvez le renvoyer une fois la réponse terminée. Une session en attente d'approbation n'accepte aucun message, car c'est la décision d'approbation qui la fait avancer ; une session qui attend la réponse de quelqu'un n'en accepte pas non plus. Une question envoyée à ce moment-là va à une [consultation](#consultations).
 
 La [session de conception](./workflows.md#adjusting-the-task-templates) est elle aussi une discussion partagée, avec les mêmes avatars. Elle est partagée par les Développeurs du tenant plutôt que par les participants d'une exécution, et elle s'actualise d'elle-même toutes les quelques secondes au lieu d'afficher les réponses des autres au fil de leur écriture.
 
@@ -83,7 +84,7 @@ Lorsque le graphe des tâches de l'exécution se ramifie, A2Flow peut répartir 
 |---|---|
 | **Principale** | La session dans laquelle l'exécution a démarré. Elle traite les jonctions et les tâches qui suivent une branche terminée |
 | **Branche 1**, **Branche 2**, … | Une session de branche, créée par bifurcation lorsqu'une branche est devenue prête alors que sa session était occupée |
-| **Consultation 1**, … | Une [consultation](#consultations), ouverte par une question posée pendant qu'une session attendait une approbation |
+| **Consultation 1**, … | Une [consultation](#consultations), ouverte par une question posée pendant qu'une session attendait une approbation ou une réponse |
 
 | État | Signification |
 |---|---|
@@ -91,6 +92,7 @@ Lorsque le graphe des tâches de l'exécution se ramifie, A2Flow peut répartir 
 | En cours d'exécution | L'agent travaille |
 | En attente d'une saisie | Un formulaire de saisie attend une réponse |
 | En attente d'approbation | Une approbation demandée par cette session n'a pas encore été décidée |
+| En attente de réponse | Un formulaire adressé à une autre personne que l'initiateur attend sa réponse (voir [Demandes de saisie](#input-requests)) |
 | En attente de l'initiateur | La tâche suivante [posera des questions à l'initiateur](#mcp-server-confirmations) pendant son exécution : elle attend donc qu'il la reprenne depuis la discussion |
 | Planifiée jusqu'à … | Une tâche doit attendre l'heure prévue ; la session reprend d'elle-même à l'heure affichée. Un message qui lui est envoyé la fait reprendre plus tôt |
 | Inactive | Rien à faire pour l'instant ; la session attend sa prochaine tâche |
@@ -103,20 +105,20 @@ La chronologie des tâches distingue elle aussi les sessions. Une tâche traité
 
 ### Consultations {#consultations}
 
-Une session en attente d'approbation n'accepte aucun message, mais la demande peut tout de même soulever des questions, par exemple ce que coûtera l'instance ou pourquoi cette cible a été choisie. Pendant l'attente de la session, une note au-dessus de la zone de saisie de la discussion indique qu'une question est adressée à une consultation.
+Une session en attente d'approbation, ou de la réponse à une [demande de saisie](#input-requests), n'accepte aucun message, mais la demande peut tout de même soulever des questions, par exemple ce que coûtera l'instance ou pourquoi cette cible a été choisie. Pendant l'attente de la session, une note au-dessus de la zone de saisie de la discussion indique qu'une question est adressée à une consultation.
 
 1. Saisissez la question dans la discussion de la session en attente et envoyez-la.
 2. Un onglet **Consultation** s'ouvre avec votre question, et l'agent y répond. Il part de tout ce que la session en attente savait jusqu'à la demande d'approbation, et peut aussi lire les [bases de connaissances](./knowledge-bases.md) liées au workflow. Il ne peut pas utiliser les outils des serveurs MCP : une question qui exige d'examiner à nouveau le système cible doit donc attendre que l'exécution se poursuive.
 3. Continuez à poser vos questions dans cet onglet. Toutes les personnes qui partagent la discussion peuvent y écrire : l'approbateur et la personne qui a lancé l'exécution peuvent donc aussi discuter de la demande entre eux. Chaque message indique qui l'a envoyé.
-4. Statuez sur l'approbation comme d'habitude. La décision clôt la consultation : son onglet passe à **Terminée** et n'accepte plus de messages.
+4. Statuez sur l'approbation, ou répondez au formulaire, comme d'habitude. Cela clôt la consultation : son onglet passe à **Terminée** et n'accepte plus de messages.
 
 | Une consultation | |
 |---|---|
 | Peut | Répondre à partir du contexte de la demande, des bases de connaissances liées, des tâches et approbations de l'exécution et des fichiers de la session |
-| Ne peut pas | Utiliser un outil de serveur MCP, modifier une tâche, demander une approbation, programmer une attente ou ajouter un fichier |
+| Ne peut pas | Utiliser un outil de serveur MCP, modifier une tâche, demander une approbation ou une saisie, programmer une attente ou ajouter un fichier |
 | Laisse derrière elle | Rien dans l'exécution. La session en attente ne voit jamais ce qui y a été dit ; la conversation reste lisible dans son onglet |
 
-Une autre question posée avant que la même approbation soit décidée va dans la même consultation.
+Une autre question posée avant que la même demande soit réglée va dans la même consultation.
 
 ### Réponses suggérées {#suggested-replies}
 
@@ -131,13 +133,33 @@ Lorsque l'agent s'arrête pour vous attendre (il a posé une question, demande u
 
 Les suggestions sont ce que l'agent suppose que vous écririez, et non un menu des seules réponses autorisées : une question à réponses fixes est posée à la place sous forme de choix dans le message. Cette rangée est propre à la session du workflow ; la session de conception n'en a pas.
 
+### Demandes de saisie {#input-requests}
+
+Les formulaires affichés par l'agent sont à remplir par l'initiateur. Lorsqu'une tâche a besoin d'une information que détient **une autre personne ou une autre équipe**, comme un code budgétaire du service financier, l'agent la leur demande. Indiquez à qui s'adresser en générant le workflow ou dans sa session de conception : la question devient une tâche à part entière.
+
+1. Lorsque l'exécution atteint la tâche, sa session affiche **En attente de réponse**, et la personne sollicitée reçoit une [notification](./notifications.md) `demande de saisie`.
+2. La notification ouvre la discussion de l'exécution. Le formulaire se trouve dans la discussion, et une note au-dessus de la zone de saisie nomme la demande.
+3. La personne remplit le formulaire et l'envoie. L'exécution reprend aussitôt, au nom de son initiateur, et son avatar apparaît à côté du formulaire.
+
+| | |
+|---|---|
+| **À qui s'adresser** | Tout utilisateur pouvant se connecter, ou un [groupe d'utilisateurs](./users-and-groups.md#user-groups) comptant au moins un tel membre. Aucun rôle n'est nécessaire, mais ils doivent porter les [étiquettes de contrôle d'accès](./tags.md#execution-and-approval-tags) de l'exécution |
+| **Qui répond** | La personne sollicitée, ou n'importe quel membre du groupe : la **première** réponse règle la demande. Personne d'autre ne le peut, pas même l'initiateur ou un Super administrateur ; ils voient sous le formulaire de qui la réponse est attendue |
+| **Ce qu'elle peut lire** | **Toute la discussion** de l'exécution, même après avoir répondu. Pour un groupe, cela inclut les membres ajoutés par la suite |
+| **Ce qu'elle ne peut pas faire** | Envoyer des messages à l'exécution, joindre des fichiers ou modifier ses tâches |
+| **Poser une question en retour** | Une question envoyée tant que le formulaire est ouvert va dans une [consultation](#consultations) |
+| **Je ne peux pas répondre** | Renvoie la demande avec un motif. L'agent s'adresse à quelqu'un d'autre, ou marque la tâche comme `échec` |
+| **Si personne ne répond** | L'exécution continue d'attendre. Il n'y a pas de délai |
+
+La réponse reste dans la discussion. Contrairement aux [approbations](./approvals.md#browsing-approvals), les demandes de saisie n'ont pas de liste à part.
+
 ### Confirmations d'un serveur MCP {#mcp-server-confirmations}
 
 Certains serveurs MCP s'arrêtent au milieu d'un appel d'outil pour demander quelque chose à une personne avant de continuer : Azure MCP Server, par exemple, demande un consentement avant chaque opération sur un secret Key Vault. Un tel outil est marqué comme **interrogeant l'initiateur** dans la conception du workflow : indiquez à l'agent de conception quel outil de quelle tâche pose des questions, lors de la génération du workflow ou dans sa session de conception. Un outil non marqué n'est pas autorisé à poser des questions, et son appel échoue au lieu d'attendre.
 
 Une tâche qui utilise un outil marqué attend l'initiateur de l'exécution avant de démarrer, pour qu'il soit présent lorsque les questions arrivent :
 
-1. Lorsque l'exécution atteint la tâche, sa session affiche **En attente de l'initiateur**, et l'initiateur reçoit une [notification](./notifications.md) `demande de saisie`. Aucun délai ne court entre-temps.
+1. Lorsque l'exécution atteint la tâche, sa session affiche **En attente de l'initiateur**, et l'initiateur reçoit une [notification](./notifications.md) `demande de confirmation`. Aucun délai ne court entre-temps.
 2. L'initiateur ouvre la discussion de l'exécution. Au-dessus de la zone de saisie, une note nomme la tâche, avec un bouton **Reprendre**. Les autres voient seulement que l'exécution attend l'initiateur.
 3. **Reprendre** envoie un message au nom de l'initiateur, et la tâche démarre. Saisir lui-même n'importe quel message produit le même effet.
 4. Chaque question apparaît dans la discussion sous forme de carte intitulée « *serveur* demande une confirmation », qui nomme l'outil en attente, avec un petit formulaire en dessous.
@@ -172,7 +194,7 @@ La lecture est limitée au texte. Une feuille de calcul, une image ou une archiv
 
 | | |
 |---|---|
-| **Qui peut joindre** | L'initiateur de l'exécution et ses approbateurs désignés, c'est-à-dire les personnes qui peuvent piloter l'exécution. Un Administrateur qui ne fait qu'observer ne peut pas joindre de fichier |
+| **Qui peut joindre** | L'initiateur de l'exécution et ses approbateurs désignés, c'est-à-dire les personnes qui peuvent piloter l'exécution. Un Administrateur qui ne fait qu'observer, ou une personne à qui l'on a demandé une saisie, ne peut pas joindre de fichier |
 | **Qui peut télécharger** | Toute personne pouvant lire la discussion, Administrateurs compris |
 | **Durée de conservation** | Celle de l'exécution. Supprimer l'exécution supprime ses fichiers |
 | **Limites de taille** | Définies pour chaque déploiement : voir [Configuration](../operations/configuration.md#session-files) |

@@ -19,9 +19,9 @@
     <p class="eyebrow">Access matrix · Diagram Design</p>
     <h1>谁可以进入哪个会话</h1>
 
-    <svg viewBox="0 0 1412 296" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="authorization-session-matrix-dark-title authorization-session-matrix-dark-desc">
+    <svg viewBox="0 0 1576 296" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="authorization-session-matrix-dark-title authorization-session-matrix-dark-desc">
       <title id="authorization-session-matrix-dark-title">谁可以进入哪个会话</title>
-      <desc id="authorization-session-matrix-dark-desc">访问矩阵，显示开发人员、工作流的创建者和超级管理员可以进入设计会话，审阅者对其拥有只读访问权限；运行的发起人、指定审批人和超级管理员可以进入工作流会话，管理员对工作流会话拥有只读访问权限。</desc>
+      <desc id="authorization-session-matrix-dark-desc">访问矩阵，显示开发人员、工作流的创建者和超级管理员可以进入设计会话，审阅者对其拥有只读访问权限；运行的发起人、指定审批人和超级管理员可以进入工作流会话，管理员和被请求输入的人对工作流会话拥有只读访问权限。</desc>
 
       <rect width="100%" height="100%" fill="#030711"/>
 
@@ -51,12 +51,16 @@
       <text x="962" y="112" fill="rgba(227,227,227,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">为其指定</text>
 
       <rect x="1052" y="72" width="148" height="56" rx="6" fill="#242526"/>
-      <text x="1126" y="94" fill="#e3e3e3" font-size="13" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">管理员</text>
-      <text x="1126" y="112" fill="rgba(227,227,227,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">租户管理员</text>
+      <text x="1126" y="94" fill="#e3e3e3" font-size="13" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">被请求输入者</text>
+      <text x="1126" y="112" fill="rgba(227,227,227,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">请求的对象</text>
 
       <rect x="1216" y="72" width="148" height="56" rx="6" fill="#242526"/>
-      <text x="1290" y="94" fill="#e3e3e3" font-size="13" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">超级管理员</text>
-      <text x="1290" y="112" fill="rgba(227,227,227,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">不受限制</text>
+      <text x="1290" y="94" fill="#e3e3e3" font-size="13" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">管理员</text>
+      <text x="1290" y="112" fill="rgba(227,227,227,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">租户管理员</text>
+
+      <rect x="1380" y="72" width="148" height="56" rx="6" fill="#242526"/>
+      <text x="1454" y="94" fill="#e3e3e3" font-size="13" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">超级管理员</text>
+      <text x="1454" y="112" fill="rgba(227,227,227,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">不受限制</text>
 
       <!-- Row 0: Design session -->
       <rect x="12" y="144" width="208" height="40" rx="4" fill="#242526" stroke="rgba(227,227,227,0.12)" stroke-width="0.8"/>
@@ -81,8 +85,11 @@
       <rect x="1052" y="144" width="148" height="40" rx="4" fill="#030711" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>
       <text x="1126" y="168" fill="#7e8794" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">无权访问</text>
 
-      <rect x="1216" y="144" width="148" height="40" rx="4" fill="rgba(227,227,227,0.08)" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>
-      <text x="1290" y="168" fill="#e3e3e3" font-size="12" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">完全访问</text>
+      <rect x="1216" y="144" width="148" height="40" rx="4" fill="#030711" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>
+      <text x="1290" y="168" fill="#7e8794" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">无权访问</text>
+
+      <rect x="1380" y="144" width="148" height="40" rx="4" fill="rgba(227,227,227,0.08)" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>
+      <text x="1454" y="168" fill="#e3e3e3" font-size="12" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">完全访问</text>
 
       <!-- Row 1: Workflow session -->
       <rect x="12" y="188" width="208" height="40" rx="4" fill="#242526" stroke="rgba(227,227,227,0.12)" stroke-width="0.8"/>
@@ -105,13 +112,17 @@
 
       <rect x="1052" y="188" width="148" height="40" rx="4" fill="rgba(59,245,196,0.10)" stroke="#3bf5c4" stroke-width="1.4"/>
       <text x="1126" y="204" fill="#3bf5c4" font-size="12" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">只读</text>
-      <text x="1126" y="218" fill="rgba(59,245,196,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">无法操作</text>
+      <text x="1126" y="218" fill="rgba(59,245,196,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">回答表单</text>
 
-      <rect x="1216" y="188" width="148" height="40" rx="4" fill="rgba(227,227,227,0.08)" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>
-      <text x="1290" y="212" fill="#e3e3e3" font-size="12" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">完全访问</text>
+      <rect x="1216" y="188" width="148" height="40" rx="4" fill="rgba(59,245,196,0.10)" stroke="#3bf5c4" stroke-width="1.4"/>
+      <text x="1290" y="204" fill="#3bf5c4" font-size="12" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">只读</text>
+      <text x="1290" y="218" fill="rgba(59,245,196,0.85)" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">无法操作</text>
+
+      <rect x="1380" y="188" width="148" height="40" rx="4" fill="rgba(227,227,227,0.08)" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>
+      <text x="1454" y="212" fill="#e3e3e3" font-size="12" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">完全访问</text>
 
       <!-- Legend -->
-      <line x1="12" y1="248" x2="1364" y2="248" stroke="rgba(227,227,227,0.10)" stroke-width="0.8"/>
+      <line x1="12" y1="248" x2="1528" y2="248" stroke="rgba(227,227,227,0.10)" stroke-width="0.8"/>
       <text x="12" y="269" fill="#9aa1ab" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif">图例</text>
 
       <rect x="120" y="260" width="18" height="15" rx="2" fill="rgba(227,227,227,0.08)" stroke="rgba(227,227,227,0.12)" stroke-width="0.6"/>

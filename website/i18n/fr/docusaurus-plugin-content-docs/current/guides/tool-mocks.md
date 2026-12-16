@@ -30,7 +30,7 @@ La simulation se choisit **outil par outil**, et non par exécution, car une ex�
 | **Cible** | Soit un outil d'un [serveur MCP enregistré](./mcp-servers.md) — choisissez **Sélectionner un serveur MCP**, sélectionnez le serveur, puis choisissez le **Nom de l'outil** dans la liste chargée depuis ce serveur —, soit un outil A2Flow **intégré**. |
 | **Réponses** | Une liste ordonnée, indexée par rang d'appel. |
 
-Le seul outil intégré actuellement simulable est `request_approval` : celui dont les effets de bord exigeraient sinon l'intervention d'une personne pour que l'exécution puisse continuer.
+Deux outils intégrés sont simulables, `request_approval` et `request_input` : ceux qui exigeraient sinon l'intervention d'une personne pour que l'exécution puisse continuer. Un `request_input` simulé ne sollicite personne, et la réponse du simulacre tient lieu de réponse à la [demande de saisie](./workflow-executions.md#input-requests).
 
 ### Ce que renvoie l'outil {#what-the-tool-returns}
 
@@ -56,7 +56,7 @@ Le formulaire de création et la page de détail d'un simulacre d'outil comporte
 
 ## Ce qu'un simulacre ne contourne pas {#what-a-mock-does-not-skip}
 
-Un simulacre permet de passer outre l'effet de bord, pas les règles. Un appel simulé reste vérifié par rapport aux outils que la tâche en cours de l'exécution a le droit d'utiliser et par rapport à toute [approbation](./approvals.md) que cette tâche attend : un workflow qui serait refusé en production l'est donc aussi lors de son exécution à blanc. Il est également vérifié par rapport aux **entrées** autorisées par cette approbation : une exécution à blanc détecte ainsi un appel que l'approbateur n'aurait pas autorisé au lieu de le laisser passer. Une demande d'approbation simulée valide toujours sa destination et les appels qu'elle déclare : un workflow qui nomme un approbateur non éligible — ou qui déclare des appels ne correspondant pas à ce que feraient ses étapes — échoue lors d'une exécution à blanc exactement comme en conditions réelles.
+Un simulacre permet de passer outre l'effet de bord, pas les règles. Un appel simulé reste vérifié par rapport aux outils que la tâche en cours de l'exécution a le droit d'utiliser et par rapport à toute [approbation](./approvals.md) que cette tâche attend : un workflow qui serait refusé en production l'est donc aussi lors de son exécution à blanc. Il est également vérifié par rapport aux **entrées** autorisées par cette approbation : une exécution à blanc détecte ainsi un appel que l'approbateur n'aurait pas autorisé au lieu de le laisser passer. Une demande d'approbation simulée valide toujours sa destination et les appels qu'elle déclare : un workflow qui nomme un approbateur non éligible — ou qui déclare des appels ne correspondant pas à ce que feraient ses étapes — échoue lors d'une exécution à blanc exactement comme en conditions réelles. Une demande de saisie simulée valide elle aussi sa destination.
 
 ## Voir ce qu'a fait un appel simulé {#seeing-what-a-mocked-call-did}
 

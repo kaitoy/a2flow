@@ -22,11 +22,11 @@ A request carries exactly one destination, and each has a discovery tool:
 :func:`list_user_groups` finds teams eligible as ``approver_group_id``. Only
 the destination can resolve the request -- for a group that means any member
 holding the ``approver`` role, whose single decision settles it. Both discovery
-tools and the eligibility check share :func:`_is_eligible_approver`, so who a
+tools and the eligibility check share :func:`_is_eligible`, so who a
 request may be *addressed* to and who may *act* on it never drift apart. The
 same holds for the session's access-control tags (see :mod:`models.tag`):
-:func:`_execution_access_tag_ids` backs the check in :func:`request_approval`
-and the filtering in both discovery tools, so a destination missing a tag the
+:func:`_execution_access_tag_ids` backs the check in
+:func:`_destination_recipients` and the filtering in both discovery tools, so a destination missing a tag the
 session carries -- and who would therefore never be able to see the
 resulting approval -- is never even listed.
 
@@ -69,14 +69,11 @@ from infrastructure.workflow_task_tools import (
     _user_id,
 )
 from models.approval import ApprovalCreate, ApprovalStatus, ApprovedCall
-from models.mcp_tool_mock import (
-    REQUEST_APPROVAL_TOOL,
-    MockResponse,
-    MockResponseKind,
-)
+from models.mcp_tool_mock import REQUEST_APPROVAL_TOOL, MockResponseKind
 from models.notification import NotificationType
 from models.tag import Tag
 from models.user import Role, User, has_any_role
+from models.workflow_execution import WorkflowExecution
 from models.workflow_task import WorkflowTaskRead
 from repositories.approval import ApprovalRepository, SqlApprovalRepository
 from repositories.effective_roles import (
@@ -112,7 +109,7 @@ class _Scope:
     # Note: ``user_repo`` and ``effective_role_repo`` are deliberately not
     # tenant scoped -- neither ``User`` nor a membership row is a
     # ``TenantScoped`` entity. Every caller still checks ``user.tenant_id``
-    # itself, via ``_is_eligible_approver``.
+    # itself, via ``_is_eligible``.
 
     execution_id: str
     tenant_id: str
@@ -182,10 +179,19 @@ async def _repos(tool_context: ToolContext) -> AsyncIterator[_Scope]:
         )
 
 
-def _is_eligible_approver(
-    user: User | None, *, tenant_id: str, effective_roles: Collection[str]
+def _is_eligible(
+    user: User | None,
+    *,
+    tenant_id: str,
+    effective_roles: Collection[str],
+    for_input: bool = False,
 ) -> bool:
-    """Return whether a user may be designated as an approval's approver.
+    """Return whether a request may be addressed to a user.
+
+    Either an approval or, with ``for_input``, a request for input
+    (:mod:`infrastructure.input_request_tools`). The latter takes no role: it
+    only needs someone of the tenant who can sign in, so a service account is
+    left out instead.
 
     Eligible approvers belong to the given tenant, are enabled, not
     soft-deleted, and hold the ``approver`` role (``super_admin`` also
@@ -207,17 +213,21 @@ def _is_eligible_approver(
             resolved tenant).
         effective_roles: The candidate's direct roles unioned with the roles of
             every group they belong to.
+        for_input: Whether the request asks for input rather than approval.
 
     Returns:
-        ``True`` if the user exists and may receive approval requests.
+        ``True`` if the user exists and may receive such a request.
     """
-    return (
-        user is not None
-        and user.enabled
-        and user.deleted_at is None
-        and user.tenant_id == tenant_id
-        and has_any_role(effective_roles, Role.approver)
-    )
+    if (
+        user is None
+        or not user.enabled
+        or user.deleted_at is not None
+        or user.tenant_id != tenant_id
+    ):
+        return False
+    if for_input:
+        return not user.service_account
+    return has_any_role(effective_roles, Role.approver)
 
 
 def _filter_eligible(
@@ -225,51 +235,63 @@ def _filter_eligible(
     inherited: Mapping[str, frozenset[str]],
     *,
     tenant_id: str,
+    for_input: bool = False,
 ) -> list[User]:
-    """Return the users of ``users`` who may be designated as an approver.
+    """Return the users of ``users`` a request may be addressed to.
 
-    Split out from :func:`_eligible_members` so the single-group and
-    whole-tenant paths share one predicate without either re-querying: both
-    resolve their users and inherited roles in bulk first, then filter here.
+    Split out from :func:`_eligible_members` for :func:`list_users`, which has
+    already fetched its users and their inherited roles.
 
     Args:
         users: The candidate users, already fetched.
         inherited: Group-inherited roles keyed by user id, as returned by
             :meth:`repositories.effective_roles.EffectiveRoleRepository.group_roles_for_users`.
-        tenant_id: Tenant the approvers must belong to.
+        tenant_id: Tenant the users must belong to.
+        for_input: See :func:`_is_eligible`.
 
     Returns:
-        The subset of ``users`` that passes :func:`_is_eligible_approver`.
+        The subset of ``users`` that passes :func:`_is_eligible`.
     """
     return [
         u
         for u in users
-        if _is_eligible_approver(
+        if _is_eligible(
             u,
             tenant_id=tenant_id,
             effective_roles=set(u.roles or []) | inherited.get(u.id, frozenset()),
+            for_input=for_input,
         )
     ]
 
 
-async def _eligible_members(s: _Scope, member_ids: Sequence[str]) -> list[User]:
-    """Return the members of one group who may resolve its approvals.
+async def _eligible_members(
+    s: _Scope, member_ids: Sequence[str], *, for_input: bool = False
+) -> list[User]:
+    """Return the group members among ``member_ids`` who may settle a request.
 
-    Two queries regardless of group size -- one for the users, one for every
-    membership behind their inherited roles -- mirroring :func:`list_users`.
+    At most two queries however many members there are -- one for the users, one
+    for every membership behind their inherited roles, which a request for input
+    does not look at.
 
     Args:
         s: The resolved per-call scope.
-        member_ids: Ids of the group's members.
+        member_ids: Ids of the members of one group, or of several.
+        for_input: See :func:`_is_eligible`.
 
     Returns:
-        The eligible members, empty when the group has none.
+        The eligible members, empty when there are none.
     """
     if not member_ids:
         return []
     users = await s.user_repo.get_many(list(member_ids))
-    inherited = await s.effective_role_repo.group_roles_for_users([u.id for u in users])
-    return _filter_eligible(users, inherited, tenant_id=s.tenant_id)
+    inherited = (
+        {}
+        if for_input
+        else await s.effective_role_repo.group_roles_for_users([u.id for u in users])
+    )
+    return _filter_eligible(
+        users, inherited, tenant_id=s.tenant_id, for_input=for_input
+    )
 
 
 async def _execution_access_tag_ids(s: _Scope) -> frozenset[str]:
@@ -277,8 +299,8 @@ async def _execution_access_tag_ids(s: _Scope) -> frozenset[str]:
 
     A run carries every tag its workflow had when it started (see
     :mod:`models.tag`), but only the ones flagged ``access_control`` restrict
-    who may be addressed as an approver -- a plain tag never does. Used by
-    :func:`request_approval`, :func:`list_users`, and :func:`list_user_groups`
+    who a request may be addressed to -- a plain tag never does. Used by
+    :func:`_destination_recipients`, :func:`list_users`, and :func:`list_user_groups`
     to keep proposing and validating a destination in agreement.
 
     Args:
@@ -297,37 +319,180 @@ async def _execution_access_tag_ids(s: _Scope) -> frozenset[str]:
     return frozenset((await s.db.exec(stmt)).all())
 
 
-def _mocked_approval(response: MockResponse) -> dict[str, Any]:
-    """Build the tool result for a mocked approval request.
+async def _destination_recipients(
+    s: _Scope, user_id: str | None, group_id: str | None, *, for_input: bool = False
+) -> list[str] | str:
+    """Validate a request's destination and return who to notify.
+
+    Shared by :func:`request_approval` and
+    :func:`infrastructure.input_request_tools.request_input`, which differ only
+    in whether the destination needs the ``approver`` role.
+
+    Args:
+        s: The resolved per-call scope.
+        user_id: The one user addressed, or ``None`` for a group.
+        group_id: The group addressed; read only when ``user_id`` is not set.
+        for_input: See :func:`_is_eligible`.
+
+    Returns:
+        The ids of the users who may settle the request, or an error message
+        for the agent when the destination is missing, ineligible, or could
+        never open the run because it lacks one of its access-control tags.
+    """
+    noun = "a recipient" if for_input else "an approver"
+    discover = "with for_input=true " if for_input else ""
+    required_ac_tags = await _execution_access_tag_ids(s)
+    if user_id:
+        candidate = await s.user_repo.get(user_id)
+        effective_roles = (
+            frozenset()
+            if candidate is None
+            else await s.effective_role_repo.effective_roles_for_user(
+                candidate.id, candidate.roles or []
+            )
+        )
+        if not _is_eligible(
+            candidate,
+            tenant_id=s.tenant_id,
+            effective_roles=effective_roles,
+            for_input=for_input,
+        ):
+            needs = (
+                "be enabled, and not be a service account"
+                if for_input
+                else "be enabled, and hold the approver role"
+            )
+            return (
+                f"User {user_id!r} cannot be designated as {noun}: the user must "
+                f"exist, {needs}. Use list_users {discover}to discover who qualifies."
+            )
+        # An admin bypasses the session's access-control tags on every
+        # other read and write, so a tag mismatch would never actually
+        # leave them unable to see or settle the request -- unlike a
+        # non-admin, whose groups have to cover it or the record 404s
+        # for them the moment they try.
+        if required_ac_tags and not has_any_role(effective_roles, Role.admin):
+            target_tags = await s.effective_role_repo.group_tag_ids_for_user(user_id)
+            if required_ac_tags - target_tags:
+                return (
+                    f"User {user_id!r} cannot be designated as {noun}: this "
+                    "session carries access-control tag(s) that none of the "
+                    "user's groups hold, so they could never see or resolve the "
+                    "request. Attach the same tag(s) to one of their groups, or "
+                    "address a user or group that already holds them."
+                )
+        return [user_id]
+    assert group_id is not None
+    group = await s.group_repo.get(group_id)
+    if group is None:
+        return (
+            f"User group {group_id!r} not found in the current tenant. Use "
+            f"list_user_groups {discover}to discover eligible groups."
+        )
+    members = await _eligible_members(s, group.member_ids, for_input=for_input)
+    # A group nobody can act for would produce a request that wedges the run
+    # forever, so it is rejected up front rather than created and then
+    # discovered to be undecidable.
+    if not members:
+        reason = (
+            "no member who can answer: at least one member must be enabled"
+            if for_input
+            else "no member who can approve: at least one member must be enabled "
+            "and hold the approver role"
+        )
+        return (
+            f"User group {group.name!r} has {reason}. Use list_user_groups "
+            f"{discover}to discover eligible groups."
+        )
+    # Unlike the individual case above, a group carries no role of its own to
+    # bypass this with -- an admin member could still act on it, but the group
+    # itself must hold the tag.
+    if required_ac_tags - set(group.tag_ids):
+        return (
+            f"User group {group.name!r} cannot be designated as {noun}: this "
+            "session carries access-control tag(s) the group does not hold, so "
+            "it could never see or resolve the request. Attach the same tag(s) "
+            "to the group, or address a different group."
+        )
+    return [u.id for u in members]
+
+
+async def _drives_as_initiator(
+    s: _Scope, execution: WorkflowExecution | None, acting_user_id: str
+) -> bool:
+    """Return whether a turn is driven by the run's initiator or a super admin.
+
+    Args:
+        s: The resolved per-call scope.
+        execution: The run the turn belongs to.
+        acting_user_id: The user the turn acts as.
+
+    Returns:
+        ``False`` for anyone else sharing the chat, such as an approver.
+    """
+    if execution is not None and acting_user_id == execution.initiator_id:
+        return True
+    actor = await s.user_repo.get(acting_user_id)
+    return actor is not None and has_any_role(actor.roles, Role.super_admin)
+
+
+async def _mocked_request(
+    s: _Scope,
+    tool_name: str,
+    *,
+    id_key: str,
+    default_status: str,
+    text_key: str = "status",
+) -> dict[str, Any] | None:
+    """Return the result of a mocked approval or input request, if it is mocked.
+
+    Called once the destination is validated: a mock skips the side effects,
+    not the checks, so a run naming an ineligible one fails the same way mocked
+    or not.
 
     A ``structured`` mock supplies the payload directly, which is what makes a
     scenario expressible -- ``{"status": "approved"}`` for the first request and
-    ``{"status": "rejected"}`` for the second. A ``text`` mock is read as the
-    status alone. Either way an ``approval_id`` is synthesized when the mock does
+    ``{"status": "rejected"}`` for the second. A ``text`` mock is read as
+    ``text_key`` alone: an approval's decision, or the answer to an input
+    request. Either way an id is synthesized when the mock does
     not name one, so the model has something to refer to; it deliberately does
-    not exist in ``approvals``, since nothing was recorded.
+    not exist, since nothing was recorded.
 
     The result carries ``"mocked": true`` and nothing that reads as an
-    instruction: that the status is final, and that ``render_approval`` and
-    ``get_approval`` must not follow, is a fixed rule of the execution agent's
+    instruction: that the status is final, and that the form or the controls
+    must not follow, is a fixed rule of the execution agent's
     instruction (:data:`infrastructure.agent.EXECUTION_AGENT_INSTRUCTION`),
     which tells the model to treat every tool result as data.
 
     Args:
-        response: The mocked response selected for this call.
+        s: The resolved per-call scope.
+        tool_name: The built-in tool being called.
+        id_key: The result key naming the request, such as ``approval_id``.
+        default_status: The status to report when the mock names none.
+        text_key: The result key a ``text`` mock fills in.
 
     Returns:
-        The dict the tool returns to the model.
+        The dict the tool returns to the model, or ``None`` when the run does
+        not mock the tool.
     """
+    response = await resolve_mock(
+        s.db,
+        s.execution_id,
+        tenant_id=s.tenant_id,
+        server_id=None,
+        tool_name=tool_name,
+    )
+    if response is None:
+        return None
     if response.kind is MockResponseKind.error:
         return {"error": str(response.value)}
     payload: dict[str, Any] = (
         dict(response.value)
         if response.kind is MockResponseKind.structured
-        else {"status": str(response.value)}
+        else {text_key: str(response.value)}
     )
-    payload.setdefault("approval_id", f"mock-{uuid.uuid4()}")
-    payload.setdefault("status", ApprovalStatus.approved.value)
+    payload.setdefault(id_key, f"mock-{uuid.uuid4()}")
+    payload.setdefault("status", default_status)
     payload["mocked"] = True
     return payload
 
@@ -336,6 +501,43 @@ def _mocked_approval(response: MockResponse) -> dict[str, Any]:
 #: A group is normally a handful of people; the cap stops one tool call from
 #: turning a pathologically large group into that many separate commits.
 _MAX_NOTIFICATION_FANOUT = 100
+
+
+async def _notify_recipients(
+    s: _Scope,
+    recipients: Sequence[str],
+    notification_type: NotificationType,
+    title: str,
+    body: str | None,
+) -> None:
+    """Notify everyone a request is addressed to, up to the fan-out cap.
+
+    Args:
+        s: The resolved per-call scope.
+        recipients: Who may settle the request.
+        notification_type: What is being asked of them.
+        title: The request's title.
+        body: Its longer description, if any.
+    """
+    if len(recipients) > _MAX_NOTIFICATION_FANOUT:
+        logger.warning(
+            "a %s of run %s has %d eligible recipients; notifying only the first %d",
+            notification_type.value,
+            s.execution_id,
+            len(recipients),
+            _MAX_NOTIFICATION_FANOUT,
+        )
+    for recipient in recipients[:_MAX_NOTIFICATION_FANOUT]:
+        await _notify(
+            s.execution_repo,
+            s.notifications,
+            s.execution_id,
+            notification_type,
+            title,
+            body=body,
+            recipient=recipient,
+        )
+
 
 #: Upper bound on how many of a run's tasks one scope computation reads. Mirrors
 #: ``infrastructure.mcp_policies._MAX_TASKS``, which caps the same kind of
@@ -705,15 +907,12 @@ async def request_approval(
             # decision's own resumption runs as the initiator, so the run's
             # next approval is still requested normally.
             acting_user_id = _user_id(tool_context)
-            initiator_id = execution.initiator_id if execution is not None else ""
-            if acting_user_id != initiator_id:
-                actor = await s.user_repo.get(acting_user_id)
-                if actor is None or not has_any_role(actor.roles, Role.super_admin):
-                    return {
-                        "error": "only the person who started this run can "
-                        "request an approval: tell the user the run's initiator "
-                        "has to continue it from the chat, and end your turn"
-                    }
+            if not await _drives_as_initiator(s, execution, acting_user_id):
+                return {
+                    "error": "only the person who started this run can "
+                    "request an approval: tell the user the run's initiator "
+                    "has to continue it from the chat, and end your turn"
+                }
             run_tasks = await s.task_repo.list(
                 limit=_MAX_TASKS, offset=0, workflow_execution_id=s.execution_id
             )
@@ -770,88 +969,17 @@ async def request_approval(
                 )
                 for server_id, tool_name in sorted(exempt)
             ]
-            required_ac_tags = await _execution_access_tag_ids(s)
-            if approver:
-                candidate = await s.user_repo.get(approver)
-                effective_roles = (
-                    frozenset()
-                    if candidate is None
-                    else await s.effective_role_repo.effective_roles_for_user(
-                        candidate.id, candidate.roles or []
-                    )
-                )
-                if not _is_eligible_approver(
-                    candidate, tenant_id=s.tenant_id, effective_roles=effective_roles
-                ):
-                    return {
-                        "error": f"User {approver!r} cannot be designated as an "
-                        "approver: the user must exist, be enabled, and hold the "
-                        "approver role. Use list_users to discover eligible "
-                        "approvers."
-                    }
-                # An admin bypasses the session's access-control tags on every
-                # other read and write, so a tag mismatch would never actually
-                # leave them unable to see or resolve the approval -- unlike a
-                # non-admin, whose groups have to cover it or the record 404s
-                # for them the moment they try.
-                if required_ac_tags and not has_any_role(effective_roles, Role.admin):
-                    target_tags = await s.effective_role_repo.group_tag_ids_for_user(
-                        approver
-                    )
-                    if required_ac_tags - target_tags:
-                        return {
-                            "error": f"User {approver!r} cannot be designated as "
-                            "an approver: this session carries access-control "
-                            "tag(s) that none of the user's groups hold, so they "
-                            "could never see or resolve the request. Attach the "
-                            "same tag(s) to one of their groups, or address a "
-                            "user or group that already holds them."
-                        }
-                recipients = [approver]
-            else:
-                assert approver_group_id is not None
-                group = await s.group_repo.get(approver_group_id)
-                if group is None:
-                    return {
-                        "error": f"User group {approver_group_id!r} not found in "
-                        "the current tenant. Use list_user_groups to discover "
-                        "eligible groups."
-                    }
-                members = await _eligible_members(s, group.member_ids)
-                # A group nobody can approve for would produce a request that
-                # wedges the run forever, so it is rejected up front rather
-                # than created and then discovered to be undecidable.
-                if not members:
-                    return {
-                        "error": f"User group {group.name!r} has no member who can "
-                        "approve: at least one member must be enabled and hold the "
-                        "approver role. Use list_user_groups to discover eligible "
-                        "groups."
-                    }
-                # Unlike the individual case above, a group carries no role of
-                # its own to bypass this with -- an admin member could still
-                # resolve it, but the group itself must hold the tag.
-                if required_ac_tags - set(group.tag_ids):
-                    return {
-                        "error": f"User group {group.name!r} cannot be designated "
-                        "as an approver: this session carries access-control "
-                        "tag(s) the group does not hold, so it could never see or "
-                        "resolve the request. Attach the same tag(s) to the "
-                        "group, or address a different group."
-                    }
-                recipients = [u.id for u in members]
-            # Checked above, before this branch: a mock is meant to skip the
-            # side effects, not the validation. A run that names an ineligible
-            # approver should fail the same way mocked or not.
-            mocked = await resolve_mock(
-                s.db,
-                s.execution_id,
-                tenant_id=s.tenant_id,
-                server_id=None,
-                tool_name=REQUEST_APPROVAL_TOOL,
+            recipients = await _destination_recipients(s, approver, approver_group_id)
+            if isinstance(recipients, str):
+                return {"error": recipients}
+            mocked = await _mocked_request(
+                s,
+                REQUEST_APPROVAL_TOOL,
+                id_key="approval_id",
+                default_status=ApprovalStatus.approved.value,
             )
             if mocked is not None:
-                return _mocked_approval(mocked)
+                return mocked
             data = ApprovalCreate(
                 workflow_execution_id=s.execution_id,
                 title=title,
@@ -872,26 +1000,9 @@ async def request_approval(
             await _stand_down_superseded_grants(
                 s, str(result["approval_id"]), acting_user_id
             )
-            if len(recipients) > _MAX_NOTIFICATION_FANOUT:
-                logger.warning(
-                    "approval %s addressed to group %s has %d eligible members; "
-                    "notifying only the first %d",
-                    result["approval_id"],
-                    approver_group_id,
-                    len(recipients),
-                    _MAX_NOTIFICATION_FANOUT,
-                )
-                recipients = recipients[:_MAX_NOTIFICATION_FANOUT]
-            for recipient in recipients:
-                await _notify(
-                    s.execution_repo,
-                    s.notifications,
-                    s.execution_id,
-                    NotificationType.approval_request,
-                    title,
-                    body=description,
-                    recipient=recipient,
-                )
+            await _notify_recipients(
+                s, recipients, NotificationType.approval_request, title, description
+            )
             return result
     except NoTenantSessionError:
         return {"error": _NO_SESSION}
@@ -912,8 +1023,15 @@ def _user_to_dict(user: User) -> dict[str, Any]:
     }
 
 
-async def list_users(tool_context: ToolContext) -> dict[str, Any]:
-    """List the users eligible to be addressed as an approval's ``approver``.
+async def list_users(
+    tool_context: ToolContext, for_input: bool = False
+) -> dict[str, Any]:
+    """List the users a request can be addressed to.
+
+    By default, those eligible as an approval's ``approver``. With
+    ``for_input=true``, everyone ``request_input`` can ask: any user of the
+    tenant who can sign in, whatever their roles -- pass the chosen ``id`` as
+    its ``assignee``.
 
     Call this before :func:`request_approval` to discover valid ``approver`` ids:
     pick the intended person from the returned list and pass their ``id`` as the
@@ -928,6 +1046,8 @@ async def list_users(tool_context: ToolContext) -> dict[str, Any]:
     Args:
         tool_context: Injected by ADK; identifies the current session. Not shown
             to the model.
+        for_input: Set to true when choosing whom to ask for input rather than
+            for approval.
 
     Returns:
         On success ``{"users": [{"id", "username", "first_name", "last_name"},
@@ -955,12 +1075,10 @@ async def list_users(tool_context: ToolContext) -> dict[str, Any]:
                 else {}
             )
             eligible = []
-            for u in users:
+            for u in _filter_eligible(
+                users, inherited, tenant_id=s.tenant_id, for_input=for_input
+            ):
                 effective_roles = set(u.roles or []) | inherited.get(u.id, frozenset())
-                if not _is_eligible_approver(
-                    u, tenant_id=s.tenant_id, effective_roles=effective_roles
-                ):
-                    continue
                 if (
                     required_ac_tags
                     and not has_any_role(effective_roles, Role.admin)
@@ -973,8 +1091,14 @@ async def list_users(tool_context: ToolContext) -> dict[str, Any]:
         return {"error": _NO_SESSION}
 
 
-async def list_user_groups(tool_context: ToolContext) -> dict[str, Any]:
-    """List the user groups an approval request can be addressed to.
+async def list_user_groups(
+    tool_context: ToolContext, for_input: bool = False
+) -> dict[str, Any]:
+    """List the user groups a request can be addressed to.
+
+    By default, an approval request. With ``for_input=true``, a
+    ``request_input`` call instead, which any member who can sign in may
+    answer -- pass the chosen ``id`` as its ``assignee_group_id``.
 
     Call this before :func:`request_approval` when a *team* rather than one
     named person should decide, and pass the chosen group's ``id`` as the
@@ -983,8 +1107,8 @@ async def list_user_groups(tool_context: ToolContext) -> dict[str, Any]:
     blocked on one person's availability.
 
     Only groups of the current run's tenant that have at least one member able
-    to approve are returned -- a group with none could never resolve the
-    request. ``eligible_approver_count`` says how many members that is, which
+    to act are returned -- a group with none could never settle the
+    request. ``eligible_count`` says how many members that is, which
     is worth mentioning to the user when it is 1. If the session carries an
     access-control tag, a group is also excluded unless it carries that tag
     itself -- addressing it would produce a request nobody could see or
@@ -993,10 +1117,12 @@ async def list_user_groups(tool_context: ToolContext) -> dict[str, Any]:
     Args:
         tool_context: Injected by ADK; identifies the current session. Not shown
             to the model.
+        for_input: Set to true when choosing whom to ask for input rather than
+            for approval.
 
     Returns:
         On success ``{"groups": [{"id", "name", "description",
-        "eligible_approver_count"}, ...]}``. On failure ``{"error": <message>}``
+        "eligible_count"}, ...]}``. On failure ``{"error": <message>}``
         if the session cannot be resolved to a tenant.
     """
     try:
@@ -1007,12 +1133,11 @@ async def list_user_groups(tool_context: ToolContext) -> dict[str, Any]:
             all_member_ids = {mid for g in groups for mid in g.member_ids}
             if not all_member_ids:
                 return {"groups": []}
-            users = await s.user_repo.get_many(sorted(all_member_ids))
-            inherited = await s.effective_role_repo.group_roles_for_users(
-                [u.id for u in users]
-            )
             eligible_ids = {
-                u.id for u in _filter_eligible(users, inherited, tenant_id=s.tenant_id)
+                u.id
+                for u in await _eligible_members(
+                    s, sorted(all_member_ids), for_input=for_input
+                )
             }
             required_ac_tags = await _execution_access_tag_ids(s)
             out = []
@@ -1027,7 +1152,7 @@ async def list_user_groups(tool_context: ToolContext) -> dict[str, Any]:
                         "id": group.id,
                         "name": group.name,
                         "description": group.description,
-                        "eligible_approver_count": count,
+                        "eligible_count": count,
                     }
                 )
             out.sort(key=lambda g: str(g["name"]))

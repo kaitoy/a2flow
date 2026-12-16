@@ -111,12 +111,12 @@ SPECS["guides/approvals-sequence"] = head(
 # ---------------------------------------------------------------- guides/notifications-routing
 SPECS["guides/notifications-routing"] = head(
     "Where a notification goes", "通知の行き先",
-    "Flowchart showing a workflow event routing to the one concerned user, or every eligible approver-group member, and fanning out to the bell, the Notifications page, and email if it is enabled.",
-    "ワークフローの出来事が、関係する 1 人(承認者グループなら資格のある全員)に届き、ベル、通知ページ、そして有効ならメールへ広がることを示すフローチャート。",
+    "Flowchart showing a workflow event routing to the one concerned user, or every member of the group asked who may act, and fanning out to the bell, the Notifications page, and email if it is enabled.",
+    "ワークフローの出来事が、関係する 1 人(グループ宛てなら、対応できるメンバー全員)に届き、ベル、通知ページ、そして有効ならメールへ広がることを示すフローチャート。",
 ) + [
     label("Workflow event", "ワークフローの出来事"),
     label("Concerned user(s)", "関係するユーザー"),
-    label("or approver group", "または承認者グループの全員"),
+    label("or the group asked", "またはグループ全員"),
     label("Bell", "ベル"),
     label("unread notifications", "未読の通知"),
     label("Notifications page", "通知ページ"),
@@ -324,8 +324,8 @@ SPECS["concepts/authorization-effective-roles"] = head(
 # ---------------------------------------------------------------- concepts/authorization-session-matrix
 SPECS["concepts/authorization-session-matrix"] = head(
     "Who can reach which session", "誰がどのセッションに入れるか",
-    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin holding read-only access to the Workflow session.",
-    "開発者、ワークフローの作成者、上位管理者が設計セッションに入れ、レビュアーはそこを読み取りのみで閲覧でき、実行の開始者、指名された承認者、上位管理者がワークフローセッションに入れること、そして管理者はワークフローセッションを読み取りのみできることを示すアクセスマトリクス。",
+    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.",
+    "開発者、ワークフローの作成者、上位管理者が設計セッションに入れ、レビュアーはそこを読み取りのみで閲覧でき、実行の開始者、指名された承認者、上位管理者がワークフローセッションに入れること、そして管理者と入力を頼まれた人はワークフローセッションを読み取りのみできることを示すアクセスマトリクス。",
 ) + [
     label("Session", "セッション"),
     label("vs. actor", "vs. アクター"),
@@ -338,6 +338,9 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("started the run", "実行を始めた人"),
     label("Approver", "承認者"),
     label("designated for it", "その実行で指名"),
+    label("Asked for input", "入力を頼まれた人"),
+    label("named in a request", "依頼の宛先"),
+    label("answers its form", "フォームに回答"),
     label("Admin", "管理者"),
     label("tenant admin", "テナントの管理者"),
     label("Super Admin", "上位管理者"),
@@ -345,8 +348,8 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("Design session", "設計セッション"),
     label("Workflow session", "ワークフローセッション"),
     (">Yes</text>", ">フルアクセス</text>", 6),
-    (">No access</text>", ">アクセス不可</text>", 7),
-    (">Read only</text>", ">読み取りのみ</text>", 3),
+    (">No access</text>", ">アクセス不可</text>", 8),
+    (">Read only</text>", ">読み取りのみ</text>", 4),
     (">can't drive it</text>", ">動かせない</text>", 2),
     label("LEGEND", "凡例"),
     label("Full access", "フルアクセス"),

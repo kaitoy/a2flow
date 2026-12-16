@@ -14,7 +14,8 @@ dropped afterwards -- a whole database rather than a schema, so the reflection
 below sees exactly what the migrations built and nothing else.
 
 Downgrades with data to clean up -- the ``builtin`` MCP transport's and the
-built-in agent skill's -- are tested too, on SQLite only.
+built-in agent skill's -- are tested too, on SQLite only, and the input
+requests' on both dialects, since it drops an enum type.
 """
 
 import asyncio
@@ -302,3 +303,20 @@ def test_downgrade_refuses_while_a_workflow_uses_the_builtin_skill(
 
     with pytest.raises(RuntimeError, match="workflow"):
         _downgrade_builtin_skill()
+
+
+def test_downgrading_input_requests_round_trips(migration_db: str) -> None:
+    """The table and its enum type go, and upgrading again rebuilds them.
+
+    On PostgreSQL the two values added to existing enums stay behind, so the
+    second upgrade has to tolerate them.
+    """
+    _upgrade_to_head()
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False
+
+    command.downgrade(cfg, "d5f1a8c2e730")
+    assert asyncio.run(_diff_url(migration_db)) != []
+
+    _upgrade_to_head()
+    assert asyncio.run(_diff_url(migration_db)) == []

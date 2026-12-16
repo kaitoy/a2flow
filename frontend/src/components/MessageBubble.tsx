@@ -21,7 +21,7 @@ import { UserMessageBubble } from "./UserMessageBubble";
  * `isThinking` is likewise forwarded to `ActivityMessageBubble`, which uses it
  * only for the reasoning branch (live edge while the agent is still
  * reasoning). `pendingToolCallIds`, `toolResultContentByCallId`, and
- * `canActOnSurfaces` are forwarded to `ActivityMessageBubble` for its A2UI
+ * `surfaceLockedNote` are forwarded to `ActivityMessageBubble` for its A2UI
  * branch, which uses them to lock and pre-fill an already-answered surface and
  * to lock a pending one the viewer may not submit; other activity types ignore them.
  */
@@ -35,7 +35,7 @@ export function MessageBubble({
   onApprovalResolved,
   pendingToolCallIds,
   toolResultContentByCallId,
-  canActOnSurfaces,
+  surfaceLockedNote,
 }: {
   message: Message;
   isStreaming?: boolean;
@@ -47,8 +47,8 @@ export function MessageBubble({
   onApprovalResolved?: (toolCallId: string, decision: "approved" | "rejected" | "returned") => void;
   pendingToolCallIds?: Set<string>;
   toolResultContentByCallId?: Map<string, string>;
-  /** Whether the signed-in viewer may submit the pending A2UI surfaces; defaults to true. */
-  canActOnSurfaces?: boolean;
+  /** Whom the pending A2UI surfaces wait for, when the signed-in viewer may not submit them. */
+  surfaceLockedNote?: string;
 }) {
   if (message.role === "user")
     return <UserMessageBubble message={message} avatar={avatar} isOwn={isOwn} />;
@@ -65,7 +65,7 @@ export function MessageBubble({
         onApprovalResolved={onApprovalResolved}
         pendingToolCallIds={pendingToolCallIds}
         toolResultContentByCallId={toolResultContentByCallId}
-        canActOnSurfaces={canActOnSurfaces}
+        surfaceLockedNote={surfaceLockedNote}
       />
     );
   return null;

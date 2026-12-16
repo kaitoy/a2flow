@@ -7,6 +7,7 @@ import { useT } from "@/i18n/provider";
 import {
   mergeRecoveredValuesIntoPayload,
   parseActionContent,
+  parseDeclinedReason,
   RENDER_ACK_CONTENT,
 } from "@/lib/a2uiAction";
 import {
@@ -42,7 +43,7 @@ function surfaceRowClass(avatar: ReactNode, isOwn: boolean): string {
  * Render an activity message by delegating to the renderer for its type: A2UI
  * surfaces to {@link A2uiRenderer}, approval requests to {@link ApprovalControls},
  * questions an MCP server asked mid-call to {@link ElicitationControls} (which
- * `canActOnSurfaces` gates exactly like an A2UI form),
+ * `surfaceLockedNote` locks exactly like an A2UI form),
  * files the agent wrote to {@link SessionFileCard}, tool-call status lines to
  * {@link ToolActivityBubble}, and streamed reasoning to {@link ReasoningBubble}.
  * Ignores unknown activity types.
@@ -61,9 +62,10 @@ function surfaceRowClass(avatar: ReactNode, isOwn: boolean): string {
  * renders inert (see {@link A2uiRenderer}'s `resolved` prop), pre-filled with the
  * data model the resolving tool message recorded — so a reloaded session shows the
  * values the user submitted rather than the agent's defaults. A pending surface
- * also renders inert when `canActOnSurfaces` is false — the viewer shares the chat
- * but the form is someone else's to fill in — with a waiting note in place of the
- * action, mirroring what {@link ApprovalControls} shows a non-approver.
+ * also renders inert when `surfaceLockedNote` is given — the viewer shares the chat
+ * but the form is someone else's to fill in — with that note in place of the
+ * action, mirroring what {@link ApprovalControls} shows a non-approver. A form
+ * whoever it was addressed to could not answer shows the reason they gave.
  */
 export function ActivityMessageBubble({
   message,
@@ -74,7 +76,7 @@ export function ActivityMessageBubble({
   onApprovalResolved,
   pendingToolCallIds,
   toolResultContentByCallId,
-  canActOnSurfaces = true,
+  surfaceLockedNote,
 }: {
   message: ActivityMessage;
   avatar?: ReactNode;
@@ -85,8 +87,11 @@ export function ActivityMessageBubble({
   onApprovalResolved?: (toolCallId: string, decision: Decision) => void;
   pendingToolCallIds?: Set<string>;
   toolResultContentByCallId?: Map<string, string>;
-  /** Whether the signed-in viewer may submit the pending A2UI surfaces (the run's initiator). */
-  canActOnSurfaces?: boolean;
+  /**
+   * Whom the pending A2UI surfaces wait for, when the signed-in viewer may not
+   * submit them; omitted when they may.
+   */
+  surfaceLockedNote?: string;
 }) {
   const t = useT();
   // A2UI branch data, computed unconditionally (hooks can't follow the early
@@ -109,6 +114,10 @@ export function ActivityMessageBubble({
     const values = parseActionContent(resolvedContent)?.values;
     return values ? mergeRecoveredValuesIntoPayload(payload, values) : payload;
   }, [payload, resolvedContent]);
+  const declinedReason = useMemo(
+    () => (resolvedContent ? parseDeclinedReason(resolvedContent) : null),
+    [resolvedContent]
+  );
 
   if (message.activityType === TOOL_CALL_ACTIVITY_TYPE) {
     return <ToolActivityBubble content={message.content as unknown as ToolCallActivityContent} />;
@@ -136,7 +145,7 @@ export function ActivityMessageBubble({
     // The middleware also emits lifecycle snapshots (e.g. { status: "building" })
     // under the same activity type; only snapshots carrying operations are renderable.
     if (payload == null) return null;
-    const interactive = !isResolved && canActOnSurfaces;
+    const interactive = !isResolved && !surfaceLockedNote;
     return (
       <div className={surfaceRowClass(avatar, isOwn)}>
         {!isOwn && avatar}
@@ -146,9 +155,12 @@ export function ActivityMessageBubble({
             onAction={interactive ? onAction : undefined}
             resolved={!interactive}
           />
-          {!isResolved && !canActOnSurfaces && (
-            <p className="mt-3 text-sm text-on-surface-variant">
-              {t("app.waitingForTheInitiatorToRespond")}
+          {!isResolved && surfaceLockedNote && (
+            <p className="mt-3 text-sm text-on-surface-variant">{surfaceLockedNote}</p>
+          )}
+          {declinedReason && (
+            <p className="mt-3 whitespace-pre-line text-sm text-on-surface-variant">
+              {t("app.couldNotAnswer", { reason: declinedReason })}
             </p>
           )}
         </div>
@@ -193,7 +205,7 @@ export function ActivityMessageBubble({
             executionId={content.executionId}
             sessionId={content.sessionId}
             elicitationId={content.elicitationId}
-            canAnswer={canActOnSurfaces}
+            canAnswer={!surfaceLockedNote}
           />
         </div>
       </div>

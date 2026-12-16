@@ -160,7 +160,7 @@ checks, so a change to one of those pages comes with a change to its test.
 | `tests/personal-access-tokens.e2e.ts` | A service account that cannot sign in, its token reading within its scopes, refused outside them and once revoked, a token never exceeding its user's roles, and members issuing their own from Profile once the tenant allows it |
 | `tests/tenants-impersonation.e2e.ts` | Tenant records (kebab-case name, unique display name, no deleting a tenant with users, disabling one), the tenant switcher and All tenants, who may impersonate whom, the impersonation audit trail, and System Settings (Super Admin only, Vault address, test email, tenant limit) |
 | `tests/roles-navigation.e2e.ts` | Which sidebar entries and welcome cards each role sees, access-denied create forms and Audit Logs, and read-only detail pages without the write role |
-| `tests/workflows.e2e.ts` | A workflow generated, published by a Reviewer, run by a Requester, approved by a user group and completed (with notifications and the audit trail); `modified` and Discard changes, version history and restore, deactivating, a failed generation, task-template rules, a bound server's deletion, and a draft run with mocks |
+| `tests/workflows.e2e.ts` | A workflow generated, published by a Reviewer, run by a Requester, approved by a user group and completed (with notifications and the audit trail); `modified` and Discard changes, version history and restore, deactivating, a run asking a group for input, answered or declined by a member with no role, a failed generation, task-template rules, a bound server's deletion, and a draft run with mocks |
 | `tests/dashboard-audit-notifications.e2e.ts` | The Dashboard's tiles, panels and remembered look; Audit Logs refusing non-Admins; a notification in the bell, on the Notifications page and in the mailbox, its row in Audit Logs → Emails, and who may delete that row |
 | `tests/demo-data.e2e.ts` | Loading the demo data in a throwaway tenant, the records it registers, a demo developer seeing only their provider's skill, loading again restoring a deleted record, and clearing it from one tenant only |
 | `tests/aws-walkthrough.e2e.ts` | The manual's AWS walkthrough on its tool-mock path: load the demo data from Admin Settings, impersonate `demo-aws-developer`, generate a workflow from the demo skill, run the draft with the seeded mocks, and see it complete |
@@ -198,7 +198,7 @@ pausing on `render_approval` while a real approval is pending. By default it pla
 demo AWS launch; a `[e2e:{"server": …, "approvers": …}]` marker in the generation
 prompt switches it to a script server's `echo` tool and a user group of approvers
 (`scenario()` in [e2e/tests/support/workflow.ts](e2e/tests/support/workflow.ts) builds
-it, and `createCast()` there sets up the users, server, group and skill). No
+it, optionally with an `"ask"` group the run asks for input first, and `createCast()` there sets up the users, server, group and skill). No
 production code knows about it. Change the script when a flow under test needs
 different agent behaviour. It also keeps `backend/.env` out of the run, so a
 developer's run sees only what `start.sh` sets, like CI's.

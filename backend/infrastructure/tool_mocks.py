@@ -24,10 +24,11 @@ protocol has two methods: the gateway has to know whether a call is stubbed
 *before* it decides whether to audit a refusal, and finding that out must not
 consume one of the run's responses.
 
-**The built-in approval tool asks directly.**
-:func:`infrastructure.approval_tools.request_approval` never goes through the
-gateway -- it writes to ``approvals`` rather than calling a server -- so it calls
-:func:`resolve_mock` itself, after validating its destination.
+**The built-in tools that wait on a person ask directly.**
+:func:`infrastructure.approval_tools.request_approval` and
+:func:`infrastructure.input_request_tools.request_input` never go through the
+gateway -- they write A2Flow's own records rather than calling a server -- so each
+calls :func:`resolve_mock` itself, after validating its destination.
 
 Which response a call receives depends on how many times the run has already
 called that tool: the counter lives on the run

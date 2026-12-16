@@ -110,12 +110,12 @@ SPECS["guides/approvals-sequence"] = head(
 # ---------------------------------------------------------------- guides/notifications-routing
 SPECS["guides/notifications-routing"] = head(
     "Where a notification goes", "알림이 전달되는 곳",
-    "Flowchart showing a workflow event routing to the one concerned user, or every eligible approver-group member, and fanning out to the bell, the Notifications page, and email if it is enabled.",
-    "워크플로 이벤트가 관련 사용자 한 명 또는 자격이 있는 승인자 그룹 구성원 전원에게 전달되고, 벨, 알림 페이지, 그리고 사용 설정된 경우 이메일로 퍼져 나가는 과정을 보여 주는 순서도.",
+    "Flowchart showing a workflow event routing to the one concerned user, or every member of the group asked who may act, and fanning out to the bell, the Notifications page, and email if it is enabled.",
+    "워크플로 이벤트가 관련 사용자 한 명 또는 요청받은 그룹에서 처리할 수 있는 구성원 전원에게 전달되고, 벨, 알림 페이지, 그리고 사용 설정된 경우 이메일로 퍼져 나가는 과정을 보여 주는 순서도.",
 ) + [
     label("Workflow event", "워크플로 이벤트"),
     label("Concerned user(s)", "관련 사용자"),
-    label("or approver group", "또는 승인자 그룹"),
+    label("or the group asked", "또는 요청받은 그룹"),
     label("Bell", "벨"),
     label("unread notifications", "읽지 않은 알림"),
     label("Notifications page", "알림 페이지"),
@@ -319,8 +319,8 @@ SPECS["concepts/authorization-effective-roles"] = head(
 # ---------------------------------------------------------------- concepts/authorization-session-matrix
 SPECS["concepts/authorization-session-matrix"] = head(
     "Who can reach which session", "누가 어떤 세션에 액세스할 수 있는가",
-    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin holding read-only access to the Workflow session.",
-    "개발자, 워크플로 작성자, 슈퍼 관리자가 디자인 세션에 액세스하고 검토자는 읽기 전용으로 액세스하며, 실행의 시작자, 지정된 승인자, 슈퍼 관리자가 워크플로 세션에 액세스하고 관리자는 읽기 전용으로 액세스한다는 것을 보여 주는 액세스 매트릭스.",
+    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.",
+    "개발자, 워크플로 작성자, 슈퍼 관리자가 디자인 세션에 액세스하고 검토자는 읽기 전용으로 액세스하며, 실행의 시작자, 지정된 승인자, 슈퍼 관리자가 워크플로 세션에 액세스하고 관리자와 입력을 요청받은 사람은 읽기 전용으로 액세스한다는 것을 보여 주는 액세스 매트릭스.",
 ) + [
     label("Session", "세션"),
     label("vs. actor", "vs. 대상"),
@@ -333,6 +333,9 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("started the run", "실행을 시작한 사람"),
     label("Approver", "승인자"),
     label("designated for it", "해당 실행에 지정됨"),
+    label("Asked for input", "입력 요청받음"),
+    label("named in a request", "요청의 대상"),
+    label("answers its form", "양식에 답변"),
     label("Admin", "관리자"),
     label("tenant admin", "테넌트 관리자"),
     label("Super Admin", "슈퍼 관리자"),
@@ -340,8 +343,8 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("Design session", "디자인 세션"),
     label("Workflow session", "워크플로 세션"),
     (">Yes</text>", ">전체 액세스</text>", 6),
-    (">No access</text>", ">액세스 불가</text>", 7),
-    (">Read only</text>", ">읽기 전용</text>", 3),
+    (">No access</text>", ">액세스 불가</text>", 8),
+    (">Read only</text>", ">읽기 전용</text>", 4),
     (">can't drive it</text>", ">구동 불가</text>", 2),
     label("LEGEND", "범례"),
     label("Full access", "전체 액세스"),

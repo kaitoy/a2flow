@@ -2,8 +2,8 @@
 
 After every server-driven turn (:mod:`services.session_runner`), the session's
 row is brought up to date from the turn's events: what it now waits on --
-an approval, a form, its initiator, or a time its agent chose with
-``wait_until`` -- and
+an approval, a form, someone the form is addressed to, its initiator, or a time
+its agent chose with ``wait_until`` -- and
 whether it is idle, finished, or failed. Three follow-ups can come out of that:
 
 * An approval it waits on may already be decided -- from the approvals list,
@@ -27,10 +27,15 @@ from ag_ui.core import (
 
 from infrastructure.client_tools import RENDER_A2UI_TOOL_NAME, RENDER_APPROVAL_TOOL_NAME
 from models.approval import ApprovalStatus
-from models.execution_session import ExecutionSessionKind, ExecutionSessionStatus
+from models.execution_session import (
+    CONSULTABLE_STATUSES,
+    ExecutionSessionKind,
+    ExecutionSessionStatus,
+)
 from models.workflow_task import WorkflowTaskStatus
 from repositories.approval import ApprovalRepository
 from repositories.execution_session import ExecutionSessionRepository
+from repositories.input_request import InputRequestRepository
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
 from services.execution_branching import assign_runnable_tasks
@@ -49,6 +54,7 @@ async def settle_turn(
     approvals: ApprovalRepository,
     executions: WorkflowExecutionRepository,
     tasks: WorkflowTaskRepository,
+    input_requests: InputRequestRepository,
     session_id: str,
     execution_id: str,
     waiting: Sequence[WaitingCall],
@@ -63,7 +69,8 @@ async def settle_turn(
     The session now waits on ``waiting``
     (:func:`services.session_inputs.remaining_calls`). It is waiting for
     an approval if any of those is ``render_approval``, for input if one is
-    ``render_a2ui``. Otherwise it is ``waiting_for_initiator`` when its agent
+    ``render_a2ui`` -- or for an answer, if the turn asked someone for it
+    (:func:`_pair_input_request`). Otherwise it is ``waiting_for_initiator`` when its agent
     tried to start a task held back for the run's initiator (the row's
     ``initiator_task_id``), and ``scheduled`` when its agent called
     ``wait_until`` during the turn (the row's ``resume_at``). Otherwise a
@@ -73,7 +80,7 @@ async def settle_turn(
 
     A consultation session works no task, so only two of those apply: it
     waits for input on an open form, and is ``idle`` otherwise -- or ``done``
-    once the session it was opened from no longer waits on an approval, which
+    once the session it was opened from no longer waits on anyone, which
     covers a decision made while its turn was still running. Nothing it does
     assigns tasks or nudges it about them.
 
@@ -83,6 +90,8 @@ async def settle_turn(
             already decided.
         executions: Repository used to see whether the run has finished.
         tasks: Repository used to read the run's tasks.
+        input_requests: Repository holding the request for input the turn may
+            have made.
         session_id: The session the turn ran in.
         execution_id: The run it belongs to.
         waiting: What the session waits on now the turn is over.
@@ -113,9 +122,7 @@ async def settle_turn(
         parent = await sessions.get(row.parent_id) if row.parent_id else None
         # The approval tool is never offered here; keep only an open form.
         waiting = [c for c in waiting if c.name == RENDER_A2UI_TOOL_NAME]
-        if parent is None or (
-            parent.status is not ExecutionSessionStatus.waiting_for_approval
-        ):
+        if parent is None or parent.status not in CONSULTABLE_STATUSES:
             status = ExecutionSessionStatus.done
         elif failed:
             status = ExecutionSessionStatus.error
@@ -131,10 +138,18 @@ async def settle_turn(
             clear_input=True,
         )
         return
+    addressed = await _pair_input_request(
+        input_requests,
+        session_id,
+        [] if failed or RENDER_APPROVAL_TOOL_NAME in names else waiting,
+        user_id,
+    )
     if failed:
         status = ExecutionSessionStatus.error
     elif RENDER_APPROVAL_TOOL_NAME in names:
         status = ExecutionSessionStatus.waiting_for_approval
+    elif addressed:
+        status = ExecutionSessionStatus.waiting_for_answer
     elif RENDER_A2UI_TOOL_NAME in names:
         status = ExecutionSessionStatus.waiting_for_input
     elif row.initiator_task_id is not None:
@@ -186,6 +201,38 @@ async def settle_turn(
                 ),
                 user_id=user_id,
             )
+
+
+async def _pair_input_request(
+    input_requests: InputRequestRepository,
+    session_id: str,
+    waiting: Sequence[WaitingCall],
+    user_id: str,
+) -> bool:
+    """Pair the request for input a turn made with the form it left open.
+
+    Rendering a form ends the turn, so the last one open is the one drawn for
+    the session's pending request. A request with no form to answer it on is
+    cancelled, so it can never be taken for the one behind a later form.
+
+    Args:
+        input_requests: Repository holding the request.
+        session_id: The session the turn ran in.
+        waiting: The calls the turn left open; none when it is to be cancelled.
+        user_id: Recorded on the request's audit fields.
+
+    Returns:
+        ``True`` when the open form is addressed to someone.
+    """
+    request = await input_requests.pending_for_session(session_id)
+    if request is None:
+        return False
+    forms = [call for call in waiting if call.name == RENDER_A2UI_TOOL_NAME]
+    if not forms:
+        await input_requests.cancel_pending(session_id, user_id=user_id)
+        return False
+    await input_requests.link(request.id, forms[-1].tool_call_id, user_id=user_id)
+    return True
 
 
 async def _resume_if_decided(

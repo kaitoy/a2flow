@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -5,6 +6,7 @@ import type { User } from "@/lib/api";
 import type { RootState } from "@/store";
 import { store } from "@/store";
 import { envelope, envelopeErr } from "@/test/msw/envelope";
+import { APPROVAL_1, USER_1 } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import WorkflowSessionPage from "./page";
@@ -42,14 +44,27 @@ vi.mock("@/hooks/useExecutionSessionChat", () => ({
 }));
 
 vi.mock("@/components/MessageList", () => ({
-  MessageList: ({ canActOnSurfaces }: { canActOnSurfaces?: boolean }) => (
-    <div data-testid="message-list-mock" data-can-act={String(canActOnSurfaces)} />
+  MessageList: ({ surfaceLockedNote }: { surfaceLockedNote?: string }) => (
+    <div data-testid="message-list-mock" data-can-act={String(!surfaceLockedNote)}>
+      {surfaceLockedNote}
+    </div>
   ),
 }));
 
 vi.mock("@/components/ChatInput", () => ({
-  ChatInput: ({ onSend }: { onSend: (message: string, files: File[]) => void }) => (
-    <button type="button" data-testid="chat-input-mock" onClick={() => onSend("How much?", [])}>
+  ChatInput: ({
+    onSend,
+    disabled,
+  }: {
+    onSend: (message: string, files: File[]) => void;
+    disabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      data-testid="chat-input-mock"
+      disabled={disabled}
+      onClick={() => onSend("How much?", [])}
+    >
       Send
     </button>
   ),
@@ -222,7 +237,8 @@ describe("WorkflowSessionPage", () => {
       )
     );
     render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
-    expect(await screen.findByTestId("message-list-mock")).toHaveAttribute("data-can-act", "true");
+    const list = await screen.findByTestId("message-list-mock");
+    await waitFor(() => expect(list).toHaveAttribute("data-can-act", "true"));
   });
 
   it("locks the A2UI surfaces for a viewer who is not the initiator", async () => {
@@ -306,6 +322,237 @@ describe("WorkflowSessionPage", () => {
     );
     expect(await screen.findByRole("tab", { name: "Consultation 1 · Queued" })).toBeInTheDocument();
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  describe("with a form addressed to someone", () => {
+    // The signed-in user is USER_1 (`user-1`, no role, in `group-1`), whatever is
+    // preloaded: a participant in no way but being asked.
+    const API = "http://localhost:8000/api/v1/workflow-executions/:id";
+
+    /** Serve a run waiting on one request, overridden by `fields`. */
+    function serveRequest(fields: Record<string, unknown>, initiatorId = "someone-else") {
+      server.use(
+        http.get(API, () => envelope({ ...WORKFLOW_EXECUTION_1, initiatorId })),
+        http.get("http://localhost:8000/api/v1/approvals", () => envelope([])),
+        http.get(`${API}/sessions`, () =>
+          envelope([sessionRow({ id: "executed-session-id", status: "waiting_for_answer" })])
+        ),
+        http.get(`${API}/input-requests`, () =>
+          envelope([
+            {
+              id: "req-1",
+              workflowExecutionId: "execution-1",
+              sessionId: "executed-session-id",
+              tenantId: "tenant-1",
+              title: "Budget code",
+              assignee: "user-1",
+              assigneeGroupId: null,
+              status: "pending",
+              toolCallId: "form-1",
+              createdBy: "user",
+              updatedBy: "user",
+              ...fields,
+            },
+          ])
+        )
+      );
+    }
+
+    it("lets whoever was asked fill it in, or say why they cannot", async () => {
+      const declineForm = vi.fn();
+      useExecutionSessionChatMock.mockReturnValue({
+        ...useExecutionSessionChatMock(),
+        declineForm,
+      });
+      serveRequest({});
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      expect(await screen.findByText(/You are asked for input: Budget code/)).toBeInTheDocument();
+      expect(screen.getByTestId("message-list-mock")).toHaveAttribute("data-can-act", "true");
+      // They may ask about it: what they type opens a consultation.
+      expect(screen.getByTestId("chat-input-mock")).toBeEnabled();
+
+      await userEvent.click(screen.getByRole("button", { name: "I can't answer" }));
+      await userEvent.type(screen.getByRole("textbox"), "Ask Erin");
+      await userEvent.click(screen.getByRole("button", { name: "Send reason" }));
+      expect(declineForm).toHaveBeenCalledWith("form-1", "Ask Erin");
+    });
+
+    it("locks it for the initiator, naming whom the run waits for", async () => {
+      serveRequest({ assignee: "dan" }, "user-1");
+      server.use(
+        http.post("http://localhost:8000/api/v1/users/resolve-names", () =>
+          envelope([{ id: "dan", displayName: "Dan Test" }])
+        )
+      );
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      expect(await screen.findByText(/Waiting for Dan Test to answer/)).toBeInTheDocument();
+      const list = screen.getByTestId("message-list-mock");
+      expect(list).toHaveAttribute("data-can-act", "false");
+      expect(list).toHaveTextContent("Waiting for Dan Test to respond.");
+      expect(screen.queryByRole("button", { name: "I can't answer" })).not.toBeInTheDocument();
+    });
+
+    it("locks it for the initiator before the server has linked the form", async () => {
+      serveRequest({ assignee: "dan", toolCallId: null }, "user-1");
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      const list = await screen.findByTestId("message-list-mock");
+      await waitFor(() => expect(list).toHaveTextContent(/Waiting for .* to respond/));
+      expect(list).toHaveAttribute("data-can-act", "false");
+    });
+
+    it("offers it to whoever was asked before the server has linked the form", async () => {
+      serveRequest({ toolCallId: null });
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      const list = await screen.findByTestId("message-list-mock");
+      await waitFor(() => expect(list).toHaveAttribute("data-can-act", "true"));
+      // Declining names the form, so it waits until that is known.
+      expect(screen.queryByRole("button", { name: "I can't answer" })).not.toBeInTheDocument();
+    });
+
+    it("offers no form to the initiator until it is known whose they are", async () => {
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      const asked = vi.fn();
+      serveRequest({}, "user-1");
+      server.use(
+        http.get(`${API}/input-requests`, async () => {
+          asked();
+          await answered;
+          return envelope([]);
+        })
+      );
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      const list = await screen.findByTestId("message-list-mock");
+      await waitFor(() => expect(asked).toHaveBeenCalled());
+      expect(list).toHaveAttribute("data-can-act", "false");
+      answer();
+      await waitFor(() => expect(list).toHaveAttribute("data-can-act", "true"));
+    });
+
+    it("re-reads the requests when a turn ends, even if no session shows a change yet", async () => {
+      let requestReads = 0;
+      server.use(
+        http.get(`${API}/sessions`, () => envelope([sessionRow({ id: "executed-session-id" })])),
+        http.get(`${API}/input-requests`, () => {
+          requestReads += 1;
+          return envelope([]);
+        })
+      );
+      const idle = useExecutionSessionChatMock();
+      const { rerender } = render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+      await waitFor(() => expect(requestReads).toBe(1));
+
+      useExecutionSessionChatMock.mockReturnValue({ ...idle, isRunning: true });
+      rerender(<WorkflowSessionPage />);
+      useExecutionSessionChatMock.mockReturnValue({ ...idle, isRunning: false });
+      rerender(<WorkflowSessionPage />);
+      await waitFor(() => expect(requestReads).toBe(2));
+    });
+
+    describe("to someone who holds the approver role", () => {
+      /** Sign in as USER_1 with the role, in a run whose one approval is `approver`'s. */
+      function serveApprover(approver: string) {
+        serveRequest({ status: "answered" });
+        server.use(
+          http.get("http://localhost:8000/api/v1/auth/me", () =>
+            envelope({
+              user: { ...USER_1, roles: ["approver"] },
+              impersonatedBy: null,
+              totpRequiredByTenant: false,
+            })
+          ),
+          http.get("http://localhost:8000/api/v1/approvals", ({ request }) => {
+            expect(new URL(request.url).searchParams.getAll("q")).toEqual([
+              "workflowExecutionId:eq:execution-1",
+            ]);
+            return envelope([{ ...APPROVAL_1, approver, approverGroupId: null }]);
+          })
+        );
+      }
+
+      it("closes the chat when no approval of this run is theirs", async () => {
+        serveApprover("someone-else");
+        render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+        expect(await screen.findByText(/You were asked for input in this run/)).toBeInTheDocument();
+        expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
+      });
+
+      it("keeps it open when one is", async () => {
+        serveApprover("user-1");
+        render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+        // Closed until their approval is found, then open for good.
+        await screen.findByText(/You were asked for input in this run/);
+        await waitFor(() => expect(screen.getByTestId("chat-input-mock")).toBeEnabled());
+      });
+    });
+
+    it("leaves the chat readable but closed once they have answered", async () => {
+      serveRequest({ status: "answered" });
+      // The run has moved on to an approval, which others may ask about.
+      server.use(
+        http.get(`${API}/sessions`, () =>
+          envelope([sessionRow({ id: "executed-session-id", status: "waiting_for_approval" })])
+        )
+      );
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      expect(await screen.findByText(/You were asked for input in this run/)).toBeInTheDocument();
+      expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
+      expect(screen.queryByText(/You are asked for input/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/opens a consultation/)).not.toBeInTheDocument();
+    });
+
+    it("re-reads the requests only once a session has changed", async () => {
+      let updatedAt = "2026-12-16T00:00:00Z";
+      let sessionReads = 0;
+      let requestReads = 0;
+      server.use(
+        http.get(`${API}/sessions`, () => {
+          sessionReads += 1;
+          return envelope([sessionRow({ id: "executed-session-id", updatedAt })]);
+        }),
+        http.get(`${API}/input-requests`, () => {
+          requestReads += 1;
+          return envelope([]);
+        })
+      );
+      const idle = useExecutionSessionChatMock();
+      const { rerender } = render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+      await waitFor(() => expect(requestReads).toBe(1));
+
+      // A turn starting re-reads the sessions, as each poll does.
+      useExecutionSessionChatMock.mockReturnValue({ ...idle, isRunning: true });
+      rerender(<WorkflowSessionPage />);
+      await waitFor(() => expect(sessionReads).toBe(2));
+
+      updatedAt = "2026-12-16T00:00:01Z";
+      useExecutionSessionChatMock.mockReturnValue({ ...idle, isRunning: false });
+      rerender(<WorkflowSessionPage />);
+      await waitFor(() => expect(sessionReads).toBe(3));
+      await waitFor(() => expect(requestReads).toBe(2));
+    });
+
+    it("opens the branch that asks when the link names none", async () => {
+      const replace = vi.fn();
+      vi.mocked(useRouter).mockReturnValue({ replace } as never);
+      serveRequest({ sessionId: "branch-1" });
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith(
+          "/workflow-executions/execution-1/session?session=branch-1"
+        )
+      );
+    });
   });
 
   it("names a branch's task in the timeline and opens that branch when it is clicked", async () => {

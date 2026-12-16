@@ -90,8 +90,9 @@ class SessionInput(BaseModel):
             chat, or ``None`` for input nobody typed (the recovery prompt).
         acting_user_id: Whose authority the turn's tools act with -- the
             person who typed the input. ``None`` runs the turn as the run's
-            initiator: input the server produced (kickoff, recovery) and an
-            approval decision, which resumes the run on the initiator's behalf.
+            initiator: input the server produced (kickoff, recovery), and an
+            approval decision or the answer to an input request, which resume
+            the run on the initiator's behalf.
     """
 
     kind: Literal[
@@ -138,7 +139,7 @@ def input_from_request(
 
     Raises:
         SessionInputValidationError: If the message is empty, or the answer is
-            for a form the session is not waiting on.
+            for a form the session is not waiting on or declines one.
     """
     if data.a2ui_action is not None:
         if not any(
@@ -147,6 +148,10 @@ def input_from_request(
             for c in waiting_on
         ):
             raise SessionInputValidationError("the session is not waiting on that form")
+        if data.a2ui_action.declined:
+            raise SessionInputValidationError(
+                "only a form addressed to someone can be declined"
+            )
         return SessionInput(
             kind="tool_result",
             tool_call_id=data.a2ui_action.tool_call_id,

@@ -9,10 +9,10 @@ El trabajo de los flujos de trabajo ocurre en segundo plano: una ejecución de d
 
 En la barra de herramientas superior, tanto en el encabezado del chat como en la barra lateral de administración, hay un **icono de campana** con una insignia que indica el número de notificaciones sin leer.
 
-![Diagrama de flujo que muestra cómo un evento de flujo de trabajo se dirige al único usuario afectado, o a todos los miembros aptos del grupo de aprobadores, y se reparte entre la campana, la página de notificaciones y, si está habilitado, el correo electrónico.](./img/notifications-routing.svg#gh-light-mode-only)
-![Diagrama de flujo que muestra cómo un evento de flujo de trabajo se dirige al único usuario afectado, o a todos los miembros aptos del grupo de aprobadores, y se reparte entre la campana, la página de notificaciones y, si está habilitado, el correo electrónico.](./img/notifications-routing-dark.svg#gh-dark-mode-only)
+![Diagrama de flujo que muestra cómo un evento de flujo de trabajo se dirige al único usuario afectado, o a todos los miembros del grupo consultado que pueden actuar, y se reparte entre la campana, la página de notificaciones y, si está habilitado, el correo electrónico.](./img/notifications-routing.svg#gh-light-mode-only)
+![Diagrama de flujo que muestra cómo un evento de flujo de trabajo se dirige al único usuario afectado, o a todos los miembros del grupo consultado que pueden actuar, y se reparte entre la campana, la página de notificaciones y, si está habilitado, el correo electrónico.](./img/notifications-routing-dark.svg#gh-dark-mode-only)
 
-## Los cinco eventos {#the-five-events}
+## Los seis eventos {#the-six-events}
 
 | Tipo | Cuándo se genera | Quién lo recibe |
 |---|---|---|
@@ -20,7 +20,8 @@ En la barra de herramientas superior, tanto en el encabezado del chat como en la
 | generación fallida | Esa misma ejecución de diseño ha fallado. Se ejecuta sin supervisión, tenga o no alguien abierto su chat de diseño, así que esta es la forma de enterarte; el motivo aparece en la página de detalle del flujo de trabajo y en su chat de diseño. | Quien inició la generación |
 | solicitud de aprobación | El agente pide una decisión durante la ejecución y se queda esperando. | El [aprobador designado](./approvals.md#human-approval); si el destino es un grupo, una por cada miembro apto |
 | ejecución finalizada | Todas las tareas de una ejecución han llegado a un estado final. Se genera una sola vez por ejecución. | Quien inició la ejecución |
-| solicitud de entrada | Está a punto de empezar una tarea cuyo servidor MCP pedirá [confirmaciones](./workflow-executions.md#mcp-server-confirmations), y la ejecución espera a que la reanudes desde el chat. | Quien inició la ejecución |
+| solicitud de confirmación | Está a punto de empezar una tarea cuyo servidor MCP pedirá [confirmaciones](./workflow-executions.md#mcp-server-confirmations), y la ejecución espera a que la reanudes desde el chat. | Quien inició la ejecución |
+| solicitud de entrada | El agente [te pide información](./workflow-executions.md#input-requests) que necesita una ejecución y espera tu respuesta. | La persona a la que se pregunta: una por miembro, en el caso de un grupo |
 
 Al hacer clic en una notificación, se marca como leída y te lleva al lugar al que apunta: los eventos de una ejecución, al chat de la ejecución; los de un flujo de trabajo, a su página de detalle.
 
@@ -39,13 +40,13 @@ Nada en el menú desplegable elimina una notificación; marcarla como leída sol
 
 La página de notificaciones muestra todas las que has recibido en una tabla que se puede ordenar y filtrar, con el título, el tipo y la hora de creación. Filtra la columna **Leído** por **Sí** o **No** para ver solo las notificaciones leídas o las no leídas. Este es el único lugar donde se puede eliminar definitivamente una notificación.
 
-Las notificaciones propias de A2Flow aparecen en [tu idioma](./users-and-groups.md#language), mientras que el título y la descripción de una aprobación se mantienen tal como los escribió el agente. La ordenación y el filtrado por título funcionan sobre el texto en inglés, por lo que en otros idiomas la columna **Título** no ofrece ninguna de las dos opciones; filtra por **Tipo** en su lugar.
+Las notificaciones propias de A2Flow aparecen en [tu idioma](./users-and-groups.md#language), mientras que el título y la descripción de una aprobación o de una solicitud de entrada se mantienen tal como los escribió el agente. La ordenación y el filtrado por título funcionan sobre el texto en inglés, por lo que en otros idiomas la columna **Título** no ofrece ninguna de las dos opciones; filtra por **Tipo** en su lugar.
 
 Las notificaciones son siempre individuales: solo ves las tuyas, y cada una desaparece junto con la cuenta, la ejecución o el flujo de trabajo al que pertenece.
 
 ## Entrega de correo {#email-delivery}
 
-Cuando un superadministrador ha configurado un servidor SMTP en [Configuración del sistema](./system-settings.md), los mismos cinco eventos **también se envían por correo electrónico** al destinatario, para que una solicitud de aprobación no tenga que esperar a que alguien abra la aplicación.
+Cuando un superadministrador ha configurado un servidor SMTP en [Configuración del sistema](./system-settings.md), los mismos seis eventos **también se envían por correo electrónico** al destinatario, para que una solicitud de aprobación no tenga que esperar a que alguien abra la aplicación.
 
 El mensaje lleva el título de la notificación como asunto, su cuerpo como texto y un enlace a aquello de lo que trata: la ejecución o el flujo de trabajo. El enlace apunta a la dirección del tenant del destinatario (consulta [En la dirección de tu tenant](./single-sign-on.md#tenant-address)), donde la pantalla de inicio de sesión no pide el nombre del tenant. Al iniciar sesión allí, se abre la página a la que apunta el enlace. Esa dirección se construye a partir de la URL base del despliegue, que define un operador al desplegar (consulta [Configuración del servidor](../operations/configuration.md#server-settings)); si la URL base es una dirección IP, el enlace la usa tal cual, y si no está definida, el mensaje se envía sin enlace.
 

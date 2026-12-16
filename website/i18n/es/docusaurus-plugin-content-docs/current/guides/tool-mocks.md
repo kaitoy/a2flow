@@ -30,7 +30,7 @@ La simulación se elige **por herramienta**, no por ejecución, porque un ensayo
 | **Destino** | O bien una herramienta de un [servidor MCP registrado](./mcp-servers.md) (elige **Seleccionar servidor MCP**, selecciona el servidor y luego elige su **Nombre de la herramienta** en la lista cargada desde ese servidor), o bien una herramienta **integrada** de A2Flow. |
 | **Respuestas** | Una lista ordenada, indexada por el número de orden de la llamada. |
 
-La única herramienta integrada que se puede simular por ahora es `request_approval`: aquella cuyos efectos secundarios, de otro modo, necesitan que una persona dé el visto bueno para que la ejecución pueda continuar.
+Se pueden simular dos herramientas integradas, `request_approval` y `request_input`: las que, de otro modo, necesitan a una persona para que la ejecución pueda continuar. Una `request_input` simulada no pregunta a nadie, y la respuesta del mock se toma como la respuesta a la [solicitud de entrada](./workflow-executions.md#input-requests).
 
 ### Qué devuelve la herramienta {#what-the-tool-returns}
 
@@ -56,7 +56,7 @@ El formulario de creación y la página de detalle de un mock de herramienta inc
 
 ## Lo que un mock no se salta {#what-a-mock-does-not-skip}
 
-Un mock evita el efecto secundario, no las reglas. Una llamada simulada se sigue comprobando con las herramientas que la tarea actual de la ejecución puede usar y con cualquier [aprobación](./approvals.md) que esa tarea esté esperando, de modo que un flujo de trabajo que se rechazaría en producción también se rechaza en su ensayo. También se comprueba con las **entradas** que esa aprobación permitió, de modo que un ensayo detecta una llamada que el aprobador no habría autorizado en lugar de dejarla pasar sin más. Una solicitud de aprobación simulada sigue validando su destino y las llamadas que declara, de modo que un flujo de trabajo que nombra a un aprobador no apto, o que declara llamadas que no coinciden con las que harían sus pasos, falla en un ensayo exactamente igual que en una ejecución real.
+Un mock evita el efecto secundario, no las reglas. Una llamada simulada se sigue comprobando con las herramientas que la tarea actual de la ejecución puede usar y con cualquier [aprobación](./approvals.md) que esa tarea esté esperando, de modo que un flujo de trabajo que se rechazaría en producción también se rechaza en su ensayo. También se comprueba con las **entradas** que esa aprobación permitió, de modo que un ensayo detecta una llamada que el aprobador no habría autorizado en lugar de dejarla pasar sin más. Una solicitud de aprobación simulada sigue validando su destino y las llamadas que declara, de modo que un flujo de trabajo que nombra a un aprobador no apto, o que declara llamadas que no coinciden con las que harían sus pasos, falla en un ensayo exactamente igual que en una ejecución real. Una solicitud de entrada simulada también valida su destino.
 
 ## Ver qué hizo una llamada simulada {#seeing-what-a-mocked-call-did}
 

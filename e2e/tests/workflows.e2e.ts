@@ -2,10 +2,11 @@ import { test } from "@e2e-dev/web";
 import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
-import { createEchoServer } from "./support/seed.ts";
+import { createEchoServer, createGroup, createUser, type SeededUser } from "./support/seed.ts";
 import { filterList } from "./support/list.ts";
 import {
   type Cast,
+  type ScenarioOptions,
   createCast,
   generateWorkflow,
   waitForApproval,
@@ -19,10 +20,11 @@ import {
  *   templates, and deleting a bound server.
  * - website/docs/guides/approvals.md — a group approval, "This authorizes",
  *   who may decide, a decision being final.
- * - website/docs/guides/workflow-executions.md — run statuses and the task
- *   timeline.
- * - website/docs/guides/notifications.md — the bell's draft-ready, approval and
- *   completion notifications.
+ * - website/docs/guides/workflow-executions.md — run statuses, the task
+ *   timeline, and input requests: who may answer, what being asked opens, and
+ *   declining.
+ * - website/docs/guides/notifications.md — the bell's draft-ready, approval,
+ *   input-request and completion notifications.
  * - website/docs/guides/audit-logs.md — Tool Invocations and Certificates.
  * - website/docs/architecture/sessions.md — a design-session turn runs to its
  *   end with no chat open.
@@ -147,8 +149,8 @@ function cast(): Promise<Cast> {
 }
 
 /** Generates a draft and has the cast's Reviewer publish it (v1). */
-async function publishedWorkflow(c: Cast): Promise<string> {
-  const workflow = await generateWorkflow(c);
+async function publishedWorkflow(c: Cast, options: ScenarioOptions = {}): Promise<string> {
+  const workflow = await generateWorkflow(c, options);
   expect(workflow.status).toBe("draft");
   await c.reviewer.api.call("POST", `/workflows/${workflow.id}/publish`);
   return workflow.id;
@@ -252,6 +254,95 @@ describe("a published workflow", () => {
     });
     expect((await c.requester.api.raw("POST", `/workflows/${id}/execute`)).status).not.toBe(201);
   });
+});
+
+describe("a run that asks a group for input", () => {
+  /** Reads the run's main session. */
+  async function mainSession(
+    api: Api,
+    executionId: string
+  ): Promise<{ id: string; status: string } | undefined> {
+    const sessions = await api.call<{ id: string; status: string }[]>(
+      "GET",
+      `/workflow-executions/${executionId}/sessions`
+    );
+    return sessions[0];
+  }
+
+  /** Starts a run asking a group of one user who holds no role, and waits until it asks. */
+  async function asking(c: Cast): Promise<{ executionId: string; asked: SeededUser }> {
+    const admin = await Api.admin();
+    const asked = await createUser(admin, { roles: [], prefix: "e2e-asked" });
+    const group = await createGroup(admin, { memberIds: [asked.id], prefix: "e2e-askers" });
+    const executionId = await run(c, await publishedWorkflow(c, { ask: group.id }));
+    await expect
+      .poll(async () => (await mainSession(c.requester.api, executionId))?.status, {
+        timeout: 120_000,
+        interval: 1_000,
+      })
+      .toBe("waiting_for_answer");
+    return { executionId, asked };
+  }
+
+  test(
+    "takes the answer from them alone, and goes on",
+    { timeout: 420_000 },
+    async ({ app, screen, browser }) => {
+      const c = await cast();
+      const { executionId, asked } = await asking(c);
+
+      // The initiator sees whom the run waits for, and cannot fill the form in.
+      await c.requester.api.signIn(browser);
+      await app.open(`/workflow-executions/${executionId}/session`);
+      await expect(screen.getByTestId("input-request-notice")).toBeVisible({ timeout: 60_000 });
+      await expect(screen.getByTestId("input-request-decline")).toHaveCount(0);
+      await expect(screen.getByTestId("a2ui-button")).toBeDisabled();
+
+      // Whoever was asked holds no role; the notification takes them to the form.
+      await asked.api.signIn(browser);
+      await app.open("/");
+      await screen.getByTestId("notification-bell").click();
+      await screen.getByTestId("notification-item").first().click();
+      await expect(browser).toHaveURL(new RegExp(`/workflow-executions/${executionId}/session`), {
+        timeout: 30_000,
+      });
+      await expect(screen.getByTestId("input-request-decline")).toBeVisible({ timeout: 60_000 });
+      await screen.getByTestId("a2ui-text-field").fill("From the e2e run");
+      await screen.getByTestId("a2ui-button").click();
+
+      // The run goes on to its approval, as its initiator's.
+      const approvalId = await waitForApproval(c.approver.api, executionId);
+      // They still read the chat, but may not write to the run.
+      const session = await mainSession(asked.api, executionId);
+      const message = await asked.api.raw(
+        "POST",
+        `/workflow-executions/${executionId}/sessions/${session?.id}/input`,
+        { message: "hi" }
+      );
+      expect(message.status).toBe(403);
+      await c.approver.api.call("PATCH", `/approvals/${approvalId}`, { status: "approved" });
+      await waitForRun(c.requester.api, executionId, "completed");
+    }
+  );
+
+  test(
+    "is told why when they cannot answer",
+    { timeout: 420_000 },
+    async ({ app, screen, browser }) => {
+      const c = await cast();
+      const { executionId, asked } = await asking(c);
+      await asked.api.signIn(browser);
+      await app.open(`/workflow-executions/${executionId}/session`);
+      await screen.getByTestId("input-request-decline").click({ timeout: 60_000 });
+      await screen.getByTestId("input-request-reason").fill("Not my area");
+      await screen.getByTestId("input-request-send-reason").click();
+      await expect(
+        screen
+          .getByTestId("chat-message-assistant")
+          .filter({ hasText: "Nobody could answer: Not my area" })
+      ).toBeVisible({ timeout: 60_000 });
+    }
+  );
 });
 
 describe("workflow design", () => {

@@ -9,10 +9,10 @@ Les workflows travaillent en arrière-plan : une exécution de conception se te
 
 Une **icône en forme de cloche** se trouve dans la barre d'outils supérieure, à la fois dans l'en-tête de la discussion et dans la barre latérale d'administration, avec un badge indiquant le nombre de notifications non lues.
 
-![Organigramme montrant un événement de workflow acheminé vers l'utilisateur concerné, ou vers chaque membre éligible du groupe d'approbateurs, puis diffusé vers la cloche, la page Notifications et l'e-mail s'il est activé.](./img/notifications-routing.svg#gh-light-mode-only)
-![Organigramme montrant un événement de workflow acheminé vers l'utilisateur concerné, ou vers chaque membre éligible du groupe d'approbateurs, puis diffusé vers la cloche, la page Notifications et l'e-mail s'il est activé.](./img/notifications-routing-dark.svg#gh-dark-mode-only)
+![Organigramme montrant un événement de workflow acheminé vers l'utilisateur concerné, ou vers chaque membre du groupe sollicité qui peut agir, puis diffusé vers la cloche, la page Notifications et l'e-mail s'il est activé.](./img/notifications-routing.svg#gh-light-mode-only)
+![Organigramme montrant un événement de workflow acheminé vers l'utilisateur concerné, ou vers chaque membre du groupe sollicité qui peut agir, puis diffusé vers la cloche, la page Notifications et l'e-mail s'il est activé.](./img/notifications-routing-dark.svg#gh-dark-mode-only)
 
-## Les cinq événements {#the-five-events}
+## Les six événements {#the-six-events}
 
 | Type | Déclenché lorsque | Destinataire |
 |---|---|---|
@@ -20,7 +20,8 @@ Une **icône en forme de cloche** se trouve dans la barre d'outils supérieure, 
 | génération échouée | Cette même exécution de conception a échoué. Elle se déroule sans surveillance, que quelqu'un ait ou non sa discussion de conception ouverte : c'est donc ainsi que vous l'apprenez. Le motif figure sur la page de détail du workflow et dans sa discussion de conception. | La personne qui a lancé la génération |
 | demande d'approbation | L'agent demande une décision en cours d'exécution et attend. | L'[approbateur désigné](./approvals.md#human-approval) — une notification par membre éligible lorsque la destination est un groupe |
 | exécution terminée | Toutes les tâches d'une exécution ont atteint un état final. Déclenché une seule fois par exécution. | La personne qui a lancé l'exécution |
-| demande de saisie | Une tâche dont le serveur MCP demandera des [confirmations](./workflow-executions.md#mcp-server-confirmations) est sur le point de démarrer, et l'exécution attend que vous la repreniez depuis la discussion. | La personne qui a lancé l'exécution |
+| demande de confirmation | Une tâche dont le serveur MCP demandera des [confirmations](./workflow-executions.md#mcp-server-confirmations) est sur le point de démarrer, et l'exécution attend que vous la repreniez depuis la discussion. | La personne qui a lancé l'exécution |
+| demande de saisie | L'agent [vous demande une saisie](./workflow-executions.md#input-requests) dont une exécution a besoin, et attend votre réponse. | La personne sollicitée, soit une par membre pour un groupe |
 
 Cliquer sur une notification la marque comme lue et vous amène à ce qu'elle désigne : la discussion de l'exécution pour les événements liés à une exécution, la page de détail du workflow pour ceux liés à un workflow.
 
@@ -39,13 +40,13 @@ Rien dans la liste déroulante ne supprime une notification ; la marquer comme 
 
 La page Notifications présente toutes les notifications que vous avez reçues sous la forme d'un tableau triable et filtrable indiquant le titre, le type et la date de création. Filtrez la colonne **Lu** sur **Oui** ou **Non** pour n'afficher que les notifications lues ou non lues. C'est le seul endroit où une notification peut être définitivement supprimée.
 
-Les notifications propres à A2Flow s'affichent dans [votre langue](./users-and-groups.md#language), tandis que le titre et la description d'une approbation restent tels que l'agent les a rédigés. Le tri et le filtrage par titre portent sur le texte anglais : hors de l'anglais, la colonne **Titre** ne propose donc ni l'un ni l'autre ; filtrez plutôt par **Type**.
+Les notifications propres à A2Flow s'affichent dans [votre langue](./users-and-groups.md#language), tandis que le titre et la description d'une approbation ou d'une demande de saisie restent tels que l'agent les a rédigés. Le tri et le filtrage par titre portent sur le texte anglais : hors de l'anglais, la colonne **Titre** ne propose donc ni l'un ni l'autre ; filtrez plutôt par **Type**.
 
 Les notifications sont strictement individuelles : vous ne voyez que les vôtres, et chacune disparaît avec le compte, l'exécution ou le workflow auquel elle appartient.
 
 ## Envoi par e-mail {#email-delivery}
 
-Dès qu'un super administrateur a configuré un serveur SMTP dans les [Paramètres système](./system-settings.md), les cinq mêmes événements sont **également envoyés par e-mail** au destinataire : une demande d'approbation n'a donc pas à attendre que quelqu'un ouvre l'application.
+Dès qu'un super administrateur a configuré un serveur SMTP dans les [Paramètres système](./system-settings.md), les six mêmes événements sont **également envoyés par e-mail** au destinataire : une demande d'approbation n'a donc pas à attendre que quelqu'un ouvre l'application.
 
 Le message reprend le titre de la notification comme objet, son corps comme texte, et un lien vers ce qu'elle concerne — l'exécution ou le workflow. Le lien pointe vers l'adresse du tenant du destinataire (voir [À l'adresse de votre tenant](./single-sign-on.md#tenant-address)), où l'écran de connexion ne demande pas le nom du tenant. Une fois connecté, la page visée par le lien s'ouvre. Cette adresse est construite à partir de l'URL de base du déploiement, qu'un opérateur définit au déploiement (voir [Paramètres du serveur](../operations/configuration.md#server-settings)) ; si l'URL de base est une adresse IP, le lien l'utilise telle quelle, et si elle n'est pas définie, le message part sans lien.
 

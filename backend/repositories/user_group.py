@@ -235,10 +235,11 @@ class SqlUserGroupRepository(TenantScopedRepository[UserGroup]):
     async def delete(self, group_id: str) -> None:
         """Delete a group; its membership rows cascade away with it.
 
-        Membership rows cascade, but an :class:`~models.approval.Approval`
-        addressed to the group references it with ``ON DELETE RESTRICT``, so a
-        group that is still some approval's destination cannot be deleted --
-        dropping it would leave a request nobody could ever resolve. The
+        Membership rows cascade, but an :class:`~models.approval.Approval` or
+        an :class:`~models.input_request.InputRequest` addressed to the group
+        references it with ``ON DELETE RESTRICT``, so a group that is still
+        some request's destination cannot be deleted -- dropping it would
+        leave a request nobody could ever resolve. The
         database refuses that with an ``IntegrityError``, which is translated
         here so the caller sees 409 ``CONFLICT_REFERENCED`` rather than a 500.
 
@@ -247,7 +248,8 @@ class SqlUserGroupRepository(TenantScopedRepository[UserGroup]):
 
         Raises:
             NotFoundError: If no group with that id exists in this tenant.
-            ReferencedError: If an approval is still addressed to the group.
+            ReferencedError: If an approval or an input request is still
+                addressed to the group.
         """
         self._require_tenant()
         group = await self._get_scoped(group_id)
@@ -259,7 +261,8 @@ class SqlUserGroupRepository(TenantScopedRepository[UserGroup]):
         except IntegrityError as exc:
             await self._db.rollback()
             raise ReferencedError(
-                f"UserGroup {group_id} is still referenced by an approval"
+                f"UserGroup {group_id} is still referenced by an approval "
+                "or an input request"
             ) from exc
 
     async def set_tags(self, group_id: str, tag_ids: Sequence[str]) -> UserGroupRead:

@@ -12,8 +12,8 @@ import {
   isApprovalAlreadyResolvedError,
   resolveApproval,
 } from "@/lib/api";
+import { isApproverOf } from "@/lib/approval";
 import { getApprovalCached } from "@/lib/approvalCache";
-import { effectiveRoles, Role } from "@/lib/roles";
 import { useAppSelector } from "@/store/hooks";
 import { ApprovedCallList } from "./ApprovedCallList";
 import { Button } from "./ui/button";
@@ -74,7 +74,6 @@ export function ApprovalControls({
 }) {
   const t = useT();
   const user = useAppSelector((s) => s.auth.user);
-  const currentUserId = user?.id ?? null;
   const [status, setStatus] = useState<ApprovalStatus>("pending");
   const [approver, setApprover] = useState<string | null>(null);
   const [approverGroupId, setApproverGroupId] = useState<string | null>(null);
@@ -134,22 +133,8 @@ export function ApprovalControls({
     };
   }, [decidedBy, approverGroupId]);
 
-  /**
-   * Whether the current viewer may decide this approval.
-   *
-   * Mirrors `ApprovalService.resolve`: the named user for a user-addressed
-   * request, or — for a group-addressed one — a member of that group who holds
-   * the `approver` role. `effectiveRoles` rather than `hasRole` is deliberate:
-   * `hasRole` lets a super admin pass every role check, but the backend grants
-   * no super-admin bypass here.
-   */
-  const isApprover =
-    currentUserId != null &&
-    (approver != null
-      ? currentUserId === approver
-      : approverGroupId != null &&
-        (user?.groupIds ?? []).includes(approverGroupId) &&
-        effectiveRoles(user).includes(Role.APPROVER));
+  /** Whether the current viewer may decide this approval. */
+  const isApprover = isApproverOf({ approver, approverGroupId }, user);
 
   /** Decision controls, shown only to the approver while still pending. */
   const pendingControls = isApprover ? (

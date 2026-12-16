@@ -67,18 +67,26 @@ export async function createCast(): Promise<Cast> {
   };
 }
 
+/** What a scenario does besides "approve, then echo". */
+export interface ScenarioOptions {
+  /** Make the design run end without task templates. */
+  fail?: boolean;
+  /** Id of a user group the run asks for a note before it asks for approval. */
+  ask?: string;
+}
+
 /**
  * The marker that makes the scripted LLM play the echo scenario for `cast`
  * (see backend/scripts/e2e_server.py). Put it in the prompt a workflow is
  * generated with.
  *
- * @param options.fail - Make the design run end without task templates.
+ * @param options - What the scenario does; see {@link ScenarioOptions}.
  */
-export function scenario(cast: Cast, options: { fail?: boolean } = {}): string {
+export function scenario(cast: Cast, options: ScenarioOptions = {}): string {
   return `[e2e:${JSON.stringify({
     server: cast.server.id,
     approvers: cast.approvers.id,
-    ...(options.fail ? { fail: true } : {}),
+    ...options,
   })}]`;
 }
 
@@ -96,11 +104,11 @@ export interface GeneratedWorkflow {
  * Generates a workflow from the cast's skill through the API and waits for the
  * design run to finish.
  *
- * @param options.fail - Make the design run fail.
+ * @param options - What the generated workflow does; see {@link ScenarioOptions}.
  */
 export async function generateWorkflow(
   cast: Cast,
-  options: { fail?: boolean } = {}
+  options: ScenarioOptions = {}
 ): Promise<GeneratedWorkflow> {
   const name = uniq("e2e-workflow");
   const workflow = await cast.developer.api.call<{ id: string }>(

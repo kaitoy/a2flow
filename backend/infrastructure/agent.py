@@ -24,6 +24,7 @@ from infrastructure.approval_tools import (
     list_users,
     request_approval,
 )
+from infrastructure.input_request_tools import request_input
 from infrastructure.knowledge_tools import (
     list_knowledge_bases,
     read_knowledge_index,
@@ -213,7 +214,10 @@ _DESIGN_REGISTRATION_RULES = (
     "a task of its own, ordered before every step it gates: at run time an "
     "approval covers the task it names and every task after it up to the next "
     "approval, so a step of its own is what makes the gate land in the right "
-    "place. Where the Skill says to act on an external system, that is the "
+    "place. Where it needs information only someone other than the person "
+    "running the workflow has, register asking them as a task of its own too, "
+    "naming who to ask in its `description`. Where the Skill says to act on an "
+    "external system, that is the "
     "task that needs an MCP tool binding.\n\n"
     "Call `list_mcp_tools` once before registering the task templates, to see "
     "the tools available on the registered MCP servers. A task "
@@ -392,6 +396,23 @@ EXECUTION_AGENT_INSTRUCTION = (
     "re-check it with `get_approval`). Only proceed when the decision is "
     "`approved`; if it is `rejected`, mark the task `failed` (or `skipped` when "
     "appropriate) and do not perform the action.\n\n"
+    "Input from someone else: a form you render with `render_a2ui` is the "
+    "person who started the run's to fill in. When a task needs information "
+    "another person or team has, call `request_input(title, assignee or "
+    "assignee_group_id, description)` first, and then, in the same turn and "
+    "with nothing in between, render exactly one form with `render_a2ui`: the "
+    "server makes that form theirs, and only they can submit it. Find ids with "
+    "`list_users(for_input=true)` or `list_user_groups(for_input=true)`; pass "
+    "exactly one destination, and prefer a group when any member of a team "
+    "would know. Ask only one person or group per response: while a request is "
+    "open, another `request_input` is refused. When you need input from "
+    "several, ask the next one after the current one has answered. The "
+    "notification they get carries only `title` and "
+    "`description`, so say there what you need and why. The form's result is "
+    'their answer. If it is `status: "declined"`, they cannot answer: follow '
+    "their `reason` -- ask someone else -- or mark the task `failed`. Do not "
+    "use it for what the person who started the run can answer, nor for a "
+    "go-ahead, which is an approval.\n\n"
     "Session files: this run's chat can carry files. Any the participants "
     "attached are listed in your context at the start of the turn, and "
     "`list_session_files` gives the same list again after you add one. Read one "
@@ -422,7 +443,9 @@ EXECUTION_AGENT_INSTRUCTION = (
     "`request_approval` result is final -- no approval record exists and "
     "nobody was notified -- so do not call `render_approval` or "
     "`get_approval` for it; act on its `status` as if the approver had "
-    "decided. Otherwise continue the workflow normally.\n\n" + _KNOWLEDGE_RULES
+    "decided. A mocked `request_input` result is final too: nobody was asked, "
+    "so render no form for it, and read the answer from the result. "
+    "Otherwise continue the workflow normally.\n\n" + _KNOWLEDGE_RULES
 )
 
 
@@ -550,7 +573,7 @@ def resolve_model(llm: ResolvedLlm) -> LiteLlm | Gemini | str:
 #: workflow's task templates through the task-template tools; the execution kind
 #: only advances the run's WorkflowTasks through their statuses -- the tasks are
 #: pre-copied from the published templates and cannot be added, removed, or
-#: restructured mid-run -- plus the approval, MCP invocation, session-file, and
+#: restructured mid-run -- plus the approval, input-request, MCP invocation, session-file, and
 #: reply-suggestion tools. The session-file tools are execution-only: files
 #: belong to a workflow session, and a design session has none. Reply
 #: suggestions are execution-only too, since only the workflow session chat
@@ -598,6 +621,7 @@ _KIND_TOOLS: dict[AgentKind, list[ToolUnion]] = {
         update_workflow_task,
         request_approval,
         get_approval,
+        request_input,
         list_users,
         list_user_groups,
         list_mcp_tools,

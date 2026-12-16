@@ -42,16 +42,21 @@ from models.tenant_scoped import TenantScoped
 _alias_config = SQLModelConfig(alias_generator=to_camel, populate_by_name=True)
 
 #: Name of the built-in approval-request tool
-#: (:func:`infrastructure.approval_tools.request_approval`), the one A2Flow tool
-#: whose side effects -- an ``approvals`` row, notifications, an email -- make a
-#: draft run unrunnable without a human.
+#: (:func:`infrastructure.approval_tools.request_approval`), whose side effects
+#: -- an ``approvals`` row, notifications, an email -- make a draft run
+#: unrunnable without a human.
 REQUEST_APPROVAL_TOOL = "request_approval"
+
+#: Name of the built-in tool that asks someone for input
+#: (:func:`infrastructure.input_request_tools.request_input`), which needs a
+#: human just the same.
+REQUEST_INPUT_TOOL = "request_input"
 
 #: Built-in agent tools that may be mocked. These are A2Flow's own tools rather
 #: than tools of a registered MCP server, so a mock naming one carries no
 #: ``mcp_server_id``. Only tools with a side effect belong here: a read-only tool
 #: is cheap to let through, and stubbing it only makes a dry run less faithful.
-BUILTIN_MOCKABLE_TOOLS = frozenset({REQUEST_APPROVAL_TOOL})
+BUILTIN_MOCKABLE_TOOLS = frozenset({REQUEST_APPROVAL_TOOL, REQUEST_INPUT_TOOL})
 
 #: Maximum number of per-ordinal responses one mock may define.
 _MAX_RESPONSES = 20

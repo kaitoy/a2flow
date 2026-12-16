@@ -30,7 +30,7 @@ Mocking is chosen **per tool**, not per run, because a dry run is only useful if
 | **Target** | Either one tool of a [registered MCP server](./mcp-servers.md) — choose **Select MCP server**, pick the server, then choose its **Tool Name** from the list loaded from that server — or a **built-in** A2Flow tool. |
 | **Responses** | An ordered list, indexed by call ordinal. |
 
-The only built-in tool currently mockable is `request_approval`: the one whose side effects otherwise need a human to clear before the run can continue.
+Two built-in tools can be mocked, `request_approval` and `request_input`: the ones that otherwise need a person before the run can continue. A mocked `request_input` asks nobody, and the mock's response is taken as the answer to the [input request](./workflow-executions.md#input-requests).
 
 ### What the tool returns
 
@@ -56,7 +56,7 @@ A tool mock's create form and detail page carry a **Tags** picker, and the list 
 
 ## What a mock does not skip
 
-A mock buys past the side effect, not past the rules. A mocked call is still checked against the tools the run's current task is allowed to use, and against any [approval](./approvals.md) that task is waiting on, so a workflow that would be refused in production is refused in its dry run too. It is checked against the **inputs** that approval allowed as well, so a dry run catches a call the approver would not have authorized rather than sailing through it. A mocked approval request still validates its destination and the calls it declares, so a workflow naming an ineligible approver — or declaring calls that do not match what its steps would make — fails in a dry run exactly as it would for real.
+A mock buys past the side effect, not past the rules. A mocked call is still checked against the tools the run's current task is allowed to use, and against any [approval](./approvals.md) that task is waiting on, so a workflow that would be refused in production is refused in its dry run too. It is checked against the **inputs** that approval allowed as well, so a dry run catches a call the approver would not have authorized rather than sailing through it. A mocked approval request still validates its destination and the calls it declares, so a workflow naming an ineligible approver — or declaring calls that do not match what its steps would make — fails in a dry run exactly as it would for real. A mocked input request validates its destination too.
 
 ## Seeing what a mocked call did
 

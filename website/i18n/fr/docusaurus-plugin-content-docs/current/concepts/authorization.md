@@ -65,10 +65,10 @@ Les lectures restant ouvertes, une page de détail peut être ouverte par quelqu
 A2Flow propose deux types de discussion, soumis à deux contrôles différents :
 
 - Une **session de conception** est la discussion dans laquelle un workflow est conçu. L'accès dépend du **rôle** : la conception étant un travail de développeur, les Développeurs du tenant la partagent et peuvent la piloter ; les Relecteurs peuvent aussi la lire, pour examiner la conception avant publication, mais pas la piloter.
-- Une **session du workflow** est la discussion dans laquelle se déroule une exécution. L'accès dépend de la **participation** : la personne qui a lancé l'exécution et celles à qui l'on demande d'y approuver quelque chose la partagent, quels que soient leurs rôles.
+- Une **session du workflow** est la discussion dans laquelle se déroule une exécution. L'accès dépend de la **participation** : la personne qui a lancé l'exécution et celles à qui l'on demande d'y approuver quelque chose la partagent, quels que soient leurs rôles. Les personnes à qui une saisie y est demandée peuvent la lire.
 
-![Matrice d'accès montrant que les Développeurs, le créateur du workflow et le Super administrateur accèdent à une session de conception, les Relecteurs y ayant un accès en lecture seule, tandis que l'initiateur de l'exécution, ses approbateurs désignés et le Super administrateur accèdent à une session du workflow, l'Administrateur y ayant un accès en lecture seule.](./img/authorization-session-matrix.svg#gh-light-mode-only)
-![Matrice d'accès montrant que les Développeurs, le créateur du workflow et le Super administrateur accèdent à une session de conception, les Relecteurs y ayant un accès en lecture seule, tandis que l'initiateur de l'exécution, ses approbateurs désignés et le Super administrateur accèdent à une session du workflow, l'Administrateur y ayant un accès en lecture seule.](./img/authorization-session-matrix-dark.svg#gh-dark-mode-only)
+![Matrice d'accès montrant que les Développeurs, le créateur du workflow et le Super administrateur accèdent à une session de conception, les Relecteurs y ayant un accès en lecture seule, tandis que l'initiateur de l'exécution, ses approbateurs désignés et le Super administrateur accèdent à une session du workflow, l'Administrateur et les personnes à qui une saisie est demandée y ayant un accès en lecture seule.](./img/authorization-session-matrix.svg#gh-light-mode-only)
+![Matrice d'accès montrant que les Développeurs, le créateur du workflow et le Super administrateur accèdent à une session de conception, les Relecteurs y ayant un accès en lecture seule, tandis que l'initiateur de l'exécution, ses approbateurs désignés et le Super administrateur accèdent à une session du workflow, l'Administrateur et les personnes à qui une saisie est demandée y ayant un accès en lecture seule.](./img/authorization-session-matrix-dark.svg#gh-dark-mode-only)
 
 ### Session de conception {#design-session-access}
 
@@ -86,18 +86,19 @@ Admettre explicitement le créateur garantit que personne n'est exclu d'une disc
 
 ### L'exécution et sa session du workflow {#workflow-execution-access}
 
-Au-delà des rôles, chaque opération sur une exécution exige que l'appelant soit l'**initiateur** de l'exécution (l'utilisateur qui a lancé le workflow) ou un **approbateur désigné de l'une de ses approbations**, c'est-à-dire l'utilisateur nommé ou un membre possédant le rôle Approbateur d'un groupe auquel l'une d'elles est adressée (voir [Approbation humaine](../guides/approvals.md#human-approval)). Cela préserve le partage prévu avec l'approbateur, qui rejoint la discussion de l'initiateur, tout en tenant les tiers à l'écart. La lecture est plus large, et les opérations d'action sont plus restreintes :
+Au-delà des rôles, chaque opération sur une exécution exige que l'appelant soit l'**initiateur** de l'exécution (l'utilisateur qui a lancé le workflow) ou un **approbateur désigné de l'une de ses approbations**, c'est-à-dire l'utilisateur nommé ou un membre possédant le rôle Approbateur d'un groupe auquel l'une d'elles est adressée (voir [Approbation humaine](../guides/approvals.md#human-approval)). Cela préserve le partage prévu avec l'approbateur, qui rejoint la discussion de l'initiateur, tout en tenant les tiers à l'écart. Les personnes à qui l'exécution a [demandé une saisie](../guides/workflow-executions.md#input-requests) ont la part la plus réduite : lire et répondre. La lecture est plus large, et les opérations d'action sont plus restreintes :
 
-| Opération | Point de terminaison | Initiateur | Approbateur désigné | Administrateur (même tenant) | Super administrateur |
-|---|---|---|---|---|---|
-| Lire l'exécution | `GET /workflow-executions/{id}` | ✅ | ✅ | ✅ | ✅ |
-| Lister ou ouvrir ses tâches | `GET .../workflow-tasks` | ✅ | ✅ | ✅ | ✅ |
-| Lire l'historique de la session du workflow | `GET .../messages` | ✅ | ✅ | ✅ | ✅ |
-| Piloter son agent | `POST .../agent` | ✅ | ✅ | ❌ | ✅ |
-| Changer l'**état** d'une tâche (à la main ou par l'agent) | `PATCH /workflow-tasks/{id}` | ✅ | Uniquement pour une tâche couverte par une approbation qui lui est adressée | ❌ | Uniquement pour une tâche qu'aucune approbation ne couvre |
-| Faire **demander une approbation** par l'agent | — | ✅ | ❌ | ❌ | ✅ |
-| Statuer sur une approbation | `PATCH /approvals/{id}` | ❌ | Uniquement l'approbateur de cette approbation | ❌ | ❌ |
-| Supprimer l'exécution | `DELETE /workflow-executions/{id}` | Uniquement s'il est Administrateur | Uniquement s'il est Administrateur | ✅ | ✅ |
+| Opération | Point de terminaison | Initiateur | Approbateur désigné | Sollicité pour une saisie | Administrateur (même tenant) | Super administrateur |
+|---|---|---|---|---|---|---|
+| Lire l'exécution | `GET /workflow-executions/{id}` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Lister ou ouvrir ses tâches | `GET .../workflow-tasks` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Lire l'historique de la session du workflow | `GET .../messages` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Piloter son agent | `POST .../agent` | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Répondre à un formulaire adressé à quelqu'un | `POST .../input` | ❌ | ❌ | Uniquement le formulaire qui lui est adressé | ❌ | ❌ |
+| Changer l'**état** d'une tâche (à la main ou par l'agent) | `PATCH /workflow-tasks/{id}` | ✅ | Uniquement pour une tâche couverte par une approbation qui lui est adressée | ❌ | ❌ | Uniquement pour une tâche qu'aucune approbation ne couvre |
+| Faire **demander une approbation** ou **une saisie** par l'agent | — | ✅ | ❌ | ❌ | ❌ | ✅ |
+| Statuer sur une approbation | `PATCH /approvals/{id}` | ❌ | Uniquement l'approbateur de cette approbation | ❌ | ❌ | ❌ |
+| Supprimer l'exécution | `DELETE /workflow-executions/{id}` | Uniquement s'il est Administrateur | Uniquement s'il est Administrateur | Uniquement s'il est Administrateur | ✅ | ✅ |
 
 Toute personne extérieure à ces colonnes reçoit une erreur HTTP 403. La même liste `GET /approvals` montre à un Administrateur toutes les approbations du tenant, conformément à la ligne de lecture ci-dessus.
 
@@ -107,7 +108,7 @@ La **liste des tâches d'une exécution est fixée au lancement du workflow** :
 
 Les lignes sur l'état et sur la décision sont les **exceptions liées à la propriété au contournement du Super administrateur**, annoncées en haut de cette page : seul l'approbateur désigné peut statuer sur une approbation, et l'état d'une tâche ne peut être changé que par l'initiateur ou par un approbateur destinataire d'une approbation **couvrant cette tâche**. N'importe quel approbateur de l'exécution ne suffit donc pas et, dès qu'une approbation couvre la tâche, ni un Super administrateur ni un Administrateur ne le peuvent. Un approbateur ne peut faire avancer une tâche que dans les limites de ce qu'on lui a demandé d'approuver, à savoir la tâche nommée par l'approbation et les étapes suivantes jusqu'à la prochaine approbation : une décision peut ainsi relancer l'exécution sans qu'un approbateur puisse faire avancer des étapes sans rapport. Sinon, faire passer directement une tâche à `terminé` permettrait à n'importe qui de se substituer au destinataire (voir [Approbation humaine](../guides/approvals.md#human-approval)). La règle est la même, que le changement soit effectué à la main ou demandé à l'agent d'exécution dans la discussion de la session du workflow : l'agent refuse un changement d'état que la personne qui le pilote ne pourrait pas effectuer directement.
 
-La ligne sur la demande ferme la brèche équivalente de l'autre côté de la décision. L'agent ne demande une approbation que lorsque c'est l'initiateur de l'exécution ou un Super administrateur qui pilote la discussion ; quand un approbateur la pilote, il refuse d'ouvrir une demande. Un approbateur ne peut donc jamais s'adresser une demande à lui-même, remplacer celle qu'une autre personne devait trancher, puis l'approuver. La décision elle-même relance l'exécution au nom de l'initiateur, si bien que l'approbation requise par les étapes suivantes est toujours demandée normalement.
+La ligne sur la demande ferme la brèche équivalente de l'autre côté de la décision. L'agent ne demande une approbation que lorsque c'est l'initiateur de l'exécution ou un Super administrateur qui pilote la discussion ; quand un approbateur la pilote, il refuse d'ouvrir une demande. Un approbateur ne peut donc jamais s'adresser une demande à lui-même, remplacer celle qu'une autre personne devait trancher, puis l'approuver. La décision elle-même relance l'exécution au nom de l'initiateur, si bien que l'approbation requise par les étapes suivantes est toujours demandée normalement. Demander une saisie à quelqu'un suit la même règle, car cela lui ouvre la discussion.
 
 La **suppression** d'une exécution suit la logique inverse : il s'agit d'un simple contrôle de rôle, sans aucune composante de propriété. Un Administrateur peut donc supprimer n'importe quelle exécution du tenant, alors qu'un initiateur qui n'est pas Administrateur ne peut pas supprimer la sienne. La suppression retire aussi les tâches de l'exécution et sa session du workflow.
 

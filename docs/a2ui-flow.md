@@ -236,6 +236,20 @@ The `render_a2ui` tool call ID used above is captured by `onToolCallEndEvent` du
 
 That is the general chat's path, where the browser drives the run. In a workflow session or a design session the browser posts only `{ toolCallId, content }` to the session's input endpoint — `POST /workflow-executions/{id}/sessions/{sid}/input` (`useExecutionSessionChat`) or `POST /workflows/{id}/input` (`useDesignSessionChat`) — and the session runner builds the same carrier and tool message server-side (`build_messages` in `backend/services/session_inputs.py`) — acknowledging every other open `render_a2ui` call with `{"status":"rendered"}` exactly as `buildRenderAckMessages` does.
 
+### Whose form it is
+
+In a workflow session a form is the run's initiator's to submit, and everyone else sees it inert
+(`surfaceLockedNote` in `ActivityMessageBubble`). The one exception is a form the agent addressed
+to someone by calling `request_input` just before `render_a2ui`. Nothing in the `render_a2ui` call
+says so: rendering ends the turn, so `services/session_settle.py` pairs the open call with the
+session's pending `InputRequest` and records its id there as `toolCallId`. The session page reads
+`GET /workflow-executions/{id}/input-requests` with the session list, and hands the form to whoever
+the request names -- from the moment the request is pending, since `toolCallId` is only written a
+moment after the turn's stream ends, and to nobody before the requests are first read. They may also
+decline it, which sends `{toolCallId, content: <reason>,
+declined: true}`; the backend turns that into the tool result `{"status": "declined", "reason"}`,
+and the resolved surface shows the reason.
+
 ### Why the tool result is JSON, and why it carries the whole data model
 
 Both properties are load-bearing. The codec lives in `src/lib/a2uiAction.ts`.

@@ -36,6 +36,7 @@ export const customTextField = createComponentImplementation(TextFieldApi, ({ pr
       )}
       {isLong ? (
         <Textarea
+          data-testid="a2ui-text-field"
           id={id}
           rows={4}
           value={value}
@@ -44,6 +45,7 @@ export const customTextField = createComponentImplementation(TextFieldApi, ({ pr
         />
       ) : (
         <Input
+          data-testid="a2ui-text-field"
           id={id}
           type={type}
           value={value}

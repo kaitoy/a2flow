@@ -2,6 +2,7 @@
 "use client";
 
 import { MessageCircleQuestion } from "lucide-react";
+import { SessionNotice } from "@/components/SessionNotice";
 import { useT } from "@/i18n/provider";
 
 /**
@@ -18,12 +19,9 @@ import { useT } from "@/i18n/provider";
 export function ConsultationNotice() {
   const t = useT();
   return (
-    <div
-      className="flex items-start gap-2 rounded-xl glass-panel px-4 py-3 text-sm text-on-surface animate-message-in"
-      role="status"
-    >
-      <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-      <span>{t("app.thisSessionIsWaitingForAnApproval")}</span>
-    </div>
+    <SessionNotice
+      icon={MessageCircleQuestion}
+      message={t("app.thisSessionIsWaitingForAnApproval")}
+    />
   );
 }

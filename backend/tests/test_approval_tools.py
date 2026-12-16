@@ -395,7 +395,7 @@ async def test_request_approval_rejects_super_admin_approver_without_tenant(
     A super admin can never carry a ``tenant_id`` (see the
     ``ck_users_super_admin_no_tenant`` constraint on ``User``), so it can
     never satisfy the tenant-membership half of approver eligibility -- there
-    is no platform-scoped bypass, matching ``_is_eligible_approver``'s
+    is no platform-scoped bypass, matching ``_is_eligible``'s
     "no cross-tenant bypass" rule.
     """
     await seed_users(
@@ -684,7 +684,7 @@ async def test_list_user_groups_returns_groups_with_an_eligible_member(
     listed = {g["id"]: g for g in result["groups"]}
     assert set(listed) == {"team-ok"}
     assert listed["team-ok"]["name"] == "Can Approve"
-    assert listed["team-ok"]["eligible_approver_count"] == 2
+    assert listed["team-ok"]["eligible_count"] == 2
 
 
 async def test_list_user_groups_excludes_other_tenants(engine: AsyncEngine) -> None:

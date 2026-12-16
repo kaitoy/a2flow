@@ -48,10 +48,11 @@ A run's chat is **shared by its participants**, not private to whoever started i
 |---|---|
 | The **initiator** who started the run | The full conversation, and the chat input |
 | A **designated approver** of one of its [approvals](./approvals.md) | The same conversation and state — approving resumes the original run rather than starting a fresh, empty one. Their approval is the one thing that is theirs to act on: an input form the agent renders for any other step — or a [confirmation an MCP server asks for](#mcp-server-confirmations) — is read-only for them, with a "Waiting for the initiator to respond." note beneath it |
+| Anyone the run **asked for input** (see [Input requests](#input-requests)) | The same conversation, read-only, whatever their roles. They answer the form addressed to them and, while it is open, may ask about it in a [consultation](#consultations) |
 | An **Admin** of the tenant | Read-only visibility |
 | Anyone else | No access |
 
-When an approval is addressed to a **group**, every member holding `approver` is a participant, so the chat follows the group's membership: adding someone to an approver group opens every run that group has been asked to approve, and removing them closes it again. That is the direct consequence of "any member can settle it" — deciding is what the chat access exists to enable. A member who does not hold `approver` gets nothing from the membership.
+When an approval is addressed to a **group**, every member holding `approver` is a participant, so the chat follows the group's membership: adding someone to an approver group opens every run that group has been asked to approve, and removing them closes it again. That is the direct consequence of "any member can settle it" — deciding is what the chat access exists to enable. A member who does not hold `approver` gets nothing from the membership. A group asked for **input** is different: answering takes no role, so every member can read the run.
 
 ### Sender avatars
 
@@ -71,7 +72,7 @@ The two are linked both ways:
 
 Every participant watching the run sees each reply as it is written — whoever's message started it, and also the turns A2Flow runs on its own, such as the kickoff, the resumption after an approval, and the resumption of a session that was waiting for a time. When a reply starts — to a message you sent, wherever you are scrolled to, or to anyone else's while you are near the bottom — the chat scrolls once so the latest message sits at the top of the screen, and the reply is written into the empty space below it; the view stays put while it is written, even once the reply runs past the bottom of the screen. Outside a reply, the view follows new messages to the bottom only when you are already scrolled near the bottom, and it never scrolls while you are scrolled up reading earlier messages. When a new message arrives, or a reply finishes, below the screen out of sight, a **New messages below** button appears at the bottom of the chat. Click it to jump to the latest message; if the reply is still being written, the view then follows it until it finishes.
 
-A message you send waits for the agent: while it is still working on a turn, the message is refused and you can send it again once the reply has finished. A session waiting for an approval takes no messages, because the approval's decision is what moves it on. A question you send then goes to a [consultation](#consultations) instead.
+A message you send waits for the agent: while it is still working on a turn, the message is refused and you can send it again once the reply has finished. A session waiting for an approval takes no messages, because the approval's decision is what moves it on, and neither does one waiting for someone's answer. A question you send then goes to a [consultation](#consultations) instead.
 
 The [design session](./workflows.md#adjusting-the-task-templates) is a shared chat too, with the same avatars. It is shared by the tenant's Developers rather than by a run's participants, and it refreshes itself every few seconds rather than showing other people's replies as they are written.
 
@@ -83,7 +84,7 @@ When the run's task graph branches, A2Flow may split the run across several sess
 |---|---|
 | **Main** | The session the run started in. It works the joins and the tasks that follow a finished branch |
 | **Branch 1**, **Branch 2**, … | A branch session, forked when a branch became ready while its session was busy |
-| **Consultation 1**, … | A [consultation](#consultations), opened by a question asked while a session waited for an approval |
+| **Consultation 1**, … | A [consultation](#consultations), opened by a question asked while a session waited for an approval or an answer |
 
 | Status | Meaning |
 |---|---|
@@ -91,6 +92,7 @@ When the run's task graph branches, A2Flow may split the run across several sess
 | Running | The agent is working |
 | Waiting for input | An input form is waiting for an answer |
 | Waiting for approval | An approval this session requested is undecided |
+| Waiting for answer | A form addressed to someone other than the initiator is waiting for their answer (see [Input requests](#input-requests)) |
 | Waiting for initiator | The next task will [ask the initiator questions](#mcp-server-confirmations) while it runs, so it waits for them to resume it from the chat |
 | Scheduled until … | A task must wait for a time; the session resumes on its own at the time shown. A message sent to it resumes it early |
 | Idle | Nothing to do right now; the session waits for its next task |
@@ -103,20 +105,20 @@ The task timeline tells the sessions apart too. A task a branch session works is
 
 ### Consultations {#consultations}
 
-A session waiting for an approval takes no messages, but the request may still raise questions, such as what the instance will cost or why this target was chosen. While the session waits, a note above the chat input says that a question goes to a consultation.
+A session waiting for an approval, or for the answer to an [input request](#input-requests), takes no messages, but the request may still raise questions, such as what the instance will cost or why this target was chosen. While the session waits, a note above the chat input says that a question goes to a consultation.
 
 1. Type the question in the waiting session's chat and send it.
 2. A **Consultation** tab opens with your question, and the agent answers there. It starts from everything the waiting session knew up to the approval request, and it can also read the [knowledge bases](./knowledge-bases.md) linked to the workflow. It cannot use the MCP servers' tools, so a question that needs a fresh look at the target system has to wait until the run continues.
 3. Keep asking in that tab. Everyone who shares the chat can write there, so the approver and the person who started the run can also discuss the request with each other. Each message shows who sent it.
-4. Decide the approval as usual. The decision closes the consultation: its tab changes to **Done** and accepts no more messages.
+4. Decide the approval, or answer the form, as usual. That closes the consultation: its tab changes to **Done** and accepts no more messages.
 
 | A consultation | |
 |---|---|
 | Can | Answer from the request's context, the linked knowledge bases, the run's tasks and approvals, and the files in the session |
-| Cannot | Use any MCP server tool, change a task, request an approval, schedule a wait, or add a file |
+| Cannot | Use any MCP server tool, change a task, request an approval or input, schedule a wait, or add a file |
 | Leaves behind | Nothing in the run. The waiting session never sees what was said there; the conversation stays readable in its tab |
 
-Another question asked before the same approval is decided goes to the same consultation.
+Another question asked before the same request is settled goes to the same consultation.
 
 ### Suggested replies {#suggested-replies}
 
@@ -130,6 +132,26 @@ When the agent stops to wait for you — it asked a question, wants a value, or 
 | **After a reload** | The same row is there, for every participant who can send |
 
 The suggestions are the agent's guess at what you would type, not a menu of the only allowed answers — a question with a fixed set of answers is asked as a choice inside the message instead. The row is a workflow session feature; the design session has none.
+
+### Input requests {#input-requests}
+
+The forms the agent shows are the initiator's to fill in. When a task needs something **another person or team** knows, such as a budget code from Finance, the agent asks them instead. Say who to ask when you generate the workflow or in its design session, and the question becomes a task of its own.
+
+1. When the run reaches the task, its session shows **Waiting for answer**, and whoever is asked gets an `input_request` [notification](./notifications.md).
+2. The notification opens the run's chat. The form is in the chat, and a note above the chat input names the request.
+3. They fill the form in and submit it. The run goes on straight away, on behalf of its initiator, and their avatar appears beside the form.
+
+| | |
+|---|---|
+| **Who can be asked** | Any user who can sign in, or a [user group](./users-and-groups.md#user-groups) with at least one such member. No role is needed, but they must hold the run's [access-control tags](./tags.md#execution-and-approval-tags) |
+| **Who answers** | The person asked, or any member of the group — the **first** answer settles it. Nobody else can, not even the initiator or a Super Admin; they see whom the form waits for beneath it |
+| **What they can read** | The run's **whole chat**, even after they have answered. For a group, that includes members added later |
+| **What they cannot do** | Send messages to the run, attach files, or change its tasks |
+| **Asking back** | A question they send while the form is open goes to a [consultation](#consultations) |
+| **I can't answer** | Returns the request with a reason. The agent asks someone else, or marks the task `failed` |
+| **If nobody answers** | The run keeps waiting. There is no deadline |
+
+The answer stays in the chat. There is no separate list of input requests, unlike [approvals](./approvals.md#browsing-approvals).
 
 ### Confirmations from an MCP server {#mcp-server-confirmations}
 
@@ -172,7 +194,7 @@ Reading is limited to text. A spreadsheet, an image or an archive is stored and 
 
 | | |
 |---|---|
-| **Who can attach** | The run's initiator and its designated approvers — the same people who can drive the run. An Admin who is only watching cannot attach |
+| **Who can attach** | The run's initiator and its designated approvers — the same people who can drive the run. An Admin who is only watching, or someone asked for input, cannot attach |
 | **Who can download** | Everyone who can read the chat, Admins included |
 | **How long they last** | As long as the run. Deleting the run deletes its files |
 | **Size limits** | Set per deployment — see [Configuration](../operations/configuration.md#session-files) |

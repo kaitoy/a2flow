@@ -141,13 +141,13 @@ SPECS["guides/approvals-sequence"] = head(
 # ---------------------------------------------------------------- guides/notifications-routing
 SPECS["guides/notifications-routing"] = head(
     "Where a notification goes", "Adónde va una notificación",
-    "Flowchart showing a workflow event routing to the one concerned user, or every eligible approver-group member, and fanning out to the bell, the Notifications page, and email if it is enabled.",
-    "Diagrama de flujo que muestra cómo un evento de flujo de trabajo se dirige al único usuario afectado, o a todos los miembros aptos del grupo de aprobadores, y se reparte entre la campana, la página de notificaciones y, si está habilitado, el correo electrónico.",
+    "Flowchart showing a workflow event routing to the one concerned user, or every member of the group asked who may act, and fanning out to the bell, the Notifications page, and email if it is enabled.",
+    "Diagrama de flujo que muestra cómo un evento de flujo de trabajo se dirige al único usuario afectado, o a todos los miembros del grupo consultado que pueden actuar, y se reparte entre la campana, la página de notificaciones y, si está habilitado, el correo electrónico.",
 ) + [
     ('<rect x="260" y="40" width="180" height="56"', '<rect x="235" y="40" width="230" height="56"'),
     label("Workflow event", "Evento del flujo de trabajo"),
     label("Concerned user(s)", "Usuarios afectados"),
-    label("or approver group", "o grupo de aprobadores"),
+    label("or the group asked", "o el grupo consultado"),
     label("Bell", "Campana"),
     label("unread notifications", "notificaciones sin leer"),
     ('<rect x="270" y="300" width="160" height="72"', '<rect x="256" y="300" width="188" height="72"'),
@@ -339,8 +339,8 @@ SPECS["concepts/authorization-effective-roles"] = head(
 # ---------------------------------------------------------------- concepts/authorization-session-matrix
 SPECS["concepts/authorization-session-matrix"] = head(
     "Who can reach which session", "Quién puede acceder a cada sesión",
-    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin holding read-only access to the Workflow session.",
-    "Matriz de acceso que muestra que los Desarrolladores, el creador del flujo de trabajo y el Superadministrador acceden a una sesión de diseño, con acceso de solo lectura para los Revisores, mientras que el iniciador de la ejecución, sus aprobadores designados y el Superadministrador acceden a una sesión del flujo de trabajo, con acceso de solo lectura para el Administrador.",
+    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.",
+    "Matriz de acceso que muestra que los Desarrolladores, el creador del flujo de trabajo y el Superadministrador acceden a una sesión de diseño, con acceso de solo lectura para los Revisores, mientras que el iniciador de la ejecución, sus aprobadores designados y el Superadministrador acceden a una sesión del flujo de trabajo, con acceso de solo lectura para el Administrador y para quien recibe una solicitud de entrada.",
 ) + [
     label("Session", "Sesión"),
     label("vs. actor", "frente a actor"),
@@ -353,6 +353,9 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("started the run", "inició la ejecución"),
     label("Approver", "Aprobador"),
     label("designated for it", "designado para ella"),
+    label("Asked for input", "Con solicitud"),
+    label("named in a request", "de entrada"),
+    label("answers its form", "responde al formulario"),
     label("Admin", "Administrador"),
     label("tenant admin", "administrador del tenant"),
     label("Super Admin", "Superadministrador"),
@@ -360,8 +363,8 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("Design session", "Sesión de diseño"),
     label("Workflow session", "Sesión del flujo de trabajo"),
     (">Yes</text>", ">Sí</text>", 6),
-    (">No access</text>", ">Sin acceso</text>", 7),
-    (">Read only</text>", ">Solo lectura</text>", 3),
+    (">No access</text>", ">Sin acceso</text>", 8),
+    (">Read only</text>", ">Solo lectura</text>", 4),
     (">can't drive it</text>", ">no puede dirigirla</text>", 2),
     label("LEGEND", "LEYENDA"),
     label("Full access", "Acceso completo"),

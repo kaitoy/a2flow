@@ -48,10 +48,11 @@ El chat de una ejecución lo **comparten sus participantes**; no es privado de q
 |---|---|
 | El **iniciador** que inició la ejecución | Toda la conversación y la entrada del chat |
 | Un **aprobador designado** de una de sus [aprobaciones](./approvals.md) | La misma conversación y el mismo estado: aprobar reanuda la ejecución original en lugar de iniciar una nueva y vacía. Lo único sobre lo que puede actuar es su aprobación: un formulario de entrada que el agente muestre para cualquier otro paso, o una [confirmación que pida un servidor MCP](#mcp-server-confirmations), es de solo lectura para él, con la nota «Esperando la respuesta del iniciador.» debajo |
+| Cualquiera a quien la ejecución **pidió información** (consulta [Solicitudes de entrada](#input-requests)) | La misma conversación, en solo lectura, sean cuales sean sus roles. Responde al formulario dirigido a esa persona y, mientras está abierto, puede preguntar sobre él en una [consulta](#consultations) |
 | Un **Administrador** del tenant | Visibilidad de solo lectura |
 | Cualquier otra persona | Sin acceso |
 
-Cuando una aprobación se dirige a un **grupo**, todos los miembros con el rol Aprobador son participantes, así que el chat sigue a los miembros del grupo: añadir a alguien a un grupo de aprobadores le abre todas las ejecuciones que se ha pedido aprobar a ese grupo, y quitarlo se las vuelve a cerrar. Es la consecuencia directa de que «cualquier miembro puede resolverla»: decidir es para lo que existe el acceso al chat. Un miembro sin el rol Aprobador no obtiene nada por pertenecer al grupo.
+Cuando una aprobación se dirige a un **grupo**, todos los miembros con el rol Aprobador son participantes, así que el chat sigue a los miembros del grupo: añadir a alguien a un grupo de aprobadores le abre todas las ejecuciones que se ha pedido aprobar a ese grupo, y quitarlo se las vuelve a cerrar. Es la consecuencia directa de que «cualquier miembro puede resolverla»: decidir es para lo que existe el acceso al chat. Un miembro sin el rol Aprobador no obtiene nada por pertenecer al grupo. Con un grupo al que se le pide **información** es distinto: responder no requiere ningún rol, así que todos sus miembros pueden leer la ejecución.
 
 ### Avatares de remitente {#sender-avatars}
 
@@ -71,7 +72,7 @@ Ambos están vinculados en los dos sentidos:
 
 Todos los participantes que observan la ejecución ven cada respuesta a medida que se escribe, sea quien sea el autor del mensaje que la originó, y también los turnos que A2Flow ejecuta por su cuenta, como el inicio, la reanudación tras una aprobación y la reanudación de una sesión que esperaba a que llegara una hora concreta. Cuando empieza una respuesta (a un mensaje que enviaste tú, estés donde estés, o al de otra persona si estás cerca del final), el chat se desplaza una sola vez para que el último mensaje quede en la parte superior de la pantalla, y la respuesta se escribe en el espacio libre que queda debajo; la vista no se mueve mientras se escribe, aunque la respuesta sobrepase el borde inferior de la pantalla. Fuera de una respuesta, la vista sigue los mensajes nuevos hasta el final solo si ya estás cerca del final, y nunca se desplaza mientras estás más arriba leyendo mensajes anteriores. Cuando llega un mensaje nuevo, o termina una respuesta, fuera de la vista por debajo de la pantalla, aparece el botón **Hay mensajes nuevos abajo** en la parte inferior del chat. Haz clic en él para ir al último mensaje; si la respuesta aún se está escribiendo, la vista la sigue hasta que termina.
 
-Un mensaje que envías espera al agente: mientras este sigue trabajando en un turno, el mensaje se rechaza y puedes volver a enviarlo cuando la respuesta haya terminado. Una sesión que espera una aprobación no admite mensajes, porque lo que la hace avanzar es la decisión de la aprobación. Una pregunta que envíes entonces va, en su lugar, a una [consulta](#consultations).
+Un mensaje que envías espera al agente: mientras este sigue trabajando en un turno, el mensaje se rechaza y puedes volver a enviarlo cuando la respuesta haya terminado. Una sesión que espera una aprobación no admite mensajes, porque lo que la hace avanzar es la decisión de la aprobación, y tampoco los admite una que espera la respuesta de alguien. Una pregunta que envíes entonces va, en su lugar, a una [consulta](#consultations).
 
 La [sesión de diseño](./workflows.md#adjusting-the-task-templates) también es un chat compartido, con los mismos avatares. La comparten los Desarrolladores del tenant en lugar de los participantes de una ejecución, y se actualiza sola cada pocos segundos en lugar de mostrar las respuestas de los demás a medida que se escriben.
 
@@ -83,7 +84,7 @@ Cuando el grafo de tareas de la ejecución se ramifica, A2Flow puede repartir la
 |---|---|
 | **Principal** | La sesión en la que empezó la ejecución. Se ocupa de las uniones y de las tareas que siguen a una rama terminada |
 | **Rama 1**, **Rama 2**, … | Una sesión de rama, bifurcada cuando una rama quedó lista mientras su sesión estaba ocupada |
-| **Consulta 1**, … | Una [consulta](#consultations), abierta por una pregunta hecha mientras una sesión esperaba una aprobación |
+| **Consulta 1**, … | Una [consulta](#consultations), abierta por una pregunta hecha mientras una sesión esperaba una aprobación o una respuesta |
 
 | Estado | Significado |
 |---|---|
@@ -91,6 +92,7 @@ Cuando el grafo de tareas de la ejecución se ramifica, A2Flow puede repartir la
 | En ejecución | El agente está trabajando |
 | Esperando entrada | Un formulario de entrada espera una respuesta |
 | Esperando aprobación | Una aprobación solicitada por esta sesión sigue sin decidirse |
+| Esperando respuesta | Un formulario dirigido a alguien que no es el iniciador espera su respuesta (consulta [Solicitudes de entrada](#input-requests)) |
 | Esperando al iniciador | La siguiente tarea [hará preguntas al iniciador](#mcp-server-confirmations) mientras se ejecuta, así que espera a que este la reanude desde el chat |
 | Programada hasta … | Una tarea debe esperar hasta una hora concreta; la sesión se reanuda sola a la hora indicada. Un mensaje enviado a ella la reanuda antes |
 | Inactiva | Ahora mismo no hay nada que hacer; la sesión espera su siguiente tarea |
@@ -103,20 +105,20 @@ La cronología de tareas también distingue las sesiones. Una tarea de la que se
 
 ### Consultas {#consultations}
 
-Una sesión que espera una aprobación no admite mensajes, pero la solicitud puede seguir planteando preguntas, como cuánto costará la instancia o por qué se eligió este destino. Mientras la sesión espera, una nota sobre la entrada del chat indica que las preguntas van a una consulta.
+Una sesión que espera una aprobación, o la respuesta a una [solicitud de entrada](#input-requests), no admite mensajes, pero la solicitud puede seguir planteando preguntas, como cuánto costará la instancia o por qué se eligió este destino. Mientras la sesión espera, una nota sobre la entrada del chat indica que las preguntas van a una consulta.
 
 1. Escribe la pregunta en el chat de la sesión en espera y envíala.
 2. Se abre una pestaña **Consulta** con tu pregunta, y el agente responde allí. Parte de todo lo que la sesión en espera sabía hasta la solicitud de aprobación y también puede leer las [bases de conocimiento](./knowledge-bases.md) vinculadas al flujo de trabajo. No puede usar las herramientas de los servidores MCP, así que una pregunta que requiera volver a mirar el sistema de destino tendrá que esperar a que la ejecución continúe.
 3. Sigue preguntando en esa pestaña. Todos los que comparten el chat pueden escribir allí, así que el aprobador y la persona que inició la ejecución también pueden hablar de la solicitud entre sí. Cada mensaje muestra quién lo envió.
-4. Decide la aprobación como siempre. La decisión cierra la consulta: su pestaña cambia a **Terminada** y ya no admite más mensajes.
+4. Decide la aprobación, o responde al formulario, como siempre. Eso cierra la consulta: su pestaña cambia a **Terminada** y ya no admite más mensajes.
 
 | Una consulta | |
 |---|---|
 | Puede | Responder a partir del contexto de la solicitud, las bases de conocimiento vinculadas, las tareas y aprobaciones de la ejecución y los archivos de la sesión |
-| No puede | Usar ninguna herramienta de un servidor MCP, cambiar una tarea, solicitar una aprobación, programar una espera ni añadir un archivo |
+| No puede | Usar ninguna herramienta de un servidor MCP, cambiar una tarea, solicitar una aprobación o información, programar una espera ni añadir un archivo |
 | Deja tras de sí | Nada en la ejecución. La sesión en espera nunca ve lo que se dijo allí; la conversación sigue pudiendo leerse en su pestaña |
 
-Otra pregunta hecha antes de que se decida la misma aprobación va a la misma consulta.
+Otra pregunta hecha antes de que se resuelva la misma solicitud va a la misma consulta.
 
 ### Respuestas sugeridas {#suggested-replies}
 
@@ -131,13 +133,33 @@ Cuando el agente se detiene a esperarte (hizo una pregunta, quiere un valor o ne
 
 Las sugerencias son lo que el agente cree que escribirías, no un menú con las únicas respuestas permitidas: una pregunta con un conjunto fijo de respuestas se formula como una opción dentro del mensaje. La fila es una función de la sesión del flujo de trabajo; la sesión de diseño no la tiene.
 
+### Solicitudes de entrada {#input-requests}
+
+Los formularios que muestra el agente los rellena el iniciador. Cuando una tarea necesita algo que sabe **otra persona u otro equipo**, como un código de presupuesto de Finanzas, el agente se lo pide a ellos. Indica a quién preguntar al generar el flujo de trabajo o en su sesión de diseño, y la pregunta pasa a ser una tarea propia.
+
+1. Cuando la ejecución llega a la tarea, su sesión muestra **Esperando respuesta** y la persona a la que se pregunta recibe una [notificación](./notifications.md) `solicitud de entrada`.
+2. La notificación abre el chat de la ejecución. El formulario está en el chat, y una nota sobre la entrada del chat indica el nombre de la solicitud.
+3. Esa persona rellena el formulario y lo envía. La ejecución continúa enseguida, en nombre de su iniciador, y su avatar aparece junto al formulario.
+
+| | |
+|---|---|
+| **A quién se puede preguntar** | A cualquier usuario que pueda iniciar sesión, o a un [grupo de usuarios](./users-and-groups.md#user-groups) con al menos un miembro así. No hace falta ningún rol, pero deben tener las [etiquetas de control de acceso](./tags.md#execution-and-approval-tags) de la ejecución |
+| **Quién responde** | La persona a la que se pregunta o cualquier miembro del grupo: la **primera** respuesta la resuelve. Nadie más puede, ni siquiera el iniciador o un Superadministrador; debajo del formulario ven a quién se espera |
+| **Qué puede leer** | **Todo el chat** de la ejecución, incluso después de responder. En un grupo, también los miembros que se añadan más tarde |
+| **Qué no puede hacer** | Enviar mensajes a la ejecución, adjuntar archivos ni cambiar sus tareas |
+| **Preguntar a su vez** | Una pregunta que envíe mientras el formulario está abierto va a una [consulta](#consultations) |
+| **No puedo responder** | Devuelve la solicitud con un motivo. El agente pregunta a otra persona o marca la tarea como `fallido` |
+| **Si nadie responde** | La ejecución sigue esperando. No hay plazo |
+
+La respuesta queda en el chat. A diferencia de las [aprobaciones](./approvals.md#browsing-approvals), no hay una lista de solicitudes de entrada.
+
 ### Confirmaciones de un servidor MCP {#mcp-server-confirmations}
 
 Algunos servidores MCP se detienen en mitad de una llamada a una herramienta para preguntar algo a una persona antes de continuar; Azure MCP Server, por ejemplo, pide consentimiento antes de cada operación sobre un secreto de Key Vault. Una herramienta así se marca como **que pregunta al iniciador** en el diseño del flujo de trabajo: indica al agente de diseño qué herramienta de qué tarea pregunta, al generar el flujo de trabajo o en su sesión de diseño. Una herramienta sin marcar no puede preguntar, y su llamada falla en lugar de esperar.
 
 Una tarea que usa una herramienta marcada espera al iniciador de la ejecución antes de empezar, para que esté presente cuando lleguen las preguntas:
 
-1. Cuando la ejecución llega a la tarea, su sesión muestra **Esperando al iniciador** y el iniciador recibe una [notificación](./notifications.md) `solicitud de entrada`. Mientras tanto, no corre ningún plazo.
+1. Cuando la ejecución llega a la tarea, su sesión muestra **Esperando al iniciador** y el iniciador recibe una [notificación](./notifications.md) `solicitud de confirmación`. Mientras tanto, no corre ningún plazo.
 2. El iniciador abre el chat de la ejecución. Sobre la entrada del chat, una nota indica la tarea, con un botón **Reanudar**. Los demás solo ven que la ejecución espera al iniciador.
 3. **Reanudar** envía un mensaje en nombre del iniciador y la tarea empieza. Escribir cualquier mensaje propio tiene el mismo efecto.
 4. Cada pregunta aparece en el chat como una tarjeta titulada «*servidor* solicita confirmación», que nombra la herramienta que está a la espera, con un pequeño formulario debajo.
@@ -172,7 +194,7 @@ La lectura se limita al texto. Una hoja de cálculo, una imagen o un archivo com
 
 | | |
 |---|---|
-| **Quién puede adjuntar** | El iniciador de la ejecución y sus aprobadores designados, las mismas personas que pueden hacerla avanzar. Un Administrador que solo observa no puede adjuntar |
+| **Quién puede adjuntar** | El iniciador de la ejecución y sus aprobadores designados, las mismas personas que pueden hacerla avanzar. Un Administrador que solo observa, o alguien a quien se pidió información, no puede adjuntar |
 | **Quién puede descargar** | Todos los que pueden leer el chat, incluidos los Administradores |
 | **Cuánto duran** | Lo mismo que la ejecución. Al eliminar la ejecución se eliminan sus archivos |
 | **Límites de tamaño** | Se definen por despliegue; consulta [Configuración](../operations/configuration.md#session-files) |

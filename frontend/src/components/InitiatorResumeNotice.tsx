@@ -2,6 +2,7 @@
 "use client";
 
 import { Hand } from "lucide-react";
+import { SessionNotice } from "@/components/SessionNotice";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 
@@ -36,19 +37,16 @@ export function InitiatorResumeNotice({
   const t = useT();
   const task = taskTitle ? `“${taskTitle}”` : t("app.theNextTask");
   return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl glass-panel px-4 py-3 text-sm text-on-surface animate-message-in"
-      role="status"
-    >
-      <span className="flex items-start gap-2">
-        <Hand className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-        <span>
-          {canResume
-            ? t("app.taskWillAskYouQuestionsWhileIt", { task })
-            : t("app.taskIsWaitingForThePersonWho", { task })}
-        </span>
-      </span>
-      {canResume && <Button onClick={() => onSend(RESUME_MESSAGE)}>{t("app.resume")}</Button>}
-    </div>
+    <SessionNotice
+      icon={Hand}
+      message={
+        canResume
+          ? t("app.taskWillAskYouQuestionsWhileIt", { task })
+          : t("app.taskIsWaitingForThePersonWho", { task })
+      }
+      action={
+        canResume && <Button onClick={() => onSend(RESUME_MESSAGE)}>{t("app.resume")}</Button>
+      }
+    />
   );
 }

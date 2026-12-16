@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 700 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="notifications-routing-title notifications-routing-desc">
       <title id="notifications-routing-title">通知的去向</title>
-      <desc id="notifications-routing-desc">流程图：工作流事件被路由到相关的那一位用户，或审批组中每位符合条件的成员，再分发到铃铛、通知页面，以及（如已启用）电子邮件。</desc>
+      <desc id="notifications-routing-desc">流程图：工作流事件被路由到相关的那一位用户，或被请求的用户组中每位可以处理的成员，再分发到铃铛、通知页面，以及（如已启用）电子邮件。</desc>
       <defs><style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');</style>
         <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#525860"/></marker>
       </defs>
@@ -21,7 +21,7 @@
       <!-- Concerned user(s) (focal) -->
       <rect x="250" y="160" width="200" height="72" rx="6" fill="#00877a" fill-opacity="0.08" stroke="#00877a" stroke-width="1"/>
       <text x="350" y="190" fill="#1c1e21" font-size="14" font-weight="600" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">相关用户</text>
-      <text x="350" y="210" fill="#525860" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">或审批组</text>
+      <text x="350" y="210" fill="#525860" font-size="12" font-family="'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif" text-anchor="middle">或被请求的用户组</text>
 
       <!-- Bell -->
       <rect x="70" y="300" width="160" height="72" rx="6" fill="#ffffff" stroke="#1c1e21" stroke-width="1"/>

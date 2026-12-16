@@ -68,6 +68,7 @@ from .repository import (
     EffectiveRoleRepositoryDep,
     ExecutionSessionRepositoryDep,
     ImpersonationEventRepositoryDep,
+    InputRequestRepositoryDep,
     KnowledgeBaseRepositoryDep,
     KnowledgePageRepositoryDep,
     KnowledgeSourceRepositoryDep,
@@ -621,9 +622,10 @@ ApproverGroupResolverDep = Annotated[
 def get_workflow_execution_access_policy(
     approvals: ApprovalRepositoryDep,
     approver_groups: ApproverGroupResolverDep,
+    input_requests: InputRequestRepositoryDep,
 ) -> WorkflowExecutionAccessPolicy:
     """Create the access policy for workflow-execution-scoped operations."""
-    return WorkflowExecutionAccessPolicy(approvals, approver_groups)
+    return WorkflowExecutionAccessPolicy(approvals, approver_groups, input_requests)
 
 
 WorkflowExecutionAccessPolicyDep = Annotated[
@@ -721,6 +723,7 @@ def get_workflow_execution_service(
     llms: LlmSettingsResolverDep,
     session_service: SessionServiceDep,
     access: WorkflowExecutionAccessPolicyDep,
+    input_requests: InputRequestRepositoryDep,
     sessions: ExecutionSessionRepositoryDep,
     db: DBSessionDep,
 ) -> WorkflowExecutionService:
@@ -742,6 +745,7 @@ def get_workflow_execution_service(
         session_service,
         APP_NAME,
         access,
+        input_requests,
         sessions,
         SessionStreamRepository(db),
     )

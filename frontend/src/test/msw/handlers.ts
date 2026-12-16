@@ -20,7 +20,7 @@ const SKILL_1 = {
   updatedBy: "",
 };
 
-const USER_1 = {
+export const USER_1 = {
   id: "user-1",
   username: "alice",
   firstName: "Alice",
@@ -147,7 +147,7 @@ const WORKFLOW_TASK_1 = {
   updatedBy: "",
 };
 
-const APPROVAL_1 = {
+export const APPROVAL_1 = {
   id: "appr-1",
   tenantId: "tenant-1",
   workflowExecutionId: "execution-1",
@@ -689,6 +689,8 @@ export const handlers = [
   http.get(`${BASE}/api/v1/workflow-executions/:executionId/messages`, () => envelope([])),
 
   http.get(`${BASE}/api/v1/workflow-executions/:executionId/sessions`, () => envelope([])),
+
+  http.get(`${BASE}/api/v1/workflow-executions/:executionId/input-requests`, () => envelope([])),
 
   http.get(`${BASE}/api/v1/workflow-executions/:executionId/workflow-tasks`, () =>
     envelope([WORKFLOW_TASK_1])

@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 
 from models.approval import ApprovalStatus
+from models.execution_session import ExecutionSessionStatus
 from repositories.execution_session import ExecutionSessionRepository
 from services.session_inputs import SessionInput, WaitingCall
 
@@ -74,3 +75,33 @@ def decision_input(
         content=status.value,
         sender_id=decided_by,
     )
+
+
+async def resume_waiting(
+    sessions: ExecutionSessionRepository,
+    session_id: str,
+    session_input: SessionInput,
+    *,
+    user_id: str,
+) -> None:
+    """Hand a session what it waited on someone for, and close its consultation.
+
+    What the consultation was there to inform -- an approval's decision, the
+    answer to an input request -- has been given. One still answering closes
+    again when its turn settles.
+
+    Args:
+        sessions: Repository holding the sessions.
+        session_id: The session that was waiting.
+        session_input: The decision or the answer.
+        user_id: Recorded on both sessions' audit fields.
+    """
+    await queue_input(sessions, session_id, session_input, user_id=user_id)
+    consultation = await sessions.open_consultation(session_id)
+    if consultation is not None:
+        await sessions.set_state(
+            consultation.id,
+            status=ExecutionSessionStatus.done,
+            user_id=user_id,
+            clear_input=True,
+        )

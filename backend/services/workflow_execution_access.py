@@ -17,16 +17,26 @@ approve, and removing them revokes it, both on the next request. That follows
 directly from "any member of the group can resolve it" -- resolving is what the
 chat access exists to enable.
 
-This policy exposes two methods, from broadest to narrowest:
+Whoever the run asked for input (:mod:`models.input_request`) may read it too,
+so they can answer in context. They hold no role and authorize nothing, so that
+is all it opens: they pass :meth:`assert_read_access` but not
+:meth:`assert_access`, and beyond answering
+(``WorkflowExecutionService.send_input``) may only put questions to the
+consultation of the session waiting on them (:meth:`assert_may_consult`).
+
+This policy exposes three methods:
 
 - :meth:`assert_read_access` — participants (initiator, designated
-  approvers), super admins, **and plain admins** (tenant-scoped, read-only).
+  approvers), whoever the run asked for input, super admins, **and plain
+  admins** (tenant-scoped, read-only).
   Backs every operation that only reads an execution or its workflow
   session: fetching the record, listing its tasks, and loading chat history.
 - :meth:`assert_access` — participants and super admins only, **not**
   admins. Backs the operations that act on the execution: driving its
   agent, and creating/updating/deleting its tasks. An admin can see
   everything :meth:`assert_read_access` allows but cannot act on any of it.
+- :meth:`assert_may_consult` — everyone :meth:`assert_access` admits, plus
+  whoever the waiting session's open input request is addressed to.
 
 Deletion is authorized separately, by the router's
 ``require_roles(Role.admin)`` route dependency rather than by this policy —
@@ -54,7 +64,7 @@ effective roles) to the collection endpoints (``GET /workflow-executions``,
 
 Passing :meth:`assert_access` admits a caller to the chat, not to every task in
 it. A designated approver's part is their approval; the input forms the agent
-renders for the other steps are the initiator's to fill in, so
+renders are the initiator's to fill in, or whoever's the form is addressed to, so
 :meth:`services.workflow_execution.WorkflowExecutionService.send_input` rejects a
 form answer from anyone else -- super admins included, matching
 ``ApprovalService.resolve``.
@@ -65,6 +75,7 @@ from collections.abc import Collection
 from models.user import Role, User, has_any_role
 from repositories.approval import ApprovalRepository
 from repositories.exceptions import ForbiddenError
+from repositories.input_request import InputRequestRepository
 from services.approver_groups import ApproverGroupResolver
 
 
@@ -75,6 +86,7 @@ class WorkflowExecutionAccessPolicy:
         self,
         approvals: ApprovalRepository,
         approver_groups: ApproverGroupResolver,
+        input_requests: InputRequestRepository,
     ) -> None:
         """Initialize the policy.
 
@@ -85,9 +97,12 @@ class WorkflowExecutionAccessPolicy:
                 eligible approver for, so an approval addressed to a group
                 admits its eligible members the same way a directly addressed
                 one admits its named user.
+            input_requests: Repository used to look up whether the run asked
+                the caller for input.
         """
         self._approvals = approvals
         self._approver_groups = approver_groups
+        self._input_requests = input_requests
 
     async def approver_group_ids(
         self, caller: User, caller_roles: Collection[str] | None = None
@@ -115,8 +130,8 @@ class WorkflowExecutionAccessPolicy:
     ) -> None:
         """Reject callers who are neither the initiator, an approver, nor a super admin.
 
-        The stricter of the two participant-based checks: unlike
-        :meth:`assert_read_access`, a plain ``admin`` does **not** pass here.
+        Stricter than :meth:`assert_read_access`: a plain ``admin`` does
+        **not** pass here, nor does someone only asked for input.
         Used to authorize operations that act on the execution rather than
         merely read it -- driving its agent, and creating/updating/deleting
         its tasks.
@@ -182,7 +197,8 @@ class WorkflowExecutionAccessPolicy:
         Raises:
             ForbiddenError: If the caller is not the execution's initiator,
                 not a designated approver of any approval in the execution,
-                and holds neither ``admin`` nor ``super_admin``.
+                was not asked for input by it, and holds neither ``admin`` nor
+                ``super_admin``.
         """
         if caller.id == owner_id:
             return
@@ -194,7 +210,38 @@ class WorkflowExecutionAccessPolicy:
             group_ids=await self._approver_groups.group_ids_for(caller, caller_roles),
         ):
             return
+        if await self._input_requests.exists_for_recipient(execution_id, caller.id):
+            return
         raise ForbiddenError(
-            "Only the execution initiator, a designated approver, or an admin "
-            "can access this workflow execution"
+            "Only the execution initiator, a designated approver, someone asked "
+            "for input, or an admin can access this workflow execution"
         )
+
+    async def assert_may_consult(
+        self, execution_id: str, owner_id: str, caller: User, waiting_session_id: str
+    ) -> None:
+        """Reject callers who may not use the consultation of a waiting session.
+
+        Someone asked for input may ask about the request while it is open,
+        which :meth:`assert_access` alone would refuse them. Checks are ordered
+        cheapest first, same as there.
+
+        Args:
+            execution_id: Identifier of the workflow execution.
+            owner_id: The execution initiator's user ID.
+            caller: The authenticated user asking the question.
+            waiting_session_id: The session the consultation is opened from.
+
+        Raises:
+            ForbiddenError: If the caller is neither admitted by
+                :meth:`assert_access` nor the recipient of the session's open
+                input request.
+        """
+        if caller.id == owner_id or has_any_role(caller.roles, Role.super_admin):
+            return
+        request = await self._input_requests.pending_for_session(waiting_session_id)
+        if request is not None and await self._input_requests.may_answer(
+            request.id, caller.id
+        ):
+            return
+        await self.assert_access(execution_id, owner_id, caller)

@@ -172,4 +172,15 @@ describe("useExecutionSessionChat", () => {
     await waitFor(() => expect(result.current.forbidden).toBe(true));
     expect(api.createSessionStreamAgent).not.toHaveBeenCalled();
   });
+
+  it("declines a form with the reason as its answer", async () => {
+    const { result } = mount();
+    await waitFor(() => expect(api.createSessionStreamAgent).toHaveBeenCalled());
+    await act(async () => {
+      await result.current.declineForm("tc-1", "Ask Erin");
+    });
+    expect(api.sendSessionInput).toHaveBeenCalledWith("exec-1", "sess-1", {
+      a2uiAction: { toolCallId: "tc-1", content: "Ask Erin", declined: true },
+    });
+  });
 });

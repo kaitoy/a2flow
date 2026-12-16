@@ -9,10 +9,10 @@ Workflow work happens in the background — a design run finishes while you are 
 
 A **bell icon** sits in the top toolbar, on both the chat header and the admin sidebar, with an unread-count badge.
 
-![Flowchart showing a workflow event routing to the one concerned user, or every eligible approver-group member, and fanning out to the bell, the Notifications page, and email if it is enabled.](./img/notifications-routing.svg#gh-light-mode-only)
-![Flowchart showing a workflow event routing to the one concerned user, or every eligible approver-group member, and fanning out to the bell, the Notifications page, and email if it is enabled.](./img/notifications-routing-dark.svg#gh-dark-mode-only)
+![Flowchart showing a workflow event routing to the one concerned user, or every member of the group asked who may act, and fanning out to the bell, the Notifications page, and email if it is enabled.](./img/notifications-routing.svg#gh-light-mode-only)
+![Flowchart showing a workflow event routing to the one concerned user, or every member of the group asked who may act, and fanning out to the bell, the Notifications page, and email if it is enabled.](./img/notifications-routing-dark.svg#gh-dark-mode-only)
 
-## The five events
+## The six events
 
 | Type | Raised when | Who receives it |
 |---|---|---|
@@ -21,6 +21,7 @@ A **bell icon** sits in the top toolbar, on both the chat header and the admin s
 | `approval_request` | The agent asks for a mid-execution decision and waits. | The [designated approver](./approvals.md#human-approval) — one per eligible member, for a group destination |
 | `execution_completed` | Every task in a run has reached a terminal state. Raised once per run. | Whoever started the run |
 | `elicitation_request` | A task whose MCP server will ask for [confirmations](./workflow-executions.md#mcp-server-confirmations) is about to start, and the run waits for you to resume it from the chat. | Whoever started the run |
+| `input_request` | The agent [asks you for input](./workflow-executions.md#input-requests) a run needs, and waits for your answer. | The person asked — one per member, for a group |
 
 Clicking a notification marks it read and takes you where it points: run-scoped events to the run's chat, workflow-scoped ones to the workflow's detail page.
 
@@ -39,13 +40,13 @@ Nothing in the dropdown deletes a notification; marking it read only moves it ou
 
 The Notifications page lists every notification you have received as a sortable, filterable table of title, type and creation time. Filter the **Read** column by **Yes** or **No** to narrow it to read or unread notifications. This is the only place a notification can be permanently deleted.
 
-A2Flow's own notifications appear in [your language](./users-and-groups.md#language), while an approval's title and description stay as the agent wrote them. Sorting and filtering by title work on the English text, so outside English the **Title** column offers neither; filter by **Type** instead.
+A2Flow's own notifications appear in [your language](./users-and-groups.md#language), while the title and description of an approval or an input request stay as the agent wrote them. Sorting and filtering by title work on the English text, so outside English the **Title** column offers neither; filter by **Type** instead.
 
 Notifications are per-user throughout: you see only your own, and one disappears with the account, run or workflow it belongs to.
 
 ## Email delivery {#email-delivery}
 
-Once a `super_admin` has configured an SMTP server under [System Settings](./system-settings.md), the same five events are **also emailed** to the recipient, so an approval request does not have to wait for someone to open the app.
+Once a `super_admin` has configured an SMTP server under [System Settings](./system-settings.md), the same six events are **also emailed** to the recipient, so an approval request does not have to wait for someone to open the app.
 
 The message carries the notification's title as its subject, its body as the text, and a link back to what it is about — the run, or the workflow. The link points at the recipient's tenant address — see [At your tenant's address](./single-sign-on.md#tenant-address) — where the sign-in screen asks for no tenant name. After signing in there, the page the link points to opens. That address is built from the deployment's base URL, which an operator sets when deploying (see [Server settings](../operations/configuration.md#server-settings)); when the base URL is an IP address the link uses it as it is, and when none is set, the message is sent without one.
 

@@ -204,6 +204,21 @@ export function useServerSessionChat(session: ServerSession) {
     [sendInput, dispatch]
   );
 
+  /** Queue what becomes of a form's `render_a2ui` call, and show the agent working. */
+  const answerForm = useCallback(
+    async (toolCallId: string, content: string, declined?: boolean) => {
+      dispatch(clearPendingRenderCalls());
+      dispatch(startRun());
+      try {
+        await sendInput({ a2uiAction: { toolCallId, content, declined } });
+      } catch (err) {
+        console.error("failed to submit the form", err);
+        dispatch(finishRun());
+      }
+    },
+    [sendInput, dispatch]
+  );
+
   /**
    * Queue the answer to a form the agent rendered: the action taken and the
    * values entered, as the result of the `render_a2ui` call that drew it.
@@ -213,22 +228,15 @@ export function useServerSessionChat(session: ServerSession) {
       const pending = store.getState().chat.pendingRenderCalls;
       const target =
         pending.findLast((call) => call.surfaceId === action.surfaceId) ?? pending.at(-1);
-      if (!target) return;
-      dispatch(clearPendingRenderCalls());
-      dispatch(startRun());
-      try {
-        await sendInput({
-          a2uiAction: {
-            toolCallId: target.toolCallId,
-            content: formatActionContent(action, values),
-          },
-        });
-      } catch (err) {
-        console.error("failed to submit the form", err);
-        dispatch(finishRun());
-      }
+      if (target) await answerForm(target.toolCallId, formatActionContent(action, values));
     },
-    [sendInput, dispatch, store]
+    [answerForm, store]
+  );
+
+  /** Say that the viewer cannot answer the form addressed to them, and why. */
+  const declineForm = useCallback(
+    (toolCallId: string, reason: string) => answerForm(toolCallId, reason, true),
+    [answerForm]
   );
 
   return {
@@ -241,6 +249,7 @@ export function useServerSessionChat(session: ServerSession) {
     suggestions,
     sendMessage,
     sendA2uiAction,
+    declineForm,
     locallySentMessageIds: locallySentIds.current,
     forbidden,
   };

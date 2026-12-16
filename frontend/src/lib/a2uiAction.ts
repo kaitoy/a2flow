@@ -167,6 +167,25 @@ export function parseActionContent(content: string): ParsedActionResult | null {
   return null;
 }
 
+/**
+ * Recover why whoever a form was addressed to could not answer it, from the
+ * form call's stored result. The backend writes `{status: "declined", reason}`
+ * there (`WorkflowExecutionService.send_input`).
+ *
+ * @param content - The tool result.
+ * @returns The reason, or `null` when the form was not declined.
+ */
+export function parseDeclinedReason(content: string): string | null {
+  try {
+    const record = asRecord(JSON.parse(content));
+    return record?.status === "declined" && typeof record.reason === "string"
+      ? record.reason
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A single A2UI v0.9 operation, as produced by `render_a2ui` tool-call args. */
 interface A2uiOp {
   version?: string;

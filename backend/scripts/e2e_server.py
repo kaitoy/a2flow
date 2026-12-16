@@ -22,7 +22,9 @@ approval, then a task that calls one MCP tool:
   whose ``approvers`` is a user group. A test puts the marker in the prompt it
   generates the workflow with; the summarizer repeats it in the prompt it
   writes, so the run's agent finds it too. With ``"fail": true`` the design
-  turn ends without registering anything, so the generation fails.
+  turn ends without registering anything, so the generation fails. With
+  ``"ask"``, a user group, the first task asks that group for a note
+  before it asks for approval; a refusal ends the run with the reason.
 
 The script is stateless: each call reads which agent is asking from the tools
 it was given, and how far it has got from the function responses already in the
@@ -49,6 +51,8 @@ from infrastructure.demo_data import DEMO_APPROVERS_GROUP_ID, DEMO_MCP_SERVER_ID
 
 #: Title of the first task template, which asks for approval.
 APPROVE_TITLE = "Request approval"
+#: Title of the request for input a scenario's ``ask`` makes.
+ASK_TITLE = "Write a note"
 #: Finds a scenario marker, ``[e2e:{...}]``, in any text of a request.
 _MARKER = re.compile(r"\[e2e:(\{[^}]*\})\]")
 
@@ -66,6 +70,7 @@ class Plan:
         final_text: The run's closing message; the e2e tests wait for it.
         summary: What the summarizer answers with.
         fail: Whether the design turn should end without registering templates.
+        ask: The user group asked for input first, or empty to ask nobody.
         declare_arguments: Whether the approval names the tool's arguments. The
             demo's mocked approval is recorded nowhere, so it declares none.
     """
@@ -78,6 +83,7 @@ class Plan:
     final_text: str
     summary: str
     fail: bool = False
+    ask: str = ""
     declare_arguments: bool = True
 
 
@@ -111,6 +117,7 @@ def _scenario_plan(marker: str) -> Plan:
         final_text="Echoed the text.",
         summary=f"Request approval, then echo the text. [e2e:{marker}]",
         fail=bool(scenario.get("fail")),
+        ask=scenario.get("ask", ""),
     )
 
 
@@ -174,6 +181,45 @@ def _design_step(responses: list[tuple[str, dict[str, Any]]], plan: Plan) -> typ
     return _text("Registered the task templates.")
 
 
+def _ask_steps(group_id: str) -> list[types.Part]:
+    """Ask a user group for a note: the request, then the form it is answered on."""
+    return [
+        _call("request_input", {"title": ASK_TITLE, "assignee_group_id": group_id}),
+        _call(
+            "render_a2ui",
+            {
+                "surfaceId": "ask",
+                "components": [
+                    {
+                        "id": "root",
+                        "component": "Column",
+                        "children": ["note", "submit"],
+                    },
+                    {
+                        "id": "note",
+                        "component": "TextField",
+                        "label": "Note",
+                        "value": {"path": "/note"},
+                    },
+                    {
+                        "id": "submit",
+                        "component": "Button",
+                        "child": "submit-label",
+                        "variant": "primary",
+                        "action": {"event": {"name": "submit", "context": {}}},
+                    },
+                    {
+                        "id": "submit-label",
+                        "component": "Text",
+                        "text": "Submit note",
+                    },
+                ],
+                "data": {"note": ""},
+            },
+        ),
+    ]
+
+
 def _execution_step(
     responses: list[tuple[str, dict[str, Any]]], plan: Plan
 ) -> types.Part:
@@ -195,11 +241,14 @@ def _execution_step(
             return _text(f"E2E fake LLM stopped: {name} returned {response}")
         if name == "render_approval" and "approved" not in json.dumps(response):
             return _text(f"The approval was not granted: {response}")
+        if name == "render_a2ui" and response.get("status") == "declined":
+            return _text(f"Nobody could answer: {response.get('reason')}")
 
     ids = {task["title"]: task["id"] for task in responses[start][1]["tasks"]}
     approve, tool = ids[APPROVE_TITLE], ids[plan.tool_title]
     script = [
         _call("update_workflow_task", {"task_id": approve, "status": "in_progress"}),
+        *(_ask_steps(plan.ask) if plan.ask else []),
         _call(
             "request_approval",
             {

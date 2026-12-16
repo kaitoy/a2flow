@@ -46,47 +46,84 @@ import type { McpToolInfo, McpToolMockCreate, MockResponse, MockResponseKind } f
 import { sampleObjectTextFromJsonSchema } from "@/lib/json-schema-sample";
 import { EMPTY_VALUE, formatChoice } from "@/lib/read-only-display";
 
-/**
- * The one built-in agent tool A2Flow knows how to stub. Mirrors the backend's
- * `BUILTIN_MOCKABLE_TOOLS`; a mock naming anything else without a server is
- * rejected there, so the form offers no way to type one.
- */
+/** The built-in tool a mock targets unless another is picked. */
 export const REQUEST_APPROVAL_TOOL = "request_approval";
 
+/** The built-in tool that asks someone other than the run's initiator for input. */
+const REQUEST_INPUT_TOOL = "request_input";
+
+/** The result shape every built-in tool returns when it refuses the call. */
+const REFUSED_SCHEMA = {
+  title: "admin.refused",
+  type: "object",
+  required: ["error"],
+  properties: { error: { type: "string" } },
+};
+
 /**
- * What `request_approval` returns, as a schema the output-format panel can show
- * and the "Insert from schema" shortcut can build a skeleton from.
+ * The built-in agent tools A2Flow knows how to stub, by name. Mirrors the
+ * backend's `BUILTIN_MOCKABLE_TOOLS`; a mock naming anything else without a
+ * server is rejected there, so the form offers no way to type one.
  *
- * A built-in tool is A2Flow's own, not a server's, so nothing advertises this
- * over MCP — it is written down here from the tool's own contract. The two
- * branches are the two shapes it can return; the first is what a mock normally
- * stands in for, so it is the one the skeleton comes from.
+ * Each says what it returns, as a schema the output-format panel can show and
+ * the "Insert from schema" shortcut can build a skeleton from. A built-in tool
+ * is A2Flow's own, not a server's, so nothing advertises this over MCP — it is
+ * written down here from the tool's own contract. The branches are the shapes
+ * it can return; the first is what a mock normally stands in for, so it is the
+ * one the skeleton comes from.
  */
-const REQUEST_APPROVAL_TOOL_INFO: McpToolInfo = {
-  name: REQUEST_APPROVAL_TOOL,
-  description:
-    "Records a pending approval and notifies whoever can decide it. A mocked call still " +
-    "checks that the destination is a real, eligible approver, but records and notifies nothing.",
-  outputSchema: {
-    oneOf: [
-      {
-        title: "admin.recorded",
-        type: "object",
-        required: ["approval_id", "status"],
-        properties: {
-          approval_id: { type: "string" },
-          status: { type: "string", enum: ["pending", "approved", "rejected"] },
+const BUILTIN_TOOLS: Record<string, McpToolInfo> = {
+  [REQUEST_APPROVAL_TOOL]: {
+    name: REQUEST_APPROVAL_TOOL,
+    description:
+      "Records a pending approval and notifies whoever can decide it. A mocked call still " +
+      "checks that the destination is a real, eligible approver, but records and notifies nothing.",
+    outputSchema: {
+      oneOf: [
+        {
+          title: "admin.recorded",
+          type: "object",
+          required: ["approval_id", "status"],
+          properties: {
+            approval_id: { type: "string" },
+            status: { type: "string", enum: ["pending", "approved", "rejected"] },
+          },
         },
-      },
-      {
-        title: "admin.refused",
-        type: "object",
-        required: ["error"],
-        properties: { error: { type: "string" } },
-      },
-    ],
+        REFUSED_SCHEMA,
+      ],
+    },
+  },
+  [REQUEST_INPUT_TOOL]: {
+    name: REQUEST_INPUT_TOOL,
+    description:
+      "Asks a user or a group for input and notifies them. A mocked call still checks that the " +
+      "destination is real, but asks nobody: the response is taken as their answer, in values.",
+    outputSchema: {
+      oneOf: [
+        {
+          title: "admin.recorded",
+          type: "object",
+          required: ["status", "values"],
+          properties: {
+            status: { type: "string", enum: ["answered", "declined"] },
+            values: { type: "object" },
+            reason: { type: "string" },
+          },
+        },
+        REFUSED_SCHEMA,
+      ],
+    },
   },
 };
+
+/**
+ * The built-in tool a form value names. Falls back to `request_approval` for
+ * the blank name of a new mock, and for an MCP tool's name left over from
+ * before the target was switched.
+ */
+function builtinToolName(toolName: string): string {
+  return toolName in BUILTIN_TOOLS ? toolName : REQUEST_APPROVAL_TOOL;
+}
 
 /** Whether the mock targets a registered MCP server or a built-in agent tool. */
 export type MockTarget = "mcp" | "builtin";
@@ -161,9 +198,10 @@ const KIND_OPTIONS: SelectOption[] = [
 ];
 
 /** The built-in tools a mock may target. */
-const BUILTIN_TOOL_OPTIONS: SelectOption[] = [
-  { value: REQUEST_APPROVAL_TOOL, label: REQUEST_APPROVAL_TOOL },
-];
+const BUILTIN_TOOL_OPTIONS: SelectOption[] = Object.keys(BUILTIN_TOOLS).map((name) => ({
+  value: name,
+  label: name,
+}));
 
 /** The seeded value of a fresh `structured` response — an empty JSON object. */
 const EMPTY_STRUCTURED_VALUE = "{}";
@@ -211,7 +249,7 @@ export function toMcpToolMockBody(values: McpToolMockFormValues): McpToolMockCre
     name: values.name,
     description: values.description || null,
     mcpServerId: builtin ? null : values.mcpServerId,
-    toolName: builtin ? REQUEST_APPROVAL_TOOL : values.toolName,
+    toolName: builtin ? builtinToolName(values.toolName) : values.toolName,
     responses: values.responses.map((response) => ({
       kind: response.kind,
       value: response.kind === "structured" ? JSON.parse(response.value) : response.value,
@@ -541,7 +579,7 @@ function McpToolMockEditableFields({
 
   const selectedTool =
     target === "builtin"
-      ? REQUEST_APPROVAL_TOOL_INFO
+      ? BUILTIN_TOOLS[builtinToolName(toolName)]
       : tools.state.phase === "ready"
         ? tools.state.tools.find((tool) => tool.name === toolName)
         : undefined;
@@ -613,7 +651,7 @@ function McpToolMockEditableFields({
               <Select
                 id="toolName"
                 options={BUILTIN_TOOL_OPTIONS}
-                value={field.value || REQUEST_APPROVAL_TOOL}
+                value={builtinToolName(field.value)}
                 onChange={field.onChange}
               />
             )}

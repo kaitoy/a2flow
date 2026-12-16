@@ -8,7 +8,7 @@ so the router never repeats the null check.
 from collections.abc import Collection
 
 from models.approval import Approval, ApprovalRead, ApprovalStatus, ApprovalUpdate
-from models.execution_session import ExecutionSessionKind, ExecutionSessionStatus
+from models.execution_session import ExecutionSessionStatus
 from models.user import Role, User, has_any_role
 from repositories.approval import ApprovalRepository
 from repositories.exceptions import (
@@ -22,7 +22,7 @@ from repositories.workflow_execution import WorkflowExecutionRepository
 from services.approver_groups import ApproverGroupResolver
 from services.mcp_tool_certificate import McpToolCertificateService
 from services.session_inputs import WaitingCall
-from services.session_queue import decision_input, queue_input
+from services.session_queue import decision_input, resume_waiting
 
 
 class ApprovalService:
@@ -257,27 +257,12 @@ class ApprovalService:
             for raw in session.waiting_on:
                 call = WaitingCall.model_validate(raw)
                 if call.approval_id == approval.id:
-                    # Read before queueing: its commit expires these rows.
-                    consultations = [
-                        c.id
-                        for c in sessions
-                        if c.kind is ExecutionSessionKind.consultation
-                        and c.parent_id == session.id
-                        and c.status is not ExecutionSessionStatus.done
-                    ]
-                    await queue_input(
+                    await resume_waiting(
                         self._sessions,
                         session.id,
                         decision_input(call, approval.status, approval.decided_by),
                         user_id=user_id,
                     )
-                    for consultation_id in consultations:
-                        await self._sessions.set_state(
-                            consultation_id,
-                            status=ExecutionSessionStatus.done,
-                            user_id=user_id,
-                            clear_input=True,
-                        )
                     return
 
     async def _assert_may_resolve(self, approval: Approval, caller: User) -> None:

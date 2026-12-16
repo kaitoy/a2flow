@@ -19,7 +19,7 @@ caller who does not hold ``approver`` resolves to **no** groups at all, so they
 gain nothing from membership.
 
 The role predicate deliberately mirrors
-:func:`infrastructure.approval_tools._is_eligible_approver`, which decides who
+:func:`infrastructure.approval_tools._is_eligible`, which decides who
 an approval may be *addressed* to, so the address-time and act-time rules agree.
 """
 

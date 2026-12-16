@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlmodel import SQLModel, col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from config import get_settings
 from dependencies.auth import (
     CSRF_COOKIE_NAME,
     CSRF_HEADER_NAME,
@@ -478,6 +479,7 @@ async def test_authenticate_expires_idle_session(
     auth_service_engine: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("SESSION_IDLE_TIMEOUT_SECONDS", "60")
+    get_settings.cache_clear()  # a fixture may have read them already
     async with AsyncSession(auth_service_engine) as session:
         session.add(
             User(
@@ -527,6 +529,7 @@ async def test_login_prunes_sessions_past_the_idle_timeout(
 ) -> None:
     """An abandoned session is never presented again, so a later login deletes it."""
     monkeypatch.setenv("SESSION_IDLE_TIMEOUT_SECONDS", "60")
+    get_settings.cache_clear()  # a fixture may have read them already
     async with AsyncSession(auth_service_engine) as session:
         session.add(
             User(
@@ -587,6 +590,7 @@ async def test_authenticate_touches_the_session_only_once_it_is_stale(
     the primary. With a 60 s idle timeout the refresh interval is 30 s.
     """
     monkeypatch.setenv("SESSION_IDLE_TIMEOUT_SECONDS", "60")
+    get_settings.cache_clear()  # a fixture may have read them already
     async with AsyncSession(auth_service_engine, expire_on_commit=False) as session:
         session.add(
             User(

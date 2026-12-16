@@ -7,6 +7,7 @@ and agent-resolution business rules.
 """
 
 import builtins
+import json
 import logging
 from collections.abc import Collection, Sequence
 
@@ -17,6 +18,8 @@ from infrastructure.agent import AgentKind, AgentRegistry, tenant_app_name
 from infrastructure.llm_settings import LlmSettingsResolver
 from infrastructure.skill_manager import SkillManager
 from models.execution_session import (
+    CONSULTABLE_STATUSES,
+    A2uiActionInput,
     ConsultationCreate,
     ExecutionSession,
     ExecutionSessionKind,
@@ -24,6 +27,7 @@ from models.execution_session import (
     SessionHistory,
     SessionInputCreate,
 )
+from models.input_request import InputRequest, InputRequestStatus
 from models.mcp_tool_invocation import MCPToolInvocation
 from models.message_meta import MessageScope
 from models.user import Role, User, has_any_role
@@ -38,6 +42,7 @@ from repositories.exceptions import (
     SessionRunInProgressError,
 )
 from repositories.execution_session import ExecutionSessionRepository
+from repositories.input_request import InputRequestRepository
 from repositories.mcp_tool_invocation import McpToolInvocationRepository
 from repositories.message_meta import MessageMetaRepository
 from repositories.query import FilterSpec, SortSpec
@@ -47,7 +52,7 @@ from repositories.workflow_task import WorkflowTaskRepository
 from services import session_attribution
 from services.session_history import read_session_history
 from services.session_inputs import SessionInput, WaitingCall, input_from_request
-from services.session_queue import queue_input
+from services.session_queue import queue_input, resume_waiting
 from services.workflow import prompt_hidden_from, skill_agent
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
 
@@ -70,6 +75,7 @@ class WorkflowExecutionService:
         session_service: BaseSessionService,
         app_name: str,
         access: WorkflowExecutionAccessPolicy,
+        input_requests: InputRequestRepository,
         sessions: ExecutionSessionRepository,
         stream: SessionStreamRepository,
     ) -> None:
@@ -103,6 +109,8 @@ class WorkflowExecutionService:
             access: Policy restricting execution-scoped operations to the
                 initiator, the execution's designated approvers, admins
                 (read-only), and super admins.
+            input_requests: The run's requests for input, which say whose an
+                open form is.
             sessions: Repository holding the run's ADK sessions, which input
                 is queued on.
             stream: The sessions' streamed events, read for the cursor a
@@ -119,6 +127,7 @@ class WorkflowExecutionService:
         self._session_service = session_service
         self._app_name = app_name
         self._access = access
+        self._input_requests = input_requests
         self._sessions = sessions
         self._stream = stream
 
@@ -463,6 +472,30 @@ class WorkflowExecutionService:
         )
         return await self._sessions.list_for_execution(execution_id)
 
+    async def list_input_requests(
+        self, execution_id: str, *, caller: User, caller_roles: Collection[str]
+    ) -> builtins.list[InputRequest]:
+        """Return the requests for input a run made, oldest first.
+
+        Read access, like the chat: they say whose each open form is.
+
+        Args:
+            execution_id: Identifier of the WorkflowExecution.
+            caller: The authenticated user.
+            caller_roles: The caller's effective roles.
+
+        Returns:
+            Every request of the run, whatever became of it.
+
+        Raises:
+            NotFoundError: If the execution does not exist or is hidden.
+            ForbiddenError: If the caller may not read the execution.
+        """
+        await self._get_authorized(
+            execution_id, caller=caller, caller_roles=caller_roles
+        )
+        return await self._input_requests.list_for_execution(execution_id)
+
     async def get_session_messages(
         self,
         execution_id: str,
@@ -542,8 +575,10 @@ class WorkflowExecutionService:
         Driving the chat is an action, so it takes ``assert_access`` (the
         initiator, a designated approver, or a super admin) rather than read
         access. Answering a form the agent rendered is narrower still -- the
-        initiator only, like submitting it ever was. The turn runs with the
-        sender's own authority.
+        initiator only, or, when the form is addressed to someone, only them
+        (:meth:`_answer_request`). A consultation also takes messages from
+        whoever the request it is about is addressed to. The turn runs with
+        the sender's own authority.
 
         Args:
             execution_id: Identifier of the WorkflowExecution.
@@ -557,9 +592,10 @@ class WorkflowExecutionService:
         Raises:
             NotFoundError: If the execution or the session does not exist.
             ForbiddenError: If the caller may not drive the run, or answers a
-                form without being its initiator.
+                form that is not theirs.
             SessionInputValidationError: If the input is empty, answers a call
-                the session is not waiting on, or targets a finished branch.
+                the session is not waiting on, targets a finished branch, or is
+                a message while the session waits for someone's answer.
             SessionAwaitingApprovalError: If a message is sent while the
                 session waits on an approval.
             SessionRunInProgressError: If the session already has a turn queued
@@ -567,9 +603,27 @@ class WorkflowExecutionService:
             LlmNotConfiguredError: If the tenant has no LLM to run the turn on.
         """
         execution = await self._get(execution_id)
-        await self._access.assert_access(execution_id, execution.initiator_id, caller)
-        await self._llms.ensure_configured(execution.tenant_id)
         row = await self._session_of(execution_id, session_id)
+        waiting_for_answer = row.status is ExecutionSessionStatus.waiting_for_answer
+        if waiting_for_answer and data.a2ui_action is not None:
+            return await self._answer_request(
+                execution, session_id, data.a2ui_action, caller=caller
+            )
+        if row.kind is ExecutionSessionKind.consultation and row.parent_id:
+            await self._access.assert_may_consult(
+                execution_id, execution.initiator_id, caller, row.parent_id
+            )
+        else:
+            await self._access.assert_access(
+                execution_id, execution.initiator_id, caller
+            )
+        await self._llms.ensure_configured(execution.tenant_id)
+        if waiting_for_answer:
+            # Running a turn on it would acknowledge the form unanswered.
+            raise SessionInputValidationError(
+                "the session is waiting for someone else's answer; "
+                "questions go to a consultation"
+            )
         if row.parent_id is not None and row.status is ExecutionSessionStatus.done:
             raise SessionInputValidationError("this session has finished")
         if data.a2ui_action is not None and caller.id != execution.initiator_id:
@@ -588,6 +642,74 @@ class WorkflowExecutionService:
             raise SessionRunInProgressError(session_id)
         return await self._session_of(execution_id, session_id)
 
+    async def _answer_request(
+        self,
+        execution: WorkflowExecution,
+        session_id: str,
+        action: A2uiActionInput,
+        *,
+        caller: User,
+    ) -> ExecutionSession:
+        """Take the answer to a form addressed to someone, and resume the run.
+
+        Only whoever the request is addressed to may answer, with no exception
+        for the initiator or a super admin, as with an approval. They need not
+        be able to drive the run, so the turn their answer starts runs as the
+        initiator; it is only credited to them.
+
+        Args:
+            execution: The run.
+            session_id: The session waiting for the answer.
+            action: The form's answer, or the reason there is none.
+            caller: The authenticated user answering.
+
+        Returns:
+            The session, now ``queued``.
+
+        Raises:
+            ForbiddenError: If the request is not addressed to the caller.
+            SessionInputValidationError: If it has just been answered, the
+                answer is for another form, or a refusal gives no reason.
+            LlmNotConfiguredError: If the tenant has no LLM to run the turn on.
+        """
+        # Plain values: queueing the answer commits, which expires the rows.
+        execution_id, caller_id = execution.id, caller.id
+        request = await self._input_requests.pending_for_session(session_id)
+        if request is None:
+            raise SessionInputValidationError("this form has already been answered")
+        if not await self._input_requests.may_answer(request.id, caller_id):
+            raise ForbiddenError("only the person this form is addressed to can answer")
+        if action.tool_call_id != request.tool_call_id:
+            raise SessionInputValidationError("the session is not waiting on that form")
+        content, status = action.content, InputRequestStatus.answered
+        if action.declined:
+            status = InputRequestStatus.declined
+            reason = content.strip()
+            if not reason:
+                raise SessionInputValidationError("say why you cannot answer")
+            content = json.dumps(
+                {"status": status.value, "reason": reason}, ensure_ascii=False
+            )
+        await self._llms.ensure_configured(execution.tenant_id)
+        if not await self._input_requests.close(
+            request.id, status=status, user_id=caller_id
+        ):
+            raise SessionInputValidationError("this form has already been answered")
+        # Commits the closed request too: the repositories share one database
+        # session, so the answer is queued or the request is still open.
+        await resume_waiting(
+            self._sessions,
+            session_id,
+            SessionInput(
+                kind="tool_result",
+                tool_call_id=action.tool_call_id,
+                content=content,
+                sender_id=caller_id,
+            ),
+            user_id=caller_id,
+        )
+        return await self._session_of(execution_id, session_id)
+
     async def start_consultation(
         self,
         execution_id: str,
@@ -596,22 +718,26 @@ class WorkflowExecutionService:
         *,
         caller: User,
     ) -> ExecutionSession:
-        """Put a question to the agent while a session waits on an approval.
+        """Put a question to the agent while a session waits on someone.
+
+        That is, on an approval, or on the answer to a form addressed to
+        someone.
 
         The waiting session takes no messages, so the question goes to a
         consultation session forked from it: the one still open for that
         session if there is one, a new one otherwise. Its agent starts from
         the waiting session's context, may read the linked knowledge bases and
         the run's own records but call no MCP server tool and change nothing,
-        and its conversation never reaches the run; the decision closes it
-        (:meth:`services.approval.ApprovalService.resolve`). The same
+        and its conversation never reaches the run; the decision
+        (:meth:`services.approval.ApprovalService.resolve`) or the answer
+        (:meth:`send_input`) closes it. The same
         participants who may drive the chat may ask -- the initiator, a
-        designated approver, or a super admin -- and they all share the
-        consultation.
+        designated approver, or a super admin -- as may whoever the form is
+        addressed to, and they all share the consultation.
 
         Args:
             execution_id: Identifier of the WorkflowExecution.
-            session_id: The session waiting on an approval.
+            session_id: The session waiting on someone.
             data: The question.
             caller: The authenticated user asking it.
 
@@ -620,20 +746,23 @@ class WorkflowExecutionService:
 
         Raises:
             NotFoundError: If the execution or the session does not exist.
-            ForbiddenError: If the caller may not drive the run.
+            ForbiddenError: If the caller may neither drive the run nor answer
+                the form it waits on.
             SessionInputValidationError: If the message is blank, or the
-                session is not waiting on an approval.
+                session is not waiting on anyone.
             SessionRunInProgressError: If the consultation already has a turn
                 queued or running.
             LlmNotConfiguredError: If the tenant has no LLM to answer with.
         """
         execution = await self._get(execution_id)
-        await self._access.assert_access(execution_id, execution.initiator_id, caller)
+        await self._access.assert_may_consult(
+            execution_id, execution.initiator_id, caller, session_id
+        )
         await self._llms.ensure_configured(execution.tenant_id)
         parent = await self._session_of(execution_id, session_id)
-        if parent.status is not ExecutionSessionStatus.waiting_for_approval:
+        if parent.status not in CONSULTABLE_STATUSES:
             raise SessionInputValidationError(
-                "the session is not waiting on an approval"
+                "the session is not waiting on an approval or an answer"
             )
         text = data.message.strip()
         if not text:

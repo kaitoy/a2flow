@@ -30,6 +30,7 @@ export const customButton = createComponentImplementation(ButtonApi, ({ props, b
 
   return (
     <Button
+      data-testid="a2ui-button"
       variant={variant}
       onClick={props.action as React.MouseEventHandler<HTMLButtonElement>}
       disabled={props.isValid === false || resolved}

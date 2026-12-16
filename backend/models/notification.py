@@ -16,7 +16,7 @@ notification kind deep-links to, shared by the email dispatcher and the web UI.
 
 ``title`` and ``body`` hold the English text, which is what email carries. The
 web UI translates the fixed wording of each ``type`` itself, filling it from
-``params``; agent-written text (an approval's title and description) and failure
+``params``; agent-written text (an approval's or an input request's title and description) and failure
 reasons have no fixed wording, so they are shown as stored.
 """
 
@@ -43,6 +43,7 @@ class NotificationType(StrEnum):
     workflow_draft_ready = "workflow_draft_ready"
     workflow_generation_failed = "workflow_generation_failed"
     elicitation_request = "elicitation_request"
+    input_request = "input_request"
 
 
 class NotificationUpdate(SQLModel):
@@ -128,6 +129,7 @@ _EXECUTION_KINDS = frozenset(
         NotificationType.approval_request,
         NotificationType.execution_completed,
         NotificationType.elicitation_request,
+        NotificationType.input_request,
     }
 )
 #: Notification kinds that concern a workflow (not a specific run) and deep-link
@@ -146,7 +148,8 @@ def build_notification_link(
     """Resolve the relative in-app path this notification deep-links to.
 
     Run-scoped kinds (``approval_request``, ``execution_completed``,
-    ``elicitation_request``) point at the execution's session chat; workflow-scoped kinds (``workflow_draft_ready``,
+    ``elicitation_request``, ``input_request``) point at the execution's
+    session chat; workflow-scoped kinds (``workflow_draft_ready``,
     ``workflow_generation_failed``) point at the workflow. This is the single
     place that decides the target path; the email dispatcher and the web UI both
     read the ``link`` this produces rather than re-deriving it.

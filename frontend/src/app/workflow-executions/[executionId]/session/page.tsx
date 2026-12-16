@@ -10,7 +10,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Breadcrumbs } from "@/components/admin/breadcrumbs";
 import { AuthProvider } from "@/components/auth/auth-provider";
@@ -18,6 +18,7 @@ import { ChatInput } from "@/components/ChatInput";
 import { ConsultationNotice } from "@/components/ConsultationNotice";
 import { ExecutionSessionTabs, sessionNames } from "@/components/ExecutionSessionTabs";
 import { InitiatorResumeNotice } from "@/components/InitiatorResumeNotice";
+import { InputRequestNotice } from "@/components/InputRequestNotice";
 import { MessageList } from "@/components/MessageList";
 import { AccessDeniedState } from "@/components/ui/access-denied-state";
 import { Button } from "@/components/ui/button";
@@ -27,17 +28,25 @@ import { SidebarDrawer } from "@/components/ui/sidebar-drawer";
 import { WorkflowSessionSkeleton } from "@/components/WorkflowSessionSkeleton";
 import { WorkflowTaskTimeline } from "@/components/WorkflowTaskTimeline";
 import { useExecutionSessionChat } from "@/hooks/useExecutionSessionChat";
+import { useGroupNames, useUserNames } from "@/hooks/useNames";
 import { useSessionSenderRenderer } from "@/hooks/useSessionSenderRenderer";
 import { useT } from "@/i18n/provider";
 import {
   type ExecutionSession,
   getWorkflowExecution,
+  type InputRequest,
   isForbiddenError,
+  listApprovals,
   listExecutionSessions,
+  listInputRequests,
   SUPPRESS_FORBIDDEN_TOAST,
   startSessionConsultation,
+  type User,
   type WorkflowExecution,
 } from "@/lib/api";
+import { isApproverOf } from "@/lib/approval";
+import { isAddressedTo } from "@/lib/input-request";
+import { hasRole, Role } from "@/lib/roles";
 import { clearError } from "@/store/chatSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
@@ -45,31 +54,46 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 const SESSIONS_POLL_MS = 5_000;
 
 /**
- * The run's sessions, re-read every {@link SESSIONS_POLL_MS}, and the one the
- * viewer is looking at — kept in the `?session=` query parameter so a link can
- * open a particular branch. Defaults to the main session.
+ * The run's sessions and its requests for input, re-read every
+ * {@link SESSIONS_POLL_MS}, and the session the viewer is looking at — kept in
+ * the `?session=` query parameter so a link can open a particular branch.
+ * Defaults to the main session. `inputRequests` is null until first read.
+ *
+ * The requests are re-read only when a session's row changed: one is linked to
+ * its form, answered, or cancelled just before its session's own state is
+ * written, so `updatedAt` moves with every such change. Making one moves
+ * nothing, so `reload(true)`, for when a turn has ended, re-reads them anyway.
  */
 function useSessionSelection(execution: WorkflowExecution) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [sessions, setSessions] = useState<ExecutionSession[]>([]);
-  const selected = searchParams.get("session") ?? execution.sessionId;
+  const [inputRequests, setInputRequests] = useState<InputRequest[] | null>(null);
+  const requested = searchParams.get("session");
+  const selected = requested ?? execution.sessionId;
+
+  const readFor = useRef<string | null>(null);
+  const reload = useCallback(
+    async (always = false) => {
+      try {
+        const list = await listExecutionSessions(execution.id);
+        const versions = list.map((s) => `${s.id}:${s.updatedAt}`).join();
+        if (always || versions !== readFor.current) {
+          setInputRequests(await listInputRequests(execution.id));
+          readFor.current = versions;
+        }
+        setSessions(list);
+      } catch (err) {
+        console.error("failed to list sessions", err);
+      }
+    },
+    [execution.id]
+  );
 
   useEffect(() => {
-    let active = true;
-    const load = () =>
-      listExecutionSessions(execution.id)
-        .then((list) => {
-          if (active) setSessions(list);
-        })
-        .catch((err: unknown) => console.error("failed to list sessions", err));
-    void load();
-    const id = setInterval(load, SESSIONS_POLL_MS);
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
-  }, [execution.id]);
+    const id = setInterval(() => void reload(), SESSIONS_POLL_MS);
+    return () => clearInterval(id);
+  }, [reload]);
 
   const select = useCallback(
     (sessionId: string) => {
@@ -83,7 +107,41 @@ function useSessionSelection(execution: WorkflowExecution) {
   const add = useCallback((session: ExecutionSession) => {
     setSessions((list) => [...list.filter((s) => s.id !== session.id), session]);
   }, []);
-  return { sessions, selected, select, add };
+  return { sessions, inputRequests, requested, selected, select, add, reload };
+}
+
+/**
+ * Whether an approval of the run is addressed to the viewer, which lets them
+ * drive its chat -- unlike the `approver` role alone. False until known.
+ *
+ * @param executionId - The run.
+ * @param viewer - The signed-in user.
+ * @param inputRequests - The run's requests for input. Read again with them,
+ *   since the turn that changed them may have asked for an approval too; null
+ *   to not look at all.
+ */
+function useApprovesRun(
+  executionId: string,
+  viewer: User | null,
+  inputRequests: InputRequest[] | null
+): boolean {
+  const [approves, setApproves] = useState(false);
+  useEffect(() => {
+    if (!viewer || !inputRequests) return;
+    let active = true;
+    listApprovals({
+      limit: 1000,
+      filters: [{ field: "workflowExecutionId", op: "eq", value: executionId }],
+    })
+      .then((approvals) => {
+        if (active) setApproves(approvals.some((a) => isApproverOf(a, viewer)));
+      })
+      .catch((err: unknown) => console.error("failed to list the run's approvals", err));
+    return () => {
+      active = false;
+    };
+  }, [executionId, viewer, inputRequests]);
+  return approves;
 }
 
 /** Renders the chat UI for an already-loaded WorkflowExecution, including the task timeline and message list. */
@@ -91,7 +149,8 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
   const t = useT();
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector((s) => s.auth.user);
-  const { sessions, selected, select, add } = useSessionSelection(execution);
+  const { sessions, inputRequests, requested, selected, select, add, reload } =
+    useSessionSelection(execution);
   const {
     messages,
     isRunning,
@@ -101,6 +160,7 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
     suggestions,
     sendMessage,
     sendA2uiAction,
+    declineForm,
     messageSenders,
     senderUsers,
     locallySentMessageIds,
@@ -108,6 +168,11 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
     tasks,
     forbidden: chatForbidden,
   } = useExecutionSessionChat(execution.id, selected, execution.initiatorId);
+  // A turn starting or ending changes what the sessions wait on: read it then,
+  // rather than on the next poll, so a form is never offered to the wrong person.
+  useEffect(() => {
+    void reload(!isRunning);
+  }, [isRunning, reload]);
   const [timelineCollapsed, setTimelineCollapsed] = useState(false);
   const [timelineDrawerOpen, setTimelineDrawerOpen] = useState(false);
   // Focus state shared by the timeline and chat: a hovered entry wins over the
@@ -168,20 +233,57 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
     currentUser,
   });
 
+  // The form the selected session waits on, when it is addressed to someone. The
+  // server links the two (`toolCallId`) a moment after the turn's stream ends:
+  // until then the request alone says the form is not the initiator's.
+  const openRequests = (inputRequests ?? []).filter((r) => r.status === "pending");
+  const request = openRequests.find((r) => r.sessionId === selected);
+  const userNames = useUserNames([request?.assignee]);
+  const groupNames = useGroupNames([request?.assigneeGroupId]);
+  const recipientId = request?.assignee ?? request?.assigneeGroupId ?? "";
+  const recipient = userNames.get(recipientId) ?? groupNames.get(recipientId) ?? recipientId;
+
   // An approver shares the chat but only their approval is theirs to act on;
-  // the forms the agent renders for the other steps belong to the initiator.
-  // The backend rejects anyone else's submission, so this only keeps the UI honest.
-  const canActOnSurfaces = currentUser?.id === execution.initiatorId;
+  // the forms the agent renders belong to the initiator, or to whoever the form
+  // is addressed to. The backend rejects anyone else's submission, so this only
+  // keeps the UI honest. Nobody's, until it is known which.
+  const isInitiator = currentUser?.id === execution.initiatorId;
+  const canActOnSurfaces =
+    inputRequests !== null && (request ? isAddressedTo(request, currentUser) : isInitiator);
+  let waitingNote = t("app.waitingForTheInitiatorToRespond");
+  if (inputRequests === null) waitingNote = t("common.loading");
+  else if (request) waitingNote = t("app.waitingForRecipientToRespond", { recipient });
+
+  // Someone who was only asked for input reads the chat, and may ask about the
+  // request while it is open -- from its session or in its consultation -- but
+  // not drive the run. An approver of this run may, whatever they were asked.
+  const wasAsked =
+    !isInitiator &&
+    !hasRole(currentUser, Role.SUPER_ADMIN) &&
+    (inputRequests ?? []).some((r) => isAddressedTo(r, currentUser));
+  const approvesRun = useApprovesRun(execution.id, currentUser, wasAsked ? inputRequests : null);
+  const isGuest = wasAsked && !approvesRun;
+  const readOnly =
+    isGuest &&
+    !openRequests.some((r) => r.sessionId === viewedSessionId && isAddressedTo(r, currentUser));
+
+  // A notification links to the run, not to the branch that asks: open that one.
+  const routedToRequest = useRef(false);
+  useEffect(() => {
+    if (routedToRequest.current || inputRequests === null || !currentUser) return;
+    routedToRequest.current = true;
+    const mine = inputRequests.find((r) => r.status === "pending" && isAddressedTo(r, currentUser));
+    if (!requested && mine && mine.sessionId !== selected) select(mine.sessionId);
+  }, [inputRequests, currentUser, requested, selected, select]);
 
   // The selected session, while it holds a task back for its initiator.
-  const waitingForInitiator = sessions.find(
-    (s) => s.id === selected && s.status === "waiting_for_initiator"
-  );
-  // While the selected session waits on an approval it takes no messages: a
-  // question opens (or continues) its consultation, shown in a tab of its own.
-  const awaitingApproval = sessions.some(
-    (s) => s.id === selected && s.status === "waiting_for_approval"
-  );
+  const waitingForInitiator =
+    viewedSession?.status === "waiting_for_initiator" ? viewedSession : undefined;
+  // While the selected session waits on an approval or someone's answer it takes
+  // no messages: a question opens (or continues) its consultation, shown in a
+  // tab of its own.
+  const awaitingApproval = viewedSession?.status === "waiting_for_approval";
+  const asksInConsultation = awaitingApproval || request != null;
   const askInConsultation = useCallback(
     async (message: string) => {
       try {
@@ -278,26 +380,34 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
           onHoverTask={setHoveredTaskId}
           onAction={sendA2uiAction}
           pendingRenderCalls={pendingRenderCalls}
-          canActOnSurfaces={canActOnSurfaces}
+          surfaceLockedNote={canActOnSurfaces ? undefined : waitingNote}
         />
         {waitingForInitiator && !isRunning && (
-          <div className="shrink-0 mx-4 mb-2">
-            <InitiatorResumeNotice
-              taskTitle={tasksById.get(waitingForInitiator.initiatorTaskId ?? "")?.title ?? null}
-              canResume={canActOnSurfaces}
-              onSend={sendMessage}
-            />
-          </div>
+          <InitiatorResumeNotice
+            taskTitle={tasksById.get(waitingForInitiator.initiatorTaskId ?? "")?.title ?? null}
+            canResume={isInitiator}
+            onSend={sendMessage}
+          />
         )}
-        {awaitingApproval && !isRunning && (
-          <div className="shrink-0 mx-4 mb-2">
-            <ConsultationNotice />
-          </div>
+        {awaitingApproval && !isRunning && !readOnly && <ConsultationNotice />}
+        {request?.toolCallId && !isRunning && !readOnly && (
+          <InputRequestNotice
+            key={request.id}
+            title={request.title}
+            recipient={recipient}
+            canAnswer={canActOnSurfaces}
+            onDecline={(reason) => void declineForm(request.toolCallId ?? "", reason)}
+          />
+        )}
+        {readOnly && (
+          <p className="shrink-0 mx-4 mb-2 text-sm text-on-surface-variant">
+            {t("app.youCanReadThisRunButNot")}
+          </p>
         )}
         <ChatInput
-          onSend={awaitingApproval ? askInConsultation : sendMessage}
-          disabled={isRunning}
-          allowAttachments={!awaitingApproval}
+          onSend={asksInConsultation ? askInConsultation : sendMessage}
+          disabled={isRunning || readOnly}
+          allowAttachments={!asksInConsultation && !isGuest}
           suggestions={suggestions}
         />
       </div>

@@ -26,6 +26,10 @@ from repositories.impersonation_event import (
     ImpersonationEventRepository,
     SqlImpersonationEventRepository,
 )
+from repositories.input_request import (
+    InputRequestRepository,
+    SqlInputRequestRepository,
+)
 from repositories.knowledge import (
     KnowledgeBaseRepository,
     SqlKnowledgeBaseRepository,
@@ -520,6 +524,18 @@ def get_mcp_elicitation_repository(
 
 MCPElicitationRepositoryDep = Annotated[
     MCPElicitationRepository, Depends(get_mcp_elicitation_repository)
+]
+
+
+def get_input_request_repository(
+    db: DBSessionDep, tenant_id: CurrentTenantScopeDep
+) -> InputRequestRepository:
+    """Create an InputRequestRepository backed by the current database session."""
+    return SqlInputRequestRepository(db, tenant_id=tenant_id)
+
+
+InputRequestRepositoryDep = Annotated[
+    InputRequestRepository, Depends(get_input_request_repository)
 ]
 
 

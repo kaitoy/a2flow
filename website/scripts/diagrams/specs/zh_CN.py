@@ -112,12 +112,12 @@ SPECS["guides/approvals-sequence"] = head(
 # ---------------------------------------------------------------- guides/notifications-routing
 SPECS["guides/notifications-routing"] = head(
     "Where a notification goes", "通知的去向",
-    "Flowchart showing a workflow event routing to the one concerned user, or every eligible approver-group member, and fanning out to the bell, the Notifications page, and email if it is enabled.",
-    "流程图：工作流事件被路由到相关的那一位用户，或审批组中每位符合条件的成员，再分发到铃铛、通知页面，以及（如已启用）电子邮件。",
+    "Flowchart showing a workflow event routing to the one concerned user, or every member of the group asked who may act, and fanning out to the bell, the Notifications page, and email if it is enabled.",
+    "流程图：工作流事件被路由到相关的那一位用户，或被请求的用户组中每位可以处理的成员，再分发到铃铛、通知页面，以及（如已启用）电子邮件。",
 ) + [
     label("Workflow event", "工作流事件"),
     label("Concerned user(s)", "相关用户"),
-    label("or approver group", "或审批组"),
+    label("or the group asked", "或被请求的用户组"),
     label("Bell", "铃铛"),
     label("unread notifications", "未读通知"),
     label("Notifications page", "通知页面"),
@@ -321,8 +321,8 @@ SPECS["concepts/authorization-effective-roles"] = head(
 # ---------------------------------------------------------------- concepts/authorization-session-matrix
 SPECS["concepts/authorization-session-matrix"] = head(
     "Who can reach which session", "谁可以进入哪个会话",
-    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin holding read-only access to the Workflow session.",
-    "访问矩阵，显示开发人员、工作流的创建者和超级管理员可以进入设计会话，审阅者对其拥有只读访问权限；运行的发起人、指定审批人和超级管理员可以进入工作流会话，管理员对工作流会话拥有只读访问权限。",
+    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.",
+    "访问矩阵，显示开发人员、工作流的创建者和超级管理员可以进入设计会话，审阅者对其拥有只读访问权限；运行的发起人、指定审批人和超级管理员可以进入工作流会话，管理员和被请求输入的人对工作流会话拥有只读访问权限。",
 ) + [
     label("Session", "会话"),
     label("vs. actor", "vs. 操作者"),
@@ -335,6 +335,9 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("started the run", "启动此次运行"),
     label("Approver", "审批人"),
     label("designated for it", "为其指定"),
+    label("Asked for input", "被请求输入者"),
+    label("named in a request", "请求的对象"),
+    label("answers its form", "回答表单"),
     label("Admin", "管理员"),
     label("tenant admin", "租户管理员"),
     label("Super Admin", "超级管理员"),
@@ -342,8 +345,8 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("Design session", "设计会话"),
     label("Workflow session", "工作流会话"),
     (">Yes</text>", ">完全访问</text>", 6),
-    (">No access</text>", ">无权访问</text>", 7),
-    (">Read only</text>", ">只读</text>", 3),
+    (">No access</text>", ">无权访问</text>", 8),
+    (">Read only</text>", ">只读</text>", 4),
     (">can't drive it</text>", ">无法操作</text>", 2),
     label("LEGEND", "图例"),
     label("Full access", "完全访问"),

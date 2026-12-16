@@ -10,6 +10,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure.locks import advisory_lock
 from models.approval import Approval
+from models.input_request import InputRequest
 from models.tag import WorkflowExecutionTag
 from models.workflow_execution import (
     WorkflowExecution,
@@ -19,6 +20,7 @@ from models.workflow_execution import (
 from repositories._integrity import commit_or_translate_user_fk
 from repositories._scoped import TenantScopedRepository
 from repositories.exceptions import NotFoundError
+from repositories.input_request import addressed_to
 from repositories.query import (
     ColumnOverride,
     FilterSpec,
@@ -203,9 +205,10 @@ class SqlWorkflowExecutionRepository(TenantScopedRepository[WorkflowExecution]):
             sort: Sort specifications; defaults to ``created_at`` descending.
             filters: Filter specifications applied as a conjunction.
             visible_to_user_id: If given, restricts results to executions this
-                user initiated or is a designated approver of (any approval
-                status); ``None`` (the default) returns every execution in the
-                tenant, unscoped.
+                user initiated, is a designated approver of (any approval
+                status), or was asked for input by
+                (:func:`repositories.input_request.addressed_to`); ``None``
+                (the default) returns every execution in the tenant, unscoped.
             visible_to_group_ids: The groups the caller counts as an eligible
                 approver for, already role-filtered by
                 :class:`services.approver_groups.ApproverGroupResolver`. An
@@ -221,9 +224,9 @@ class SqlWorkflowExecutionRepository(TenantScopedRepository[WorkflowExecution]):
         stmt = select(WorkflowExecution)
         stmt = self._scoped(stmt)
         if visible_to_user_id is not None:
-            addressed_to = [col(Approval.approver) == visible_to_user_id]
+            approver_of = [col(Approval.approver) == visible_to_user_id]
             if visible_to_group_ids:
-                addressed_to.append(
+                approver_of.append(
                     col(Approval.approver_group_id).in_(list(visible_to_group_ids))
                 )
             stmt = stmt.where(
@@ -231,8 +234,14 @@ class SqlWorkflowExecutionRepository(TenantScopedRepository[WorkflowExecution]):
                     col(WorkflowExecution.initiator_id) == visible_to_user_id,
                     col(WorkflowExecution.id).in_(
                         select(Approval.workflow_execution_id).where(
-                            or_(*addressed_to),
+                            or_(*approver_of),
                             Approval.tenant_id == self._tenant_id,
+                        )
+                    ),
+                    col(WorkflowExecution.id).in_(
+                        select(InputRequest.workflow_execution_id).where(
+                            addressed_to(visible_to_user_id),
+                            col(InputRequest.tenant_id) == self._tenant_id,
                         )
                     ),
                 )

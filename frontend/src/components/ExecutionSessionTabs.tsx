@@ -12,6 +12,7 @@ const STATUS_LABEL: Record<string, MessageKey> = {
   running: "session.status.running",
   waiting_for_input: "session.status.waiting_for_input",
   waiting_for_approval: "session.status.waiting_for_approval",
+  waiting_for_answer: "session.status.waiting_for_answer",
   waiting_for_initiator: "session.status.waiting_for_initiator",
   scheduled: "session.status.scheduled",
   idle: "session.status.idle",
@@ -77,7 +78,7 @@ export interface ExecutionSessionTabsProps {
  * Switches the workflow session view between the ADK sessions a run is worked
  * in: the main session, the branch sessions forked when its task graph
  * branched, and the consultations opened to ask questions while a session waited
- * on an approval, each with its status — so a viewer can see which branch is
+ * on an approval or on someone's answer, each with its status — so a viewer can see which branch is
  * waiting on them and open it to answer.
  *
  * Renders nothing while the run has only its main session: there is nothing to

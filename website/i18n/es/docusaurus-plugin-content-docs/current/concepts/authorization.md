@@ -65,10 +65,10 @@ Como las lecturas siguen abiertas, una página de detalle puede abrirla alguien 
 A2Flow tiene dos tipos de chat, y se controlan de dos formas distintas:
 
 - Una **sesión de diseño** es el chat en el que se diseña un flujo de trabajo. El acceso lo decide el **rol**: diseñar es trabajo de desarrollo, así que los Desarrolladores del tenant la comparten y pueden dirigirla; los Revisores también pueden leerla, para revisar el diseño antes de publicarlo, pero no dirigirla.
-- Una **sesión del flujo de trabajo** es el chat en el que transcurre una ejecución. El acceso lo decide la **participación**: la comparten quien inició la ejecución y las personas a las que se pide aprobar algo en ella, sean cuales sean sus roles.
+- Una **sesión del flujo de trabajo** es el chat en el que transcurre una ejecución. El acceso lo decide la **participación**: la comparten quien inició la ejecución y las personas a las que se pide aprobar algo en ella, sean cuales sean sus roles. Quien recibe en ella una solicitud de entrada puede leerla.
 
-![Matriz de acceso que muestra que los Desarrolladores, el creador del flujo de trabajo y el Superadministrador acceden a una sesión de diseño, con acceso de solo lectura para los Revisores, mientras que el iniciador de la ejecución, sus aprobadores designados y el Superadministrador acceden a una sesión del flujo de trabajo, con acceso de solo lectura para el Administrador.](./img/authorization-session-matrix.svg#gh-light-mode-only)
-![Matriz de acceso que muestra que los Desarrolladores, el creador del flujo de trabajo y el Superadministrador acceden a una sesión de diseño, con acceso de solo lectura para los Revisores, mientras que el iniciador de la ejecución, sus aprobadores designados y el Superadministrador acceden a una sesión del flujo de trabajo, con acceso de solo lectura para el Administrador.](./img/authorization-session-matrix-dark.svg#gh-dark-mode-only)
+![Matriz de acceso que muestra que los Desarrolladores, el creador del flujo de trabajo y el Superadministrador acceden a una sesión de diseño, con acceso de solo lectura para los Revisores, mientras que el iniciador de la ejecución, sus aprobadores designados y el Superadministrador acceden a una sesión del flujo de trabajo, con acceso de solo lectura para el Administrador y para quien recibe una solicitud de entrada.](./img/authorization-session-matrix.svg#gh-light-mode-only)
+![Matriz de acceso que muestra que los Desarrolladores, el creador del flujo de trabajo y el Superadministrador acceden a una sesión de diseño, con acceso de solo lectura para los Revisores, mientras que el iniciador de la ejecución, sus aprobadores designados y el Superadministrador acceden a una sesión del flujo de trabajo, con acceso de solo lectura para el Administrador y para quien recibe una solicitud de entrada.](./img/authorization-session-matrix-dark.svg#gh-dark-mode-only)
 
 ### Sesión de diseño {#design-session-access}
 
@@ -86,18 +86,19 @@ Admitir expresamente al creador significa que nadie se queda fuera de un chat qu
 
 ### La ejecución del flujo de trabajo y su sesión {#workflow-execution-access}
 
-Además de los roles, cada operación sobre una ejecución requiere que quien llama sea el **iniciador** de la ejecución (el usuario que ejecutó el flujo de trabajo) o un **aprobador designado de una de sus aprobaciones**: el usuario nombrado o un miembro con `approver` de un grupo al que se dirija una (consulta [Aprobación humana](../guides/approvals.md#human-approval)). Así se conserva el diseño de aprobador compartido (el aprobador se une al chat del iniciador) y se mantiene fuera a terceros. La lectura es más amplia, y las operaciones que actúan, más estrictas:
+Además de los roles, cada operación sobre una ejecución requiere que quien llama sea el **iniciador** de la ejecución (el usuario que ejecutó el flujo de trabajo) o un **aprobador designado de una de sus aprobaciones**: el usuario nombrado o un miembro con `approver` de un grupo al que se dirija una (consulta [Aprobación humana](../guides/approvals.md#human-approval)). Así se conserva el diseño de aprobador compartido (el aprobador se une al chat del iniciador) y se mantiene fuera a terceros. A quien la ejecución [pidió información](../guides/workflow-executions.md#input-requests) le corresponde la parte más reducida: leer y responder. La lectura es más amplia, y las operaciones que actúan, más estrictas:
 
-| Operación | Endpoint | Iniciador | Aprobador designado | Administrador (mismo tenant) | Superadministrador |
-|---|---|---|---|---|---|
-| Leer la ejecución | `GET /workflow-executions/{id}` | ✅ | ✅ | ✅ | ✅ |
-| Listar o abrir sus tareas | `GET .../workflow-tasks` | ✅ | ✅ | ✅ | ✅ |
-| Leer el historial de la sesión del flujo de trabajo | `GET .../messages` | ✅ | ✅ | ✅ | ✅ |
-| Dirigir su agente | `POST .../agent` | ✅ | ✅ | ❌ | ✅ |
-| Cambiar el **estado** de una tarea (a mano o a través del agente) | `PATCH /workflow-tasks/{id}` | ✅ | Solo en una tarea cubierta por una aprobación dirigida a esa persona | ❌ | Solo en una tarea que ninguna aprobación cubra |
-| Hacer que el agente **solicite una aprobación** | — | ✅ | ❌ | ❌ | ✅ |
-| Resolver una aprobación | `PATCH /approvals/{id}` | ❌ | Solo el aprobador de esa aprobación | ❌ | ❌ |
-| Eliminar la ejecución | `DELETE /workflow-executions/{id}` | Solo si es Administrador | Solo si es Administrador | ✅ | ✅ |
+| Operación | Endpoint | Iniciador | Aprobador designado | Con solicitud de entrada | Administrador (mismo tenant) | Superadministrador |
+|---|---|---|---|---|---|---|
+| Leer la ejecución | `GET /workflow-executions/{id}` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Listar o abrir sus tareas | `GET .../workflow-tasks` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Leer el historial de la sesión del flujo de trabajo | `GET .../messages` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Dirigir su agente | `POST .../agent` | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Responder a un formulario dirigido a alguien | `POST .../input` | ❌ | ❌ | Solo el formulario dirigido a esa persona | ❌ | ❌ |
+| Cambiar el **estado** de una tarea (a mano o a través del agente) | `PATCH /workflow-tasks/{id}` | ✅ | Solo en una tarea cubierta por una aprobación dirigida a esa persona | ❌ | ❌ | Solo en una tarea que ninguna aprobación cubra |
+| Hacer que el agente **solicite una aprobación** o **información** | — | ✅ | ❌ | ❌ | ❌ | ✅ |
+| Resolver una aprobación | `PATCH /approvals/{id}` | ❌ | Solo el aprobador de esa aprobación | ❌ | ❌ | ❌ |
+| Eliminar la ejecución | `DELETE /workflow-executions/{id}` | Solo si es Administrador | Solo si es Administrador | Solo si es Administrador | ✅ | ✅ |
 
 Quien quede fuera de esas columnas recibe HTTP 403. La misma lista `GET /approvals` muestra a un Administrador todas las aprobaciones del tenant, en línea con la fila de lectura anterior.
 
@@ -107,7 +108,7 @@ La **lista de tareas de una ejecución queda fijada al ejecutar el flujo de trab
 
 La fila de estado y la de resolución son las **excepciones de la capa de propiedad a la omisión del Superadministrador** anunciadas al principio de esta página: solo el aprobador designado puede resolver una aprobación, y el estado de una tarea solo pueden cambiarlo el iniciador o un aprobador al que se dirija una aprobación **que cubra esa tarea**; no basta con ser aprobador de la ejecución y, una vez que una aprobación cubre la tarea, tampoco puede hacerlo un Superadministrador ni un Administrador. Un aprobador solo puede hacer avanzar una tarea dentro del alcance de lo que se le pidió aprobar, es decir, la tarea que nombra la aprobación y los pasos siguientes hasta la próxima aprobación; eso permite que una decisión reanude la ejecución sin que un aprobador impulse pasos ajenos. De lo contrario, pasar una tarea directamente a `completado` permitiría a cualquiera sustituir al destinatario (consulta [Aprobación humana](../guides/approvals.md#human-approval)). La regla es la misma tanto si el cambio se hace a mano como si se le pide al agente de ejecución en el chat de la sesión del flujo de trabajo: el agente rechaza un cambio de estado que quien lo dirige no podría hacer directamente.
 
-La fila de la solicitud cierra el hueco equivalente al otro lado de la decisión. El agente solo pide una aprobación mientras quien dirige el chat es el iniciador de la ejecución o un Superadministrador; cuando lo dirige un aprobador, se niega a abrir una solicitud. Así, un aprobador nunca puede dirigirse una solicitud a sí mismo, sustituir la que otra persona debía decidir y luego aprobarla. La propia decisión reanuda la ejecución en nombre del iniciador, de modo que la aprobación que necesiten los pasos siguientes se sigue solicitando como siempre.
+La fila de la solicitud cierra el hueco equivalente al otro lado de la decisión. El agente solo pide una aprobación mientras quien dirige el chat es el iniciador de la ejecución o un Superadministrador; cuando lo dirige un aprobador, se niega a abrir una solicitud. Así, un aprobador nunca puede dirigirse una solicitud a sí mismo, sustituir la que otra persona debía decidir y luego aprobarla. La propia decisión reanuda la ejecución en nombre del iniciador, de modo que la aprobación que necesiten los pasos siguientes se sigue solicitando como siempre. Pedir información a alguien sigue la misma regla, porque le abre el chat.
 
 **Eliminar** una ejecución tiene la forma contraria: es un simple control por rol, sin ningún componente de propiedad, de modo que un Administrador puede eliminar cualquier ejecución del tenant, mientras que un iniciador que no sea Administrador no puede eliminar la suya. Al eliminarla se eliminan también las tareas de la ejecución y su sesión del flujo de trabajo.
 

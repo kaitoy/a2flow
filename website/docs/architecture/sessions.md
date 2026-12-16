@@ -11,7 +11,7 @@ A session is a chat several parties share: the agent, the person who opened it, 
 
 | Session | Shared by | Everyone else |
 |---|---|---|
-| **Workflow session** | The run's initiator, and the designated approver of any of its [approvals](./approvals.md) | An Admin of the tenant sees it read-only; nobody else has access |
+| **Workflow session** | The run's initiator, and the designated approver of any of its [approvals](./approvals.md) | An Admin of the tenant, and anyone the run [asked for input](../guides/workflow-executions.md#input-requests), sees it read-only; nobody else has access |
 | **Design session** | Every Developer in the tenant, plus Super Admins and the workflow's creator | No access |
 
 An approval addressed to a group brings in every member holding `approver`, so the chat follows the group's membership — deciding is what that access exists to enable. Because several people post into one conversation, every message carries a **sender avatar**, and each participant sees every reply as it is written, without reloading.
@@ -23,7 +23,7 @@ An approval addressed to a group brings in every member holding `approver`, so t
 
 The backend bridges the AG-UI protocol to the agent: it translates events both ways, keeps the conversation in step, and streams events back to the browser as they arrive, so text appears incrementally rather than in one block at the end. Conversation state is kept under the chat's id, so reopening it continues where it left off.
 
-Neither kind of session needs anyone's chat to be open: every one of their turns is run by A2Flow itself. In a workflow session that is the run's **kickoff**, as soon as the run is created; the turn that **resumes** it once an [approval](../guides/approvals.md) is decided; and the turn that resumes it once the time a task [had to wait for](../guides/workflows.md#how-the-agent-works-through-the-tasks) has come. In a design session it is the **generation** that writes the first draft, as soon as the workflow is generated. In both, it is also the turn that answers whatever a participant sends. The chat only hands A2Flow the message and shows the turn as it runs, to everyone watching, on whichever server it runs — closing the chat or reloading the page does not stop a turn, and reopening it picks the turn up where it is.
+Neither kind of session needs anyone's chat to be open: every one of their turns is run by A2Flow itself. In a workflow session that is the run's **kickoff**, as soon as the run is created; the turn that **resumes** it once an [approval](../guides/approvals.md) is decided or a form addressed to someone is answered; and the turn that resumes it once the time a task [had to wait for](../guides/workflows.md#how-the-agent-works-through-the-tasks) has come. In a design session it is the **generation** that writes the first draft, as soon as the workflow is generated. In both, it is also the turn that answers whatever a participant sends. The chat only hands A2Flow the message and shows the turn as it runs, to everyone watching, on whichever server it runs — closing the chat or reloading the page does not stop a turn, and reopening it picks the turn up where it is.
 
 ## Interactive surfaces
 

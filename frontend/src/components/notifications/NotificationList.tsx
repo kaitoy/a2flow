@@ -35,6 +35,7 @@ const TYPE_OPTIONS = [
   { value: "workflow_draft_ready", label: "notifications.type.workflow_draft_ready" },
   { value: "workflow_generation_failed", label: "notifications.type.workflow_generation_failed" },
   { value: "elicitation_request", label: "notifications.type.elicitation_request" },
+  { value: "input_request", label: "notifications.type.input_request" },
 ];
 
 /** Yes/No options for the Read column's boolean `eq` filter. */

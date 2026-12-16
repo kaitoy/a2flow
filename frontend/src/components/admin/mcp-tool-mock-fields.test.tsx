@@ -84,6 +84,13 @@ describe("toMcpToolMockBody", () => {
     expect(body.toolName).toBe("request_approval");
   });
 
+  it("keeps the other built-in tool when it is the one picked", () => {
+    const body = toMcpToolMockBody(
+      values({ name: "m", target: "builtin", toolName: "request_input" })
+    );
+    expect(body.toolName).toBe("request_input");
+  });
+
   it("sends a blank description as null rather than an empty string", () => {
     const body = toMcpToolMockBody(values({ name: "m", target: "builtin" }));
     expect(body.description).toBeNull();

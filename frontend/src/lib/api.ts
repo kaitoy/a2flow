@@ -27,6 +27,7 @@ import type {
   FailedTaskEntry,
   GenerateWorkflowRequest,
   ImpersonationEventRead,
+  InputRequest as InputRequestModel,
   KnowledgeBaseCreate,
   KnowledgeBaseRead as KnowledgeBaseModel,
   KnowledgeBaseUpdate,
@@ -436,6 +437,9 @@ export type WorkflowVersion = WithAudit<WorkflowVersionModel>;
  * branch session forked from one when the task graph branched.
  */
 export type ExecutionSession = WithAudit<ExecutionSessionModel>;
+
+/** A form a run addressed to a user or a group instead of to its initiator. */
+export type InputRequest = WithAudit<InputRequestModel>;
 export type WorkflowTaskTemplate = WithAudit<WorkflowTaskTemplateModel>;
 export type Session = SessionModel;
 /** One file attached to a workflow session, by a participant or by the agent. */
@@ -1877,12 +1881,14 @@ export async function getDesignSessionHistory(
 
 /**
  * What a person sends to a workflow session: a chat message, or the answer to a
- * form the agent rendered. The server runs the turn; it reaches the chat
- * through the session's stream.
+ * form the agent rendered. Whoever a form is addressed to
+ * ({@link listInputRequests}) may set `declined` instead of answering, with the
+ * reason as `content`. The server runs the turn; it reaches the chat through
+ * the session's stream.
  */
 export type SessionInput =
   | { message: string }
-  | { a2uiAction: { toolCallId: string; content: string } };
+  | { a2uiAction: { toolCallId: string; content: string; declined?: boolean } };
 
 /**
  * Queue input for a workflow session's next turn.
@@ -1928,14 +1934,14 @@ export async function sendDesignSessionInput(
 }
 
 /**
- * Ask the agent a question while a workflow session waits on an approval.
+ * Ask the agent a question while a workflow session waits on an approval, or on
+ * the answer to a form addressed to someone.
  *
  * The waiting session takes no messages, so the question goes to its
  * consultation — a side session forked from it, created on the first question
- * and shared by the run's participants until the approval is decided. Returns
+ * and shared by the run's participants until the wait is over. Returns
  * that session; later messages go to it through {@link sendSessionInput}.
- * Fails with 422 `INVALID_SESSION_INPUT` when the session is not waiting on an
- * approval.
+ * Fails with 422 `INVALID_SESSION_INPUT` when the session is waiting on neither.
  */
 export async function startSessionConsultation(
   executionId: string,
@@ -2218,6 +2224,23 @@ export async function listExecutionSessions(
     }),
     options
   ) as Promise<ExecutionSession[]>;
+}
+
+/**
+ * List the requests for input a run made, oldest first: the forms addressed to
+ * someone other than its initiator, each naming the `render_a2ui` call it is
+ * answered on (`toolCallId`).
+ */
+export async function listInputRequests(
+  workflowExecutionId: string,
+  options?: CallOptions
+): Promise<InputRequest[]> {
+  return unwrap(
+    sdk.listWorkflowExecutionInputRequestsApiV1WorkflowExecutionsExecutionIdInputRequestsGet({
+      path: { execution_id: workflowExecutionId },
+    }),
+    options
+  ) as Promise<InputRequest[]>;
 }
 
 /**

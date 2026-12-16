@@ -7,10 +7,11 @@ are forked from an existing one (``parent_id``) so independent branches can be
 worked in parallel; each is its own ADK session and its own row.
 
 A third kind, the **consultation session**, is forked from a session paused on
-an approval, so the run's participants can put questions to the agent -- and
-to each other -- before the decision is made, while the paused session itself
-takes no messages. It is never assigned a task, may not change one, and is
-closed (``done``) once the approval it was opened for is decided
+an approval or on a form addressed to someone else
+(:mod:`models.input_request`), so the people involved can put questions to the
+agent -- and to each other -- before the decision or the answer is given, while
+the paused session itself takes no messages. It is never assigned a task, may
+not change one, and is closed (``done``) once what it was opened for is settled
 (:attr:`ExecutionSession.kind`).
 
 Which session works a task is recorded on the task itself
@@ -56,6 +57,10 @@ class ExecutionSessionStatus(StrEnum):
     waiting_for_approval = "waiting_for_approval"
     """Paused on an approval (``render_approval``) someone has to decide."""
 
+    waiting_for_answer = "waiting_for_answer"
+    """Paused on a form addressed to someone other than the run's initiator
+    (:class:`models.input_request.InputRequest`)."""
+
     waiting_for_initiator = "waiting_for_initiator"
     """Paused before a task whose tool asks its initiator questions mid-call
     (``initiator_task_id``), until the initiator resumes it from the chat."""
@@ -73,6 +78,16 @@ class ExecutionSessionStatus(StrEnum):
     """Its last turn failed; the next input queues it again."""
 
 
+#: The states in which a session waits on one person and takes no messages, so
+#: the run's participants may open a consultation from it instead.
+CONSULTABLE_STATUSES = frozenset(
+    {
+        ExecutionSessionStatus.waiting_for_approval,
+        ExecutionSessionStatus.waiting_for_answer,
+    }
+)
+
+
 class ExecutionSessionKind(StrEnum):
     """What an ExecutionSession is for, declared in sort order."""
 
@@ -80,9 +95,9 @@ class ExecutionSessionKind(StrEnum):
     """Works the run's tasks: the main session, or a branch forked from one."""
 
     consultation = "consultation"
-    """A side conversation forked from a session paused on an approval, for
-    questions before the decision. Works no task, changes none, feeds nothing
-    back into the run, and closes once that approval is decided."""
+    """A side conversation forked from a session paused on an approval or on an
+    addressed form, for questions before it is settled. Works no task, changes
+    none, feeds nothing back into the run, and closes once it is settled."""
 
     design = "design"
     """A workflow's design session, where its task templates are designed.
@@ -230,12 +245,16 @@ class A2uiActionInput(SQLModel):
     Attributes:
         tool_call_id: The paused ``render_a2ui`` call the form came from.
         content: The tool result: the action taken and the values entered, as
-            the frontend formats them.
+            the frontend formats them. When ``declined``, the reason instead.
+        declined: Whether the person the form is addressed to says they cannot
+            answer it. Only a form addressed to someone
+            (:mod:`models.input_request`) can be declined.
     """
 
     model_config = _alias_config
     tool_call_id: str = Field(min_length=1)
     content: str = Field(max_length=100_000)
+    declined: bool = False
 
 
 class SessionInputCreate(SQLModel):
@@ -259,7 +278,7 @@ class SessionInputCreate(SQLModel):
 
 
 class ConsultationCreate(SQLModel):
-    """The first message of a consultation opened on a session awaiting approval."""
+    """The first message of a consultation opened on a session waiting on someone."""
 
     model_config = _alias_config
     message: str = Field(min_length=1, max_length=100_000)

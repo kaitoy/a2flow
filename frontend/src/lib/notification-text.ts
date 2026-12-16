@@ -12,7 +12,8 @@ export interface NotificationText {
  * Translate the fixed wording of a notification's type, filling it from `params`.
  *
  * The backend stores English, which email carries. What has no fixed wording stays
- * as stored: an approval's agent-written title and description, a failure reason.
+ * as stored: an approval's or an input request's agent-written title and
+ * description, a failure reason.
  * A notification written before `params` existed has no values to fill, so wording
  * that needs one stays as stored too.
  *

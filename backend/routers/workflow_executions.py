@@ -52,6 +52,7 @@ from models.execution_session import (
     SessionHistory,
     SessionInputCreate,
 )
+from models.input_request import InputRequest
 from models.mcp_elicitation import MCPElicitation, MCPElicitationAnswer
 from models.mcp_tool_invocation import MCPToolInvocation
 from models.metrics import (
@@ -87,7 +88,8 @@ async def list_workflow_executions(
     """Return WorkflowExecution records, defaulting to ``created_at`` descending.
 
     A super admin or admin sees every execution in the tenant; anyone else
-    sees only executions they initiated or are a designated approver of.
+    sees only executions they initiated, are a designated approver of, or were
+    asked for input by.
     """
     items = await service.list(
         limit=pagination.limit,
@@ -363,6 +365,28 @@ async def list_workflow_execution_sessions(
 
 
 @router.get(
+    "/{execution_id}/input-requests", response_model=ApiResponse[list[InputRequest]]
+)
+async def list_workflow_execution_input_requests(
+    execution_id: str,
+    service: WorkflowExecutionServiceDep,
+    caller: CurrentUserDep,
+    caller_roles: EffectiveRolesDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[list[InputRequest]]:
+    """List the requests for input a run addressed to someone, oldest first.
+
+    Each names the form it is answered on (``toolCallId``), so the chat can
+    tell whose an open form is. Read access, like the chat. A request is
+    answered through the session's ``input``, like any form.
+    """
+    requests = await service.list_input_requests(
+        execution_id, caller=caller, caller_roles=caller_roles
+    )
+    return ApiResponse(meta=meta, data=requests)
+
+
+@router.get(
     "/{execution_id}/sessions/{session_id}/messages",
     response_model=ApiResponse[SessionHistory],
 )
@@ -411,12 +435,17 @@ async def send_workflow_session_input(
     returns as soon as the input is queued, and the turn reaches the chat
     through the session's stream. Restricted to the execution's initiator, its
     designated approvers, and super admins; answering a form the agent rendered
-    is the initiator's alone. An approval is not decided here but through
+    is the initiator's alone, or, for a form addressed to someone, theirs
+    alone -- they may also set ``declined`` and send the reason as ``content``.
+    Whoever a request is addressed to may also write to its consultation. An
+    approval is not decided here but through
     ``PATCH /approvals/{id}``, which resumes the session itself.
 
     409 ``SESSION_RUN_IN_PROGRESS`` when the session already has a turn queued
     or running, and 409 ``SESSION_AWAITING_APPROVAL`` for a message sent while
-    it waits on an approval -- a question then goes to ``.../consultation``.
+    it waits on an approval -- a question then goes to ``.../consultation``, as
+    it does while the session waits for someone's answer, when a message is
+    refused with 422 ``INVALID_SESSION_INPUT``.
     """
     session = await service.send_input(execution_id, session_id, data, caller=caller)
     return ApiResponse(meta=meta, data=session)
@@ -435,13 +464,14 @@ async def start_workflow_session_consultation(
     caller: CurrentUserDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[ExecutionSession]:
-    """Ask the agent a question while the session waits on an approval.
+    """Ask the agent a question while the session waits on an approval or an answer.
 
     The question goes to the session's open consultation -- a side session
     forked from it, created on the first question -- and that session is
     returned; follow-ups go to it through ``.../input`` as usual. Restricted
-    like ``.../input``. 422 ``INVALID_SESSION_INPUT`` when the session is not
-    waiting on an approval, and 409 ``SESSION_RUN_IN_PROGRESS`` while the
+    like ``.../input``, and open to whoever the session's form is addressed to.
+    422 ``INVALID_SESSION_INPUT`` when the session is not
+    waiting on either, and 409 ``SESSION_RUN_IN_PROGRESS`` while the
     consultation is still answering the previous question.
     """
     session = await service.start_consultation(

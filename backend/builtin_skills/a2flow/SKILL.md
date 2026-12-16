@@ -23,6 +23,7 @@ Tool names below are exact. Design-time tools register the workflow's task templ
 |---|---|---|
 | someone must approve, sign off, or give a go-ahead | a task of its own, placed before every step it gates | `request_approval` (address it with `list_user_groups` or `list_users`), then `render_approval`; re-check with `get_approval` |
 | ask the user for something, let them choose, or confirm | a task that gathers the input | `render_a2ui` with input components; offer likely answers with `suggest_replies` |
+| get information from someone other than the person running the workflow | a task of its own, naming who to ask | `request_input` (address it with `list_user_groups` or `list_users`, passing `for_input=true`), then `render_a2ui` with the form |
 | produce a report, a list, a CSV, a document | a task whose outcome is the file | `write_session_file`; mention the file instead of pasting it |
 | use a file the user attaches | a task that reads it | `list_session_files`, `read_session_file` (UTF-8 text only) |
 | do something at or after a given time | a task whose description states the time | `wait_until` when the time has not come yet |

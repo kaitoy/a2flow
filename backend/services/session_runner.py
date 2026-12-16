@@ -2,7 +2,7 @@
 
 A run no longer depends on someone keeping its chat open. Its kickoff, its
 resumption once an approval is decided -- from the chat or from the approvals
-list -- and its resumption once a time its agent waited for has come
+list -- or a form addressed to someone is answered, and its resumption once a time its agent waited for has come
 (``scheduled``) are queued on the session (:mod:`services.session_queue`) and run here,
 in the API process, by one dispatcher per process.
 
@@ -69,6 +69,7 @@ from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.exceptions import LlmNotConfiguredError
 from repositories.execution_session import SqlExecutionSessionRepository
 from repositories.execution_session_queue import due_sessions
+from repositories.input_request import SqlInputRequestRepository
 from repositories.mcp_server import SqlMCPServerRepository
 from repositories.mcp_tool_invocation import SqlMcpToolInvocationRepository
 from repositories.message_meta import SqlMessageMetaRepository
@@ -122,18 +123,17 @@ _BRANCH_CONTEXT = (
 #: questions and leaves the run alone.
 _CONSULTATION_CONTEXT = (
     "This is a consultation session. It was forked from a session of this run "
-    "that is waiting for an approval decision, so the run's participants -- "
-    "the approver deciding it and the person who started the run -- can ask "
-    "questions before the decision; each message says who sent it. Its "
-    "history up to the fork is that session's context, ending with the "
-    "approval request. Answer from that context, from the knowledge bases "
+    "that is waiting on someone -- an approver's decision, or the answer to a "
+    "form addressed to a person or a team -- so that they and the person who "
+    "started the run can ask questions first; each message says who sent it. "
+    "Its history up to the fork is that session's context. Answer from that context, from the knowledge bases "
     "linked to the workflow, and from what the run itself records: its tasks, "
     "its approvals, and the files attached to it. MCP server tools cannot be "
     "called here -- no task is in progress in this session -- so do not try; "
     "if a question needs one, say it cannot be answered until the run goes "
-    "on. Do not change any task, request an approval, schedule a wait, or "
-    "write files either -- those tools refuse here too, and the work "
-    "continues in the waiting session once the decision is made. When a message is addressed to the "
+    "on. Do not change any task, request an approval or input, schedule a "
+    "wait, or write files either -- those tools refuse here too, and the work "
+    "continues in the waiting session once the request is settled. When a message is addressed to the "
     "other person rather than to you, acknowledge it in one short sentence. "
     "Nothing said here is passed back to the waiting session."
 )
@@ -248,6 +248,11 @@ class SessionRunner:
         try:
             agent = await service.agent_for(execution)
         except Exception as exc:
+            # A turn cut off after asking someone for input left the request
+            # open. No form will come for it now, and it would block the next.
+            await SqlInputRequestRepository(db, tenant_id=tenant_id).cancel_pending(
+                session_id, user_id=initiator
+            )
             await _fail_unresolved(db, sessions, session_id, exc, user_id=initiator)
             return
         app_name = tenant_app_name(self._app_name, tenant_id)
@@ -276,6 +281,9 @@ class SessionRunner:
         consultation = row.kind is ExecutionSessionKind.consultation
         tools = client_tools()
         if consultation:
+            asked = await self._input_request(db, tenant_id, parent_id)
+            if asked:
+                context.insert(0, Context(description="Input request", value=asked))
             context.insert(
                 0,
                 Context(
@@ -358,6 +366,7 @@ class SessionRunner:
                     approvals=self._approvals(db, tenant_id, executions),
                     executions=executions,
                     tasks=self._task_repo(db, tenant_id, executions),
+                    input_requests=SqlInputRequestRepository(db, tenant_id=tenant_id),
                     session_id=session_id,
                     turn_started=turn_started,
                     input_kind=session_input.kind,
@@ -564,6 +573,54 @@ class SessionRunner:
             )
         return context + a2ui_context()
 
+    async def _input_request(
+        self, db: AsyncSession, tenant_id: str, waiting_session_id: str | None
+    ) -> str:
+        """Describe the request for input a consultation was opened about.
+
+        The copied history may stop before it: an agent that asks and draws the
+        form in one response leaves a single event whose form call is still
+        open, and a fork stops before such an event
+        (:func:`infrastructure.session_fork.balanced_prefix`). An approval needs
+        no such help -- showing its controls takes the id its request returned,
+        so the request is always an earlier event.
+
+        Args:
+            db: The turn's database session.
+            tenant_id: The tenant the run belongs to.
+            waiting_session_id: The session the consultation was forked from.
+
+        Returns:
+            What was asked, and of whom, or an empty string when that session
+            is not waiting for anyone's input.
+        """
+        if waiting_session_id is None:
+            return ""
+        request = await SqlInputRequestRepository(
+            db, tenant_id=tenant_id
+        ).pending_for_session(waiting_session_id)
+        if request is None:
+            return ""
+        users = SqlUserRepository(db)
+        if request.assignee:
+            user = await users.get(request.assignee)
+            name = f"{user.first_name} {user.last_name}" if user else request.assignee
+        else:
+            group_id = request.assignee_group_id or ""
+            group = await SqlUserGroupRepository(db, users, tenant_id=tenant_id).get(
+                group_id
+            )
+            name = f"the group {group.name if group else group_id}"
+        lines = [
+            "The waiting session asked for input with a form. The history above "
+            "may not show it.",
+            f"Asked of: {name}",
+            f"Title: {request.title}",
+        ]
+        if request.description:
+            lines.append(f"Description: {request.description}")
+        return "\n".join(lines)
+
     async def _branch_reports(
         self,
         db: AsyncSession,
@@ -660,7 +717,9 @@ class SessionRunner:
             WorkflowExecutionAccessPolicy(
                 approvals,
                 ApproverGroupResolver(groups, SqlEffectiveRoleRepository(db)),
+                SqlInputRequestRepository(db, tenant_id=tenant_id),
             ),
+            SqlInputRequestRepository(db, tenant_id=tenant_id),
             SqlExecutionSessionRepository(db, tenant_id=tenant_id),
             SessionStreamRepository(db),
         )

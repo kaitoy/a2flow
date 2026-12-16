@@ -108,9 +108,9 @@ _NO_SESSION = "no workflow execution is bound to the current run; cannot manage 
 #: What a consultation session's agent is told when it tries to change the run.
 CONSULTATION_REFUSAL = (
     "this is a consultation session: it only answers questions while the run "
-    "waits on an approval, and cannot change tasks, schedule itself, or write "
-    "files. Answer from what you can look up, and leave the work to the "
-    "session that asked for the approval."
+    "waits on someone, and cannot change tasks, ask for input, schedule "
+    "itself, or write files. Answer from what you can look up, and leave the "
+    "work to the session that is waiting."
 )
 
 

@@ -158,7 +158,7 @@ export function MessageList({
   onAction,
   onApprovalResolved,
   pendingRenderCalls,
-  canActOnSurfaces,
+  surfaceLockedNote,
 }: {
   messages: RenderedMessage[];
   isStreaming?: boolean;
@@ -203,12 +203,12 @@ export function MessageList({
    */
   pendingRenderCalls?: PendingRenderCall[];
   /**
-   * Whether the signed-in viewer may submit the still-pending A2UI surfaces.
-   * The workflow session passes `false` for everyone but the run's initiator,
-   * which renders those surfaces inert with a waiting note; omitted (true) for
-   * the single-user chat and the design session.
+   * Whom the still-pending A2UI surfaces wait for, when the signed-in viewer
+   * may not submit them: they then render inert with this note. The workflow
+   * session passes it for everyone but the run's initiator, or whoever the form
+   * is addressed to; omitted for the single-user chat and the design session.
    */
-  canActOnSurfaces?: boolean;
+  surfaceLockedNote?: string;
 }) {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -515,7 +515,7 @@ export function MessageList({
         onApprovalResolved={onApprovalResolved}
         pendingToolCallIds={pendingToolCallIds}
         toolResultContentByCallId={toolResultContentByCallId}
-        canActOnSurfaces={canActOnSurfaces}
+        surfaceLockedNote={surfaceLockedNote}
       />
     </div>
   );

@@ -62,7 +62,7 @@ describe("ActivityMessageBubble", () => {
           activityType: "mcp_elicitation",
           content: { elicitationId: "q1", sessionId: "s1", executionId: "e1" },
         }}
-        canActOnSurfaces={false}
+        surfaceLockedNote="Waiting for Dan to respond."
       />
     );
     const controls = screen.getByTestId("elicitation-controls-mock");
@@ -394,13 +394,13 @@ describe("ActivityMessageBubble", () => {
         }}
         onAction={vi.fn()}
         pendingToolCallIds={new Set(["tc-1"])}
-        canActOnSurfaces={false}
+        surfaceLockedNote="Waiting for Dan to respond."
       />
     );
     const el = screen.getByTestId("a2ui-renderer-mock");
     expect(el).toHaveAttribute("data-resolved", "true");
     expect(el).toHaveAttribute("data-has-action", "false");
-    expect(screen.getByText("Waiting for the initiator to respond.")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for Dan to respond.")).toBeInTheDocument();
   });
 
   it("shows no waiting note on a resolved surface even when the viewer cannot act", () => {
@@ -414,10 +414,10 @@ describe("ActivityMessageBubble", () => {
         }}
         onAction={vi.fn()}
         pendingToolCallIds={new Set()}
-        canActOnSurfaces={false}
+        surfaceLockedNote="Waiting for Dan to respond."
       />
     );
-    expect(screen.queryByText("Waiting for the initiator to respond.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Waiting for Dan to respond.")).not.toBeInTheDocument();
   });
 
   it("pre-fills a resolved surface with the data model the user submitted", () => {
@@ -503,5 +503,23 @@ describe("ActivityMessageBubble", () => {
       screen.getByTestId("a2ui-renderer-mock").getAttribute("data-payload") ?? "null"
     );
     expect(rendered).toEqual(payload);
+  });
+
+  it("shows why whoever a form was addressed to could not answer it", () => {
+    render(
+      <ActivityMessageBubble
+        message={{
+          id: "a2ui-1",
+          role: "activity",
+          activityType: A2UIActivityType,
+          content: { [A2UI_OPERATIONS_KEY]: [], [A2UI_SOURCE_TOOL_CALL_ID_KEY]: "tc-1" },
+        }}
+        pendingToolCallIds={new Set()}
+        toolResultContentByCallId={
+          new Map([["tc-1", JSON.stringify({ status: "declined", reason: "Ask Erin" })]])
+        }
+      />
+    );
+    expect(screen.getByText("Couldn't answer: Ask Erin")).toBeInTheDocument();
   });
 });
