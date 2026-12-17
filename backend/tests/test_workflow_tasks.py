@@ -674,38 +674,10 @@ async def test_update_task_never_touches_tool_bindings(
 # ---------- status change authorization (linked approval) ----------
 
 
-async def test_update_status_forbidden_for_unrelated_session_approver(
+async def test_update_status_forbidden_for_linked_approval_approver(
     workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
 ) -> None:
-    """An approver of a *different* approval in the session cannot resolve this one via status."""
-    client, eng = workflow_client_with_engine
-    execution = await _create_workflow_execution(client)
-    task = await _create_task(client, execution["id"])
-    await _insert_approval(
-        eng,
-        workflow_execution_id=execution["id"],
-        workflow_task_id=task["id"],
-        approver="bob",
-    )
-    # alice is a designated approver of a different, unlinked approval in the
-    # same session, so she passes the general session-access check but must
-    # still be rejected by the linked-approval check.
-    await _insert_approval(eng, workflow_execution_id=execution["id"], approver="alice")
-
-    response = await client.patch(
-        f"/api/v1/workflow-tasks/{task['id']}",
-        json={"status": "completed"},
-        headers={"X-User-Id": "alice", "X-User-Roles": "approver"},
-    )
-    assert_err(response, "FORBIDDEN", 403)
-
-    unchanged = await client.get(f"/api/v1/workflow-tasks/{task['id']}")
-    assert assert_ok(unchanged)["status"] == "pending"
-
-
-async def test_update_status_allowed_for_linked_approval_approver(
-    workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
-) -> None:
+    """Deciding the approval is the approver's part; moving its task is not."""
     client, eng = workflow_client_with_engine
     execution = await _create_workflow_execution(client)
     task = await _create_task(client, execution["id"])
@@ -721,7 +693,7 @@ async def test_update_status_allowed_for_linked_approval_approver(
         json={"status": "completed"},
         headers={"X-User-Id": "bob", "X-User-Roles": "approver"},
     )
-    assert assert_ok(response)["status"] == "completed"
+    assert_err(response, "FORBIDDEN", 403)
 
 
 async def test_update_status_allowed_for_session_owner_despite_linked_approval(
@@ -745,65 +717,14 @@ async def test_update_status_allowed_for_session_owner_despite_linked_approval(
     assert assert_ok(response)["status"] == "completed"
 
 
-async def test_update_status_forbidden_for_session_approver_when_no_linked_approval(
-    workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
-) -> None:
-    """A task no approval governs is the initiator's to advance, not an approver's."""
-    client, eng = workflow_client_with_engine
-    execution = await _create_workflow_execution(client)
-    task = await _create_task(client, execution["id"])
-    # alice is an approver of an unrelated approval in the session, so she is a
-    # participant -- but nothing addresses this task to her, so she may not
-    # advance it.
-    await _insert_approval(eng, workflow_execution_id=execution["id"], approver="alice")
-
-    response = await client.patch(
-        f"/api/v1/workflow-tasks/{task['id']}",
-        json={"status": "completed"},
-        headers={"X-User-Id": "alice", "X-User-Roles": "approver"},
-    )
-    assert_err(response, "FORBIDDEN", 403)
-
-    unchanged = await client.get(f"/api/v1/workflow-tasks/{task['id']}")
-    assert assert_ok(unchanged)["status"] == "pending"
-
-
-async def test_update_status_allowed_for_approver_on_downstream_covered_task(
-    workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
-) -> None:
-    """An approval covers the steps downstream of the task it names, so its approver
-    may advance those too -- this is what lets a decision resume the run."""
-    client, eng = workflow_client_with_engine
-    execution = await _create_workflow_execution(client)
-    gate = await _create_task(client, execution["id"], title="gate")
-    downstream = await _create_task(
-        client, execution["id"], title="downstream", dependsOnIds=[gate["id"]]
-    )
-    # The approval takes effect from ``gate``; nothing links it to ``downstream``
-    # directly, but the scope rule carries it down the dependency edge.
-    await _insert_approval(
-        eng,
-        workflow_execution_id=execution["id"],
-        workflow_task_id=gate["id"],
-        approver="bob",
-    )
-
-    response = await client.patch(
-        f"/api/v1/workflow-tasks/{downstream['id']}",
-        json={"status": "completed"},
-        headers={"X-User-Id": "bob", "X-User-Roles": "approver"},
-    )
-    assert assert_ok(response)["status"] == "completed"
-
-
 async def test_update_without_a_status_change_skips_the_linked_approval_guard(
     workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
 ) -> None:
     """A PATCH that attempts no status transition only meets the write-access gate.
 
-    A session participant who is *not* the linked approval's approver still
-    passes it, so the request succeeds -- the ignored ``title`` simply has no
-    effect and the linked-approval status guard never runs.
+    A super admin passes it, though the status guard would refuse them a task an
+    approval covers, so the request succeeds -- the ignored ``title`` simply has
+    no effect and the guard never runs.
     """
     client, eng = workflow_client_with_engine
     execution = await _create_workflow_execution(client)
@@ -814,12 +735,11 @@ async def test_update_without_a_status_change_skips_the_linked_approval_guard(
         workflow_task_id=task["id"],
         approver="bob",
     )
-    await _insert_approval(eng, workflow_execution_id=execution["id"], approver="alice")
 
     response = await client.patch(
         f"/api/v1/workflow-tasks/{task['id']}",
         json={"title": "renamed", "errorMessage": "noted"},
-        headers={"X-User-Id": "alice", "X-User-Roles": "approver"},
+        headers={"X-User-Id": "alice", "X-User-Roles": "super_admin"},
     )
     body = assert_ok(response)
     assert body["title"] == "kept"
@@ -840,19 +760,18 @@ async def test_update_status_unchanged_value_not_treated_as_a_transition(
         workflow_task_id=task["id"],
         approver="bob",
     )
-    await _insert_approval(eng, workflow_execution_id=execution["id"], approver="alice")
 
     response = await client.patch(
         f"/api/v1/workflow-tasks/{task['id']}",
         json={"status": "pending", "errorMessage": "noted"},
-        headers={"X-User-Id": "alice", "X-User-Roles": "approver"},
+        headers={"X-User-Id": "alice", "X-User-Roles": "super_admin"},
     )
     body = assert_ok(response)
     assert body["status"] == "pending"
     assert body["errorMessage"] == "noted"
 
 
-async def test_update_status_forbidden_for_super_admin_who_is_not_owner_or_approver(
+async def test_update_status_forbidden_for_super_admin_on_a_covered_task(
     workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
 ) -> None:
     """A super_admin with no other claim is still forbidden — consistent with ApprovalService.resolve."""
@@ -874,7 +793,7 @@ async def test_update_status_forbidden_for_super_admin_who_is_not_owner_or_appro
     assert_err(response, "FORBIDDEN", 403)
 
 
-async def test_update_status_forbidden_for_admin_who_is_not_owner_or_approver(
+async def test_update_status_forbidden_for_admin_who_is_not_owner(
     workflow_client_with_engine: tuple[AsyncClient, AsyncEngine],
 ) -> None:
     """A plain admin cannot change a task's status either -- rejected even earlier, by

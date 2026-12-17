@@ -499,7 +499,7 @@ export const fr = {
   "app.youAreAskedForInput":
     "Une saisie vous est demandée : {title}. Répondez dans le formulaire ci-dessus. Si quelque chose n'est pas clair, envoyez une question : elle ouvre une consultation où l'agent répond sans modifier l'exécution.",
   "app.youCanReadThisRunButNot":
-    "Une saisie vous a été demandée dans cette exécution. Vous pouvez la lire, mais pas lui envoyer de messages.",
+    "Vous pouvez lire cette exécution, mais pas lui envoyer de messages.",
   "approvals.approvalStatus": "État de l'approbation",
   "approvals.approver": "Approbateur",
   "approvals.authorizedCalls": "Appels autorisés",

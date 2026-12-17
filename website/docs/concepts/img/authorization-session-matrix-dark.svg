@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 1576 296" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="authorization-session-matrix-dark-title authorization-session-matrix-dark-desc"><defs><style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');</style></defs>
       <title id="authorization-session-matrix-dark-title">Who can reach which session</title>
-      <desc id="authorization-session-matrix-dark-desc">Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.</desc>
+      <desc id="authorization-session-matrix-dark-desc">Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator and Super Admin reach a Workflow session, with the run's designated approvers, Admin, and anyone asked for input holding read-only access to the Workflow session.</desc>
 
       <rect width="100%" height="100%" fill="#030711"/>
 
@@ -87,8 +87,9 @@
       <rect x="724" y="188" width="148" height="40" rx="4" fill="#e3e3e3" fill-opacity="0.08" stroke="#e3e3e3" stroke-opacity="0.12" stroke-width="0.6"/>
       <text x="798" y="212" fill="#e3e3e3" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Yes</text>
 
-      <rect x="888" y="188" width="148" height="40" rx="4" fill="#e3e3e3" fill-opacity="0.08" stroke="#e3e3e3" stroke-opacity="0.12" stroke-width="0.6"/>
-      <text x="962" y="212" fill="#e3e3e3" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Yes</text>
+      <rect x="888" y="188" width="148" height="40" rx="4" fill="#3bf5c4" fill-opacity="0.10" stroke="#3bf5c4" stroke-width="1.4"/>
+      <text x="962" y="204" fill="#3bf5c4" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Read only</text>
+      <text x="962" y="218" fill="#3bf5c4" fill-opacity="0.85" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">decides, may ask</text>
 
       <rect x="1052" y="188" width="148" height="40" rx="4" fill="#3bf5c4" fill-opacity="0.10" stroke="#3bf5c4" stroke-width="1.4"/>
       <text x="1126" y="204" fill="#3bf5c4" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Read only</text>

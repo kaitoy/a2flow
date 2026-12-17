@@ -77,8 +77,8 @@ async def cert_env() -> AsyncGenerator[tuple[AsyncClient, AsyncEngine], None]:
 # ---------------------------------------------------------------------------
 
 
-async def _seed_execution(eng: AsyncEngine, *, user_id: str = "owner") -> str:
-    """Insert a WorkflowExecution and return its id."""
+async def _seed_execution(eng: AsyncEngine) -> str:
+    """Insert a WorkflowExecution ``owner`` started and return its id."""
     async with AsyncSession(eng) as db:
         execution = WorkflowExecution(
             session_id="sess-cert",
@@ -87,10 +87,10 @@ async def _seed_execution(eng: AsyncEngine, *, user_id: str = "owner") -> str:
             agent_skill_name="skill",
             agent_skill_repo_url="https://example.com/repo",
             agent_skill_repo_path=".",
-            initiator_id=user_id,
+            initiator_id="owner",
             tenant_id=DEFAULT_TEST_TENANT_ID,
-            created_by=user_id,
-            updated_by=user_id,
+            created_by="owner",
+            updated_by="owner",
         )
         db.add(execution)
         await db.commit()
@@ -690,16 +690,16 @@ def _tool_context() -> Any:
     a tool call outside FastAPI's request scope resolves which run it belongs to.
     """
     return SimpleNamespace(
-        session=SimpleNamespace(id="sess-cert"), user_id="alice", state=None
+        session=SimpleNamespace(id="sess-cert"), user_id="owner", state=None
     )
 
 
 async def _set_task_status(client: AsyncClient, task_id: str, status: str) -> None:
-    """PATCH a task's status as ``alice``, the approval's designated approver."""
+    """PATCH a task's status as ``owner``, the run's initiator."""
     response = await client.patch(
         f"/api/v1/workflow-tasks/{task_id}",
         json={"status": status},
-        headers={"X-User-Id": "alice"},
+        headers={"X-User-Id": "owner"},
     )
     assert_ok(response)
 
@@ -992,9 +992,7 @@ async def test_the_agent_tool_grants_a_task_it_starts(
     """
     _, eng = cert_env
     monkeypatch.setattr("infrastructure.database.engine", eng)
-    # "alice" drives this turn (see ``_tool_context``); make her the initiator so
-    # the status guard lets a task with no governing approval through.
-    execution_id = await _seed_execution(eng, user_id="alice")
+    execution_id = await _seed_execution(eng)
     server_id = await _seed_mcp_server(eng)
     task_id = await _seed_task(
         eng,

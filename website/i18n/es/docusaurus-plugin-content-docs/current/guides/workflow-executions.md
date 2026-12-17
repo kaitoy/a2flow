@@ -47,7 +47,7 @@ El chat de una ejecución lo **comparten sus participantes**; no es privado de q
 | Quién | Qué obtiene |
 |---|---|
 | El **iniciador** que inició la ejecución | Toda la conversación y la entrada del chat |
-| Un **aprobador designado** de una de sus [aprobaciones](./approvals.md) | La misma conversación y el mismo estado: aprobar reanuda la ejecución original en lugar de iniciar una nueva y vacía. Lo único sobre lo que puede actuar es su aprobación: un formulario de entrada que el agente muestre para cualquier otro paso, o una [confirmación que pida un servidor MCP](#mcp-server-confirmations), es de solo lectura para él, con la nota «Esperando la respuesta del iniciador.» debajo |
+| Un **aprobador designado** de una de sus [aprobaciones](./approvals.md) | La misma conversación y el mismo estado, para leer: aprobar reanuda la ejecución original en lugar de iniciar una nueva y vacía. Lo único sobre lo que puede actuar es su aprobación: no puede enviar mensajes a la ejecución, ni antes ni después de decidir, pero sí preguntar por una solicitud en una [consulta](#consultations) mientras una sesión espera. Un formulario de entrada que el agente muestre para cualquier otro paso, o una [confirmación que pida un servidor MCP](#mcp-server-confirmations), es de solo lectura para él, con la nota «Esperando la respuesta del iniciador.» debajo |
 | Cualquiera a quien la ejecución **pidió información** (consulta [Solicitudes de entrada](#input-requests)) | La misma conversación, en solo lectura, sean cuales sean sus roles. Responde al formulario dirigido a esa persona y, mientras está abierto, puede preguntar sobre él en una [consulta](#consultations) |
 | Un **Administrador** del tenant | Visibilidad de solo lectura |
 | Cualquier otra persona | Sin acceso |
@@ -194,7 +194,7 @@ La lectura se limita al texto. Una hoja de cálculo, una imagen o un archivo com
 
 | | |
 |---|---|
-| **Quién puede adjuntar** | El iniciador de la ejecución y sus aprobadores designados, las mismas personas que pueden hacerla avanzar. Un Administrador que solo observa, o alguien a quien se pidió información, no puede adjuntar |
+| **Quién puede adjuntar** | El iniciador de la ejecución, que es también quien la hace avanzar. Un aprobador designado, un Administrador que solo observa o alguien a quien se pidió información no pueden adjuntar |
 | **Quién puede descargar** | Todos los que pueden leer el chat, incluidos los Administradores |
 | **Cuánto duran** | Lo mismo que la ejecución. Al eliminar la ejecución se eliminan sus archivos |
 | **Límites de tamaño** | Se definen por despliegue; consulta [Configuración](../operations/configuration.md#session-files) |

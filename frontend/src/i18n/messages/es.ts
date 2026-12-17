@@ -497,8 +497,7 @@ export const es = {
   "app.whyYouCantAnswer": "¿Por qué no puedes responder?",
   "app.youAreAskedForInput":
     "Se te pide información: {title}. Responde en el formulario de arriba. Si algo no está claro, envía una pregunta: se abre una consulta en la que el agente responde sin cambiar la ejecución.",
-  "app.youCanReadThisRunButNot":
-    "Se te pidió información en esta ejecución. Puedes leerla, pero no enviarle mensajes.",
+  "app.youCanReadThisRunButNot": "Puedes leer esta ejecución, pero no enviarle mensajes.",
   "approvals.approvalStatus": "Estado de aprobación",
   "approvals.approver": "Aprobador",
   "approvals.authorizedCalls": "Llamadas autorizadas",

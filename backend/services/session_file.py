@@ -18,8 +18,8 @@ can reach this session's chat". Uploading goes through the stricter
 -- putting a file in front of the agent is acting on the run, exactly like driving
 it -- while downloading goes through
 :meth:`~services.workflow_execution_access.WorkflowExecutionAccessPolicy.assert_read_access`,
-so a plain ``admin`` can read what a run produced without being able to feed it
-anything.
+so a designated approver or a plain ``admin`` can read what a run produced
+without being able to feed it anything.
 
 The split is what makes the agent's tools safe to write. They run inside a turn
 that the access policy already authorized and have no caller left to check, so
@@ -372,7 +372,7 @@ class SessionFileService:
             SessionFileValidationError: If the file fails validation.
         """
         initiator_id = await self._require_execution(execution_id)
-        await self._access.assert_access(execution_id, initiator_id, caller)
+        self._access.assert_access(initiator_id, caller)
         data = await self._store.read_capped(read)
         return await self._store.add(
             execution_id,
@@ -412,21 +412,6 @@ class SessionFileService:
             execution_id, initiator_id, caller, caller_roles
         )
         return await self._store.get(execution_id, file_id)
-
-    async def list_for_run(self, execution_id: str) -> list[SessionFileRead]:
-        """Return the metadata of every file in an *already authorized* run.
-
-        The agent route calls this after ``resolve_agent`` has authorized the
-        run, to build the file listing injected into the turn's context. It
-        performs no check of its own, which is why it names the precondition.
-
-        Args:
-            execution_id: Identifier of the owning WorkflowExecution.
-
-        Returns:
-            One record per file, oldest first.
-        """
-        return await self._store.list(execution_id)
 
 
 def build_session_file_store(

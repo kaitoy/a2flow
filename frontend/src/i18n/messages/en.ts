@@ -487,8 +487,7 @@ export const en = {
   "app.whyYouCantAnswer": "Why can't you answer?",
   "app.youAreAskedForInput":
     "You are asked for input: {title}. Answer in the form above. If something is unclear, send a question: it opens a consultation, where the agent answers without changing the run.",
-  "app.youCanReadThisRunButNot":
-    "You were asked for input in this run. You can read it, but not send messages to it.",
+  "app.youCanReadThisRunButNot": "You can read this run, but not send messages to it.",
   "approvals.approvalStatus": "Approval status",
   "approvals.approver": "Approver",
   "approvals.authorizedCalls": "Authorized Calls",

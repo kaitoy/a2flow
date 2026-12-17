@@ -456,7 +456,7 @@ export const zhCN = {
   "app.whyYouCantAnswer": "无法回答的原因",
   "app.youAreAskedForInput":
     "您收到了输入请求：{title}。请在上方的表单中回答。如有疑问，请发送问题：会打开一个咨询，代理会在其中回答而不改变运行。",
-  "app.youCanReadThisRunButNot": "此运行曾请求您输入。您可以阅读其内容，但不能向其发送消息。",
+  "app.youCanReadThisRunButNot": "您可以阅读此运行的内容，但不能向其发送消息。",
   "approvals.approvalStatus": "审批状态",
   "approvals.approver": "审批人",
   "approvals.authorizedCalls": "已授权的调用",

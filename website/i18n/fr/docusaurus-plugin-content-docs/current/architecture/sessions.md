@@ -11,7 +11,7 @@ Une session est une discussion que partagent plusieurs parties : l'agent, la pe
 
 | Session | Partagée par | Toute autre personne |
 |---|---|---|
-| **Session du workflow** | L'initiateur de l'exécution et l'approbateur désigné de l'une de ses [approbations](./approvals.md) | Un Administrateur du tenant et toute personne à qui l'exécution a [demandé une saisie](../guides/workflow-executions.md#input-requests) la voient en lecture seule ; personne d'autre n'y a accès |
+| **Session du workflow** | L'initiateur de l'exécution et, pour lire et décider, l'approbateur désigné de l'une de ses [approbations](./approvals.md) | Un Administrateur du tenant et toute personne à qui l'exécution a [demandé une saisie](../guides/workflow-executions.md#input-requests) la voient en lecture seule ; personne d'autre n'y a accès |
 | **Session de conception** | Tous les Développeurs du tenant, ainsi que les Super administrateurs et le créateur du workflow | Aucun accès |
 
 Une approbation adressée à un groupe fait entrer tous les membres qui possèdent le rôle Approbateur : la discussion suit ainsi la composition du groupe, cet accès ayant pour seul but de permettre la décision. Comme plusieurs personnes écrivent dans la même conversation, chaque message porte un **avatar d'expéditeur**, et chaque participant voit chaque réponse au fur et à mesure de sa rédaction, sans recharger la page.

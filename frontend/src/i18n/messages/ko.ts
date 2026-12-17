@@ -480,8 +480,7 @@ export const ko = {
   "app.whyYouCantAnswer": "답변할 수 없는 이유",
   "app.youAreAskedForInput":
     "입력 요청을 받았습니다: {title}. 위의 양식에서 답변해 주세요. 궁금한 점이 있으면 질문을 보내세요. 상담이 열리고, 에이전트가 실행을 바꾸지 않고 답합니다.",
-  "app.youCanReadThisRunButNot":
-    "이 실행에서 입력 요청을 받았습니다. 내용을 읽을 수 있지만 메시지는 보낼 수 없습니다.",
+  "app.youCanReadThisRunButNot": "이 실행의 내용을 읽을 수 있지만 메시지는 보낼 수 없습니다.",
   "approvals.approvalStatus": "승인 상태",
   "approvals.approver": "승인자",
   "approvals.authorizedCalls": "승인된 호출",

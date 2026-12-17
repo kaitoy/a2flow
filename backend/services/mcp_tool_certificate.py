@@ -330,9 +330,8 @@ class McpToolCertificateService:
             execution: The run it belongs to, supplying the tenant and the
                 initiator an ungoverned task's grant is attributed to.
             user_id: The acting user, recorded as ``created_by``/``updated_by``.
-                Not necessarily the grantor -- an approver driving someone
-                else's run through the REST endpoints is also a legitimate
-                caller -- which is why ``granted_by`` is read off the execution
+                Not necessarily the grantor -- a super admin driving someone
+                else's run is also a legitimate caller -- which is why ``granted_by`` is read off the execution
                 or off the approval instead.
 
         Returns:

@@ -107,8 +107,8 @@ class WorkflowExecutionService:
                 session when a WorkflowExecution is removed.
             app_name: ADK application name keying sessions in the store.
             access: Policy restricting execution-scoped operations to the
-                initiator, the execution's designated approvers, admins
-                (read-only), and super admins.
+                initiator and super admins, with the execution's designated
+                approvers, whoever it asked for input, and admins read-only.
             input_requests: The run's requests for input, which say whose an
                 open form is.
             sessions: Repository holding the run's ADK sessions, which input
@@ -135,7 +135,7 @@ class WorkflowExecutionService:
         """Return the WorkflowExecution with the given ID, without authorization.
 
         Used internally by run-completion bookkeeping (which executes after
-        the caller was already authorized by :meth:`resolve_agent`) and as the
+        the caller was already authorized by :meth:`send_input`) and as the
         fetch step of the authorized public methods — the missing-execution case
         must surface as 404 before any 403.
 
@@ -194,8 +194,8 @@ class WorkflowExecutionService:
 
         Read-only: also passes a plain ``admin`` in the caller's tenant. Do
         not use this to authorize driving the execution's agent — see
-        :meth:`resolve_agent`, which stays on the stricter participant-only
-        check.
+        :meth:`send_input`, which takes the stricter
+        ``WorkflowExecutionAccessPolicy.assert_access``.
 
         Args:
             execution_id: Identifier of the execution to fetch.
@@ -375,10 +375,11 @@ class WorkflowExecutionService:
             execution_id, limit=limit, offset=offset, sort=sort, filters=filters
         )
 
-    async def resolve_agent(
-        self, execution_id: str, *, caller: User
-    ) -> tuple[ADKAgent, WorkflowExecution]:
-        """Resolve the ADK agent driving an execution and the execution record.
+    async def agent_for(self, execution: WorkflowExecution) -> ADKAgent:
+        """Return the ADK agent for an execution's skill revision, without authorizing anyone.
+
+        For the session runner (:mod:`services.session_runner`), which drives
+        turns on the run's own behalf rather than for a caller.
 
         The skill revision comes from the execution record, so the run loads the
         code it started against no matter which replica serves it and no matter
@@ -386,46 +387,6 @@ class WorkflowExecutionService:
         immutable and live in the shared skill store, so this needs no lock and
         no clone — it only resolves a path that a pull can add siblings to but
         never rewrite.
-
-        The record is returned alongside the agent so the caller can key the ADK
-        run by the execution's initiator (``WorkflowExecution.initiator_id``)
-        rather than the current user, letting every authorized viewer (for
-        example a designated approver) share the one workflow session.
-
-        Deliberately does not go through :meth:`get`: driving the agent is an
-        action, not a read, so a plain ``admin`` who is neither the initiator
-        nor a designated approver must not be able to trigger a run merely by
-        being able to view it — see ``WorkflowExecutionAccessPolicy.assert_access``.
-
-        Args:
-            execution_id: Identifier of the execution whose agent to resolve.
-            caller: The authenticated user driving the agent run.
-
-        Returns:
-            A ``(agent, workflow_execution)`` tuple: the ADK agent configured
-            for the execution's skill revision, and the WorkflowExecution record
-            itself.
-
-        Raises:
-            NotFoundError: If no execution exists with the given ID.
-            ForbiddenError: If the caller is neither the execution initiator, a
-                designated approver of the execution, nor a super admin. A
-                plain ``admin`` who is none of those is rejected too.
-            SkillNotReadyError: If neither the revision the execution pinned nor
-                the skill's current revision is present in the store — the skill
-                has never been cloned, or its store was wiped. An admin fixes it
-                by pulling the skill.
-        """
-        execution = await self._get(execution_id)
-        await self._access.assert_access(execution_id, execution.initiator_id, caller)
-        return await self.agent_for(execution), execution
-
-    async def agent_for(self, execution: WorkflowExecution) -> ADKAgent:
-        """Return the ADK agent for an execution's skill revision, without authorizing anyone.
-
-        The body of :meth:`resolve_agent` minus its access check, for the
-        session runner (:mod:`services.session_runner`), which drives turns on
-        the run's own behalf rather than for a caller.
 
         Args:
             execution: The execution whose agent to resolve.
@@ -435,7 +396,9 @@ class WorkflowExecutionService:
 
         Raises:
             SkillNotReadyError: If neither the revision the execution pinned nor
-                the skill's current revision is present in the store.
+                the skill's current revision is present in the store — the skill
+                has never been cloned, or its store was wiped. An admin fixes it
+                by pulling the skill.
         """
         return await skill_agent(
             execution.agent_skill_id,
@@ -573,12 +536,11 @@ class WorkflowExecutionService:
         """Queue a person's input for a session's next turn, which the server runs.
 
         Driving the chat is an action, so it takes ``assert_access`` (the
-        initiator, a designated approver, or a super admin) rather than read
-        access. Answering a form the agent rendered is narrower still -- the
+        initiator or a super admin) rather than read access. Answering a form the agent rendered is narrower still -- the
         initiator only, or, when the form is addressed to someone, only them
-        (:meth:`_answer_request`). A consultation also takes messages from
-        whoever the request it is about is addressed to. The turn runs with
-        the sender's own authority.
+        (:meth:`_answer_request`). A consultation also takes messages from the
+        run's designated approvers, and from whoever the request it is about is
+        addressed to. The turn runs with the sender's own authority.
 
         Args:
             execution_id: Identifier of the WorkflowExecution.
@@ -614,9 +576,7 @@ class WorkflowExecutionService:
                 execution_id, execution.initiator_id, caller, row.parent_id
             )
         else:
-            await self._access.assert_access(
-                execution_id, execution.initiator_id, caller
-            )
+            self._access.assert_access(execution.initiator_id, caller)
         await self._llms.ensure_configured(execution.tenant_id)
         if waiting_for_answer:
             # Running a turn on it would acknowledge the form unanswered.
@@ -730,10 +690,10 @@ class WorkflowExecutionService:
         the run's own records but call no MCP server tool and change nothing,
         and its conversation never reaches the run; the decision
         (:meth:`services.approval.ApprovalService.resolve`) or the answer
-        (:meth:`send_input`) closes it. The same
-        participants who may drive the chat may ask -- the initiator, a
-        designated approver, or a super admin -- as may whoever the form is
-        addressed to, and they all share the consultation.
+        (:meth:`send_input`) closes it. Those who may drive the chat may ask
+        -- the initiator or a super admin -- as may the run's designated
+        approvers and whoever the form is addressed to, and they all share the
+        consultation.
 
         Args:
             execution_id: Identifier of the WorkflowExecution.
@@ -747,7 +707,7 @@ class WorkflowExecutionService:
         Raises:
             NotFoundError: If the execution or the session does not exist.
             ForbiddenError: If the caller may neither drive the run nor answer
-                the form it waits on.
+                the form it waits on, and is no designated approver of the run.
             SessionInputValidationError: If the message is blank, or the
                 session is not waiting on anyone.
             SessionRunInProgressError: If the consultation already has a turn

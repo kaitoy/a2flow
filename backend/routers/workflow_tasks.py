@@ -18,11 +18,10 @@ published templates), so there is no create or delete endpoint here, and
 task's title, description, dependency edges and tool bindings cannot be changed
 once it exists. Reading a single task (``GET``) is open to the parent
 execution's initiator, its designated approvers, admins, and super admins;
-updating one (``PATCH``) is restricted to the initiator, its designated
-approvers, and super admins -- a plain admin cannot mutate tasks, even though
-it can read them. Changing a task's ``status`` is further restricted when the
-task has a linked Approval: only the execution initiator or that Approval's
-designated approver may do so.
+updating one (``PATCH``) is restricted to the initiator and super admins --
+designated approvers and plain admins can read tasks but not mutate them.
+Changing a task's ``status`` is further restricted when an Approval covers the
+task: only the execution initiator may do so.
 """
 
 from fastapi import APIRouter, Depends
@@ -104,8 +103,9 @@ async def update_workflow_task(
 
     Only ``status`` / ``error_kind`` / ``error_message`` are updatable; any
     other field in the body is ignored. Restricted to the parent execution's
-    initiator, its designated approvers, and super admins; a plain admin is
-    rejected with HTTP 403.
+    initiator and super admins; a designated approver or a plain admin is
+    rejected with HTTP 403, as is a super admin changing the ``status`` of a
+    task an approval covers.
     """
     task = await service.update(task_id, body, caller=caller)
     return ApiResponse(meta=meta, data=task)

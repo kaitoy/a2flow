@@ -291,8 +291,8 @@ async def upload_session_file(
 ) -> ApiResponse[SessionFileRead]:
     """Attach an uploaded file to this execution's workflow session.
 
-    Restricted to the same people who may drive the run -- its initiator, its
-    designated approvers, and super admins. A plain admin can read a run and
+    Restricted to the same people who may drive the run -- its initiator and
+    super admins. A designated approver or a plain admin can read a run and
     download what it produced, but putting a new file in front of its agent is
     acting on the run, so it goes through the stricter check.
 
@@ -433,12 +433,12 @@ async def send_workflow_session_input(
 
     The turn itself runs on the server (:mod:`services.session_runner`); this
     returns as soon as the input is queued, and the turn reaches the chat
-    through the session's stream. Restricted to the execution's initiator, its
-    designated approvers, and super admins; answering a form the agent rendered
-    is the initiator's alone, or, for a form addressed to someone, theirs
-    alone -- they may also set ``declined`` and send the reason as ``content``.
-    Whoever a request is addressed to may also write to its consultation. An
-    approval is not decided here but through
+    through the session's stream. Restricted to the execution's initiator and
+    super admins; answering a form the agent rendered is the initiator's alone,
+    or, for a form addressed to someone, theirs alone -- they may also set
+    ``declined`` and send the reason as ``content``. The run's designated
+    approvers, and whoever a request is addressed to, may write to a
+    consultation only. An approval is not decided here but through
     ``PATCH /approvals/{id}``, which resumes the session itself.
 
     409 ``SESSION_RUN_IN_PROGRESS`` when the session already has a turn queued
@@ -468,9 +468,9 @@ async def start_workflow_session_consultation(
 
     The question goes to the session's open consultation -- a side session
     forked from it, created on the first question -- and that session is
-    returned; follow-ups go to it through ``.../input`` as usual. Restricted
-    like ``.../input``, and open to whoever the session's form is addressed to.
-    422 ``INVALID_SESSION_INPUT`` when the session is not
+    returned; follow-ups go to it through ``.../input`` as usual. Open to the
+    execution's initiator, its designated approvers, super admins, and whoever
+    the session's form is addressed to. 422 ``INVALID_SESSION_INPUT`` when the session is not
     waiting on either, and 409 ``SESSION_RUN_IN_PROGRESS`` while the
     consultation is still answering the previous question.
     """

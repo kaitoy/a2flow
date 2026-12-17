@@ -444,7 +444,7 @@ async def test_a_message_runs_as_its_sender_and_is_attributed_to_them(
     runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
     real_session_service: InMemorySessionService,
 ) -> None:
-    """An approver typing in the chat acts with their own authority, not the initiator's."""
+    """A super admin typing in the chat acts with their own authority, not the initiator's."""
     client, _engine, runner, registry = runner_env
     execution = await _execute(client)
     registry.get.return_value = ScriptedAgent()

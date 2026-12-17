@@ -79,7 +79,7 @@ class WorkflowExecutionCreate(SQLModel):
 
     ``agent_skill_commit_sha`` is nullable because rows created before the revisioned skill store
     existed have no revision to name; those fall back to the skill's current
-    ``commit_sha`` (see ``WorkflowExecutionService.resolve_agent``).
+    ``commit_sha`` (see ``WorkflowExecutionService.agent_for``).
     """
 
     session_id: str

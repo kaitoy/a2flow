@@ -780,18 +780,16 @@ def get_workflow_task_service(
     access: WorkflowExecutionAccessPolicyDep,
     approvals: ApprovalRepositoryDep,
     notifications: NotificationDispatcherDep,
-    approver_groups: ApproverGroupResolverDep,
     certificates: McpToolCertificateServiceDep,
     sessions: ExecutionSessionRepositoryDep,
 ) -> WorkflowTaskService:
-    """Create a WorkflowTaskService wiring the task, execution, ADK-session, and approval repositories, the notification dispatcher, the access policy, and the approver-group resolver."""
+    """Create a WorkflowTaskService wiring the task, execution, ADK-session, and approval repositories, the notification dispatcher, and the access policy."""
     return WorkflowTaskService(
         repo,
         execution_repo,
         access,
         approvals,
         notifications,
-        approver_groups,
         certificates,
         sessions,
     )

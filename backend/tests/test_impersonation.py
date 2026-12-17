@@ -682,14 +682,11 @@ async def test_impersonated_input_acts_as_the_impersonation_target(
 ) -> None:
     """Input sent while impersonating runs as, and is attributed to, the target.
 
-    ``admin-a2`` owns the WorkflowExecution (its ``initiator_id`` -- the ADK
-    session's fixed addressing key, unaffected by impersonation) and ``dev-a``
-    is its designated approver. ``admin-a`` impersonates ``dev-a`` and sends a
-    message: the turn the server runs on it must act as ``dev-a`` -- the actual
-    (impersonated) sender -- so tool-call writes during it attribute to
-    ``dev-a``, not to the session's fixed owner ``admin-a2``.
+    ``dev-a`` started the run, and only the initiator may drive it.
+    ``admin-a`` impersonates ``dev-a`` and sends a message: the turn the server
+    runs on it must act as ``dev-a``, so it is accepted at all and tool-call
+    writes during it attribute to ``dev-a``, not to the real user ``admin-a``.
     """
-    from models.approval import Approval
     from models.execution_session import ExecutionSession
     from models.workflow_execution import WorkflowExecution
 
@@ -702,10 +699,10 @@ async def test_impersonated_input_acts_as_the_impersonation_target(
             agent_skill_name="skill",
             agent_skill_repo_url="https://example.com/repo",
             agent_skill_repo_path=".",
-            initiator_id="admin-a2",
+            initiator_id="dev-a",
             tenant_id=TENANT_A,
-            created_by="admin-a2",
-            updated_by="admin-a2",
+            created_by="dev-a",
+            updated_by="dev-a",
         )
         execution_id = execution.id
         db.add(execution)
@@ -715,18 +712,8 @@ async def test_impersonated_input_acts_as_the_impersonation_target(
                 id="sess-imp",
                 workflow_execution_id=execution_id,
                 tenant_id=TENANT_A,
-                created_by="admin-a2",
-                updated_by="admin-a2",
-            )
-        )
-        db.add(
-            Approval(
-                workflow_execution_id=execution_id,
-                title="Deploy",
-                approver="dev-a",
-                tenant_id=TENANT_A,
-                created_by="admin-a2",
-                updated_by="admin-a2",
+                created_by="dev-a",
+                updated_by="dev-a",
             )
         )
         await db.commit()

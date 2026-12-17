@@ -2,8 +2,8 @@
 
 Both kinds of session chat are shared by several people. A *workflow session* --
 the chat a WorkflowExecution runs in -- is a single ADK session keyed by the
-execution's initiator, yet the applicant and one or more approvers post messages
-into it, and the agent works through a list of WorkflowTasks while it runs. A
+execution's initiator, yet its consultations also carry the questions of the
+approvers and of whoever it asked for input, and the agent works through a list of WorkflowTasks while it runs. A
 *design session* -- the chat a Workflow's task templates are refined in -- is a
 single ADK session keyed by the workflow's ``created_by``, yet every ``developer``
 in the tenant may drive it. ADK records every event with only an author role

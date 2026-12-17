@@ -1,12 +1,12 @@
 """Access-control tests for workflow-execution-scoped operations.
 
 Every operation on a workflow execution (get, list, messages, task listing,
-agent stream, task status update) is restricted to the execution initiator, the
-designated approvers of the session's approvals, and super admins; deletion is
-stricter (owner or super admin only). A plain admin gets the same access as a
-super admin for the read-only operations (get, list, messages, task listing,
-reading a single task) but not for the ones that act (agent stream, task status
-update, deletion) -- see ``services/workflow_execution_access.py``. A run's task
+agent stream, task status update) is restricted by who the caller is to the run.
+The execution initiator and super admins may do all of them; the designated
+approvers of its approvals and plain admins get the read-only ones (get, list,
+messages, task listing, reading a single task) but not the ones that act (agent
+stream, task status update); deletion is an admin's -- see
+``services/workflow_execution_access.py``. A run's task
 list is fixed at execute time, so there is no create or delete endpoint for
 tasks; the auth test stub reads roles from the ``X-User-Roles`` header
 (defaulting to ``super_admin``), so these tests pass explicit role headers to
@@ -62,7 +62,7 @@ SKILL_ID = "skill-1"
 async def _seed_skill(eng: AsyncEngine) -> None:
     """Insert the AgentSkill the seeded sessions run on, with a published revision.
 
-    ``resolve_agent`` reads the skill to locate its revision directory, so the
+    ``skill_agent`` reads the skill to locate its revision directory, so the
     agent-stream tests need a real row rather than a dangling id.
     """
     async with AsyncSession(eng) as db:
@@ -478,9 +478,9 @@ async def test_listing_tool_invocations_of_an_unknown_run_returns_404(
     assert_err(res, "NOT_FOUND", 404)
 
 
-def _input_url(execution_id: str) -> str:
-    """URL of the main session's input endpoint for a run seeded by :func:`_seed_session`."""
-    return f"/api/v1/workflow-executions/{execution_id}/sessions/sess-1/input"
+def _input_url(execution_id: str, session_id: str = "sess-1") -> str:
+    """URL of a session's input endpoint, by default the main session :func:`_seed_session` seeds."""
+    return f"/api/v1/workflow-executions/{execution_id}/sessions/{session_id}/input"
 
 
 async def _wait_on_a_form(eng: AsyncEngine) -> None:
@@ -517,14 +517,55 @@ async def test_admin_cannot_send_input(
     assert_err(res, "FORBIDDEN", 403)
 
 
-async def test_approver_can_send_a_message(
+@pytest.mark.parametrize("status", list(ApprovalStatus))
+async def test_approver_cannot_send_a_message(
+    access_env: tuple[AsyncClient, AsyncEngine], status: ApprovalStatus
+) -> None:
+    """Deciding is an approver's whole part: neither before nor after may they drive the run."""
+    client, eng = access_env
+    execution_id = await _seed_session(eng)
+    await _insert_approval(eng, workflow_execution_id=execution_id, status=status)
+    res = await client.post(
+        _input_url(execution_id), json={"message": "hi"}, headers=APPROVER
+    )
+    assert_err(res, "FORBIDDEN", 403)
+
+
+async def test_approver_cannot_send_a_message_to_a_branch(
+    access_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    client, eng = access_env
+    execution_id = await _seed_session(eng)
+    await _insert_approval(eng, workflow_execution_id=execution_id)
+    await seed_branch_session(eng, execution_id, "branch-1", parent_id="sess-1")
+    res = await client.post(
+        _input_url(execution_id, "branch-1"), json={"message": "hi"}, headers=APPROVER
+    )
+    assert_err(res, "FORBIDDEN", 403)
+
+
+async def test_approver_cannot_attach_a_file(
     access_env: tuple[AsyncClient, AsyncEngine],
 ) -> None:
     client, eng = access_env
     execution_id = await _seed_session(eng)
     await _insert_approval(eng, workflow_execution_id=execution_id)
     res = await client.post(
-        _input_url(execution_id), json={"message": "hi"}, headers=APPROVER
+        f"/api/v1/workflow-executions/{execution_id}/files",
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+        headers=APPROVER,
+    )
+    assert_err(res, "FORBIDDEN", 403)
+
+
+@pytest.mark.parametrize("headers", [OWNER, SUPER_ADMIN], ids=["owner", "super_admin"])
+async def test_initiator_and_super_admin_can_send_a_message(
+    access_env: tuple[AsyncClient, AsyncEngine], headers: dict[str, str]
+) -> None:
+    client, eng = access_env
+    execution_id = await _seed_session(eng)
+    res = await client.post(
+        _input_url(execution_id), json={"message": "hi"}, headers=headers
     )
     assert assert_ok(res, status=202)["status"] == "queued"
 
@@ -535,7 +576,7 @@ _FORM_ANSWER = {"a2uiAction": {"toolCallId": "tc-1", "content": "submitted"}}
 async def test_approver_cannot_answer_a_form(
     access_env: tuple[AsyncClient, AsyncEngine],
 ) -> None:
-    """A designated approver may drive the chat but not submit a form the agent rendered."""
+    """A designated approver may not submit a form the agent rendered."""
     client, eng = access_env
     execution_id = await _seed_session(eng)
     await _insert_approval(eng, workflow_execution_id=execution_id)
@@ -652,11 +693,10 @@ async def test_unrelated_user_cannot_watch_the_stream(
 # ---------- task status update ----------
 
 
-async def test_approver_cannot_advance_non_approval_task_status(
+async def test_approver_cannot_advance_a_task(
     access_env: tuple[AsyncClient, AsyncEngine],
 ) -> None:
-    """A designated approver may not advance a task no approval covers -- that is
-    the initiator's to do -- see ``WorkflowTaskService``'s status guard."""
+    """A designated approver reads the run's tasks but may not advance any."""
     client, eng = access_env
     execution_id = await _seed_session(eng)
     await _insert_approval(eng, workflow_execution_id=execution_id)
@@ -839,6 +879,18 @@ async def test_group_approver_can_get_messages(
             headers=GROUP_APPROVER,
         )
     )
+
+
+async def test_group_approver_cannot_send_a_message(
+    access_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    client, eng = access_env
+    execution_id = await _seed_session(eng)
+    await _insert_group_approval(eng, workflow_execution_id=execution_id)
+    res = await client.post(
+        _input_url(execution_id), json={"message": "hi"}, headers=GROUP_APPROVER
+    )
+    assert_err(res, "FORBIDDEN", 403)
 
 
 async def test_group_member_without_the_role_is_denied(

@@ -47,7 +47,7 @@ La discussion d'une exécution est **partagée par ses participants** ; elle n'
 | Qui | Ce qu'il obtient |
 |---|---|
 | L'**initiateur** qui a lancé l'exécution | Toute la conversation et la zone de saisie de la discussion |
-| Un **approbateur désigné** de l'une de ses [approbations](./approvals.md) | La même conversation et le même état : approuver reprend l'exécution d'origine au lieu d'en démarrer une nouvelle, vide. Son approbation est la seule chose sur laquelle il peut agir : un formulaire de saisie affiché par l'agent pour toute autre étape, ou une [confirmation demandée par un serveur MCP](#mcp-server-confirmations), est en lecture seule pour lui, avec la mention « En attente de la réponse de l'initiateur. » en dessous |
+| Un **approbateur désigné** de l'une de ses [approbations](./approvals.md) | La même conversation et le même état, en lecture : approuver reprend l'exécution d'origine au lieu d'en démarrer une nouvelle, vide. Son approbation est la seule chose sur laquelle il peut agir : il ne peut pas envoyer de messages à l'exécution, ni avant ni après sa décision, mais peut poser des questions sur une demande dans une [consultation](#consultations) tant qu'une session attend. Un formulaire de saisie affiché par l'agent pour toute autre étape, ou une [confirmation demandée par un serveur MCP](#mcp-server-confirmations), est en lecture seule pour lui, avec la mention « En attente de la réponse de l'initiateur. » en dessous |
 | Toute personne à qui l'exécution a **demandé une saisie** (voir [Demandes de saisie](#input-requests)) | La même conversation, en lecture seule, quels que soient ses rôles. Elle répond au formulaire qui lui est adressé et, tant qu'il est ouvert, peut poser des questions à son sujet dans une [consultation](#consultations) |
 | Un **Administrateur** du tenant | Une visibilité en lecture seule |
 | Toute autre personne | Aucun accès |
@@ -194,7 +194,7 @@ La lecture est limitée au texte. Une feuille de calcul, une image ou une archiv
 
 | | |
 |---|---|
-| **Qui peut joindre** | L'initiateur de l'exécution et ses approbateurs désignés, c'est-à-dire les personnes qui peuvent piloter l'exécution. Un Administrateur qui ne fait qu'observer, ou une personne à qui l'on a demandé une saisie, ne peut pas joindre de fichier |
+| **Qui peut joindre** | L'initiateur de l'exécution, qui est aussi la personne qui la pilote. Un approbateur désigné, un Administrateur qui ne fait qu'observer ou une personne à qui l'on a demandé une saisie ne peuvent pas joindre de fichier |
 | **Qui peut télécharger** | Toute personne pouvant lire la discussion, Administrateurs compris |
 | **Durée de conservation** | Celle de l'exécution. Supprimer l'exécution supprime ses fichiers |
 | **Limites de taille** | Définies pour chaque déploiement : voir [Configuration](../operations/configuration.md#session-files) |

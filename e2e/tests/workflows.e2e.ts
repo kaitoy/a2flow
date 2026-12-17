@@ -19,7 +19,8 @@ import {
  *   published workflow, version history, deactivating, running, task
  *   templates, and deleting a bound server.
  * - website/docs/guides/approvals.md — a group approval, "This authorizes",
- *   who may decide, a decision being final.
+ *   who may decide, a decision being final, and the chat being closed to the
+ *   approver once they have decided.
  * - website/docs/guides/workflow-executions.md — run statuses, the task
  *   timeline, and input requests: who may answer, what being asked opens, and
  *   declining.
@@ -47,6 +48,29 @@ async function run(cast: Cast, workflowId: string): Promise<string> {
     `/workflows/${workflowId}/execute`
   );
   return execution.id;
+}
+
+/** Reads the run's main session. */
+async function mainSession(
+  api: Api,
+  executionId: string
+): Promise<{ id: string; status: string } | undefined> {
+  const sessions = await api.call<{ id: string; status: string }[]>(
+    "GET",
+    `/workflow-executions/${executionId}/sessions`
+  );
+  return sessions[0];
+}
+
+/** Sends a chat message to the run's main session and returns the response status. */
+async function sendMessage(api: Api, executionId: string): Promise<number> {
+  const session = await mainSession(api, executionId);
+  const response = await api.raw(
+    "POST",
+    `/workflow-executions/${executionId}/sessions/${session?.id}/input`,
+    { message: "hi" }
+  );
+  return response.status;
 }
 
 describe("a workflow's life", () => {
@@ -112,6 +136,10 @@ describe("a workflow's life", () => {
         { timeout: 30_000 }
       );
       await screen.getByTestId("approval-approve").click();
+
+      // Deciding was their part: the chat stays readable, but not theirs to drive.
+      await expect(screen.getByTestId("chat-read-only")).toBeVisible({ timeout: 30_000 });
+      expect(await sendMessage(cast.approver.api, executionId)).toBe(403);
 
       // The run finishes; the Requester sees it complete and is notified.
       await waitForRun(cast.requester.api, executionId, "completed");
@@ -257,18 +285,6 @@ describe("a published workflow", () => {
 });
 
 describe("a run that asks a group for input", () => {
-  /** Reads the run's main session. */
-  async function mainSession(
-    api: Api,
-    executionId: string
-  ): Promise<{ id: string; status: string } | undefined> {
-    const sessions = await api.call<{ id: string; status: string }[]>(
-      "GET",
-      `/workflow-executions/${executionId}/sessions`
-    );
-    return sessions[0];
-  }
-
   /** Starts a run asking a group of one user who holds no role, and waits until it asks. */
   async function asking(c: Cast): Promise<{ executionId: string; asked: SeededUser }> {
     const admin = await Api.admin();
@@ -313,13 +329,7 @@ describe("a run that asks a group for input", () => {
       // The run goes on to its approval, as its initiator's.
       const approvalId = await waitForApproval(c.approver.api, executionId);
       // They still read the chat, but may not write to the run.
-      const session = await mainSession(asked.api, executionId);
-      const message = await asked.api.raw(
-        "POST",
-        `/workflow-executions/${executionId}/sessions/${session?.id}/input`,
-        { message: "hi" }
-      );
-      expect(message.status).toBe(403);
+      expect(await sendMessage(asked.api, executionId)).toBe(403);
       await c.approver.api.call("PATCH", `/approvals/${approvalId}`, { status: "approved" });
       await waitForRun(c.requester.api, executionId, "completed");
     }

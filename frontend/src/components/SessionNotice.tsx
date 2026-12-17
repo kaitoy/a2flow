@@ -1,4 +1,4 @@
-/** @module SessionNotice — the bar a workflow session shows above its chat input while it waits. */
+/** @module SessionNotice — the bar a workflow session shows above its chat input, saying what it takes now. */
 "use client";
 
 import type { LucideIcon } from "lucide-react";
@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 export interface SessionNoticeProps {
   /** The icon beside the message. */
   icon: LucideIcon;
-  /** What the session waits for; announced to screen readers when it appears. */
+  /** What the session waits for, or that it is read-only; announced to screen readers when it appears. */
   message: string;
   /** A button beside the message, if the viewer can do something about it. */
   action?: ReactNode;
@@ -20,7 +20,8 @@ export interface SessionNoticeProps {
 
 /**
  * The shared shell of the notices above a workflow session's chat input:
- * `ConsultationNotice`, `InitiatorResumeNotice` and `InputRequestNotice`.
+ * `ConsultationNotice`, `InitiatorResumeNotice` and `InputRequestNotice`, and the
+ * session page's own note to a viewer who may only read.
  *
  * Only the message is the live region, so typing into `children` or a button
  * appearing in `action` is not read out as a status change.

@@ -485,8 +485,7 @@ export const ja = {
   "app.whyYouCantAnswer": "回答できない理由",
   "app.youAreAskedForInput":
     "あなたに入力依頼が届いています: {title}。上のフォームで回答してください。分からないことがあれば質問を送ってください。相談が開き、エージェントが実行を変えずに答えます。",
-  "app.youCanReadThisRunButNot":
-    "この実行であなたに入力依頼がありました。内容は読めますが、メッセージは送れません。",
+  "app.youCanReadThisRunButNot": "この実行の内容は読めますが、メッセージは送れません。",
   "approvals.approvalStatus": "承認ステータス",
   "approvals.approver": "承認者",
   "approvals.authorizedCalls": "許可された呼び出し",

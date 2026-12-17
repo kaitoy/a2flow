@@ -45,7 +45,9 @@ A decision resumes the run straight away, wherever it is made — in the chat or
 
 Each decision takes an optional **comment**. The decision itself is **final** — two members of an approver group can genuinely race each other, so a second decision that would change the recorded one is refused rather than overwriting it. Editing the comment afterwards is still allowed, and it moves neither the recorded decider nor the decision time, so the turnaround from request to decision stays the approver's real one.
 
-Only the designated approver may decide, with **no exception — not even a Super Admin** who is not the addressee. The same rule extends to task status: changing a task's status — by hand or by asking the execution agent to — is limited to the person who started the run and to an approver of an approval **covering that task**. An approver may move the steps their decision covers (the task an approval names and everything after it up to the next approval), which is what lets an approval resume the run; they cannot advance a task outside what they were asked to approve, since that would let any approver of the run stand in for the addressee.
+Only the designated approver may decide, with **no exception — not even a Super Admin** who is not the addressee.
+
+Deciding is also the whole of an approver's part. The decision resumes the run by itself, so neither before nor after it can an approver send messages to the run, attach files to it, or change a task's status. They can still read the chat, and ask about a request in a [consultation](./workflow-executions.md#consultations) while a session waits. Moving the run along stays with the person who started it. A Super Admin may step in, but not change the status of a task an approval **covers** (the task it names and everything after it up to the next approval), since that would stand in for the approver's decision.
 
 ### What a request authorizes {#what-a-request-authorizes}
 

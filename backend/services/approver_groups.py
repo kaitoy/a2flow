@@ -3,15 +3,14 @@
 An :class:`~models.approval.Approval` addressed to a
 :class:`~models.user_group.UserGroup` is resolvable by any member of that group
 whose *effective* roles include :attr:`~models.user.Role.approver` -- see
-``models/approval.py``. Four call sites need that same "which groups does this
+``models/approval.py``. Three call sites need that same "which groups does this
 caller count for" answer:
 
 * :meth:`services.approval.ApprovalService.resolve` and
   :meth:`~services.approval.ApprovalService.list`,
-* :class:`services.workflow_execution_access.WorkflowExecutionAccessPolicy`,
-* :class:`services.workflow_task.WorkflowTaskService`'s status-change guard.
+* :class:`services.workflow_execution_access.WorkflowExecutionAccessPolicy`.
 
-Keeping the rule here rather than duplicating it four times matters because the
+Keeping the rule here rather than duplicating it three times matters because the
 role half is the security-relevant half: passing *raw* group memberships to
 ``exists_for_approver`` would hand the shared workflow-session chat to every
 member of an approver group, including those who cannot approve anything. A

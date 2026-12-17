@@ -47,7 +47,7 @@ A run's chat is **shared by its participants**, not private to whoever started i
 | Who | What they get |
 |---|---|
 | The **initiator** who started the run | The full conversation, and the chat input |
-| A **designated approver** of one of its [approvals](./approvals.md) | The same conversation and state — approving resumes the original run rather than starting a fresh, empty one. Their approval is the one thing that is theirs to act on: an input form the agent renders for any other step — or a [confirmation an MCP server asks for](#mcp-server-confirmations) — is read-only for them, with a "Waiting for the initiator to respond." note beneath it |
+| A **designated approver** of one of its [approvals](./approvals.md) | The same conversation and state, to read — approving resumes the original run rather than starting a fresh, empty one. Their approval is the one thing that is theirs to act on: they cannot send messages to the run, before or after deciding, but may ask about a request in a [consultation](#consultations) while a session waits. An input form the agent renders for any other step — or a [confirmation an MCP server asks for](#mcp-server-confirmations) — is read-only for them, with a "Waiting for the initiator to respond." note beneath it |
 | Anyone the run **asked for input** (see [Input requests](#input-requests)) | The same conversation, read-only, whatever their roles. They answer the form addressed to them and, while it is open, may ask about it in a [consultation](#consultations) |
 | An **Admin** of the tenant | Read-only visibility |
 | Anyone else | No access |
@@ -194,7 +194,7 @@ Reading is limited to text. A spreadsheet, an image or an archive is stored and 
 
 | | |
 |---|---|
-| **Who can attach** | The run's initiator and its designated approvers — the same people who can drive the run. An Admin who is only watching, or someone asked for input, cannot attach |
+| **Who can attach** | The run's initiator, who is also the one who drives the run. A designated approver, an Admin who is only watching, or someone asked for input, cannot attach |
 | **Who can download** | Everyone who can read the chat, Admins included |
 | **How long they last** | As long as the run. Deleting the run deletes its files |
 | **Size limits** | Set per deployment — see [Configuration](../operations/configuration.md#session-files) |

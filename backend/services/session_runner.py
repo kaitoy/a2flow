@@ -317,7 +317,7 @@ class SessionRunner:
             ),
             initiator,
             # A person's own input runs with their authority -- an approver
-            # typing in the chat must not gain the initiator's -- and so does
+            # asking in a consultation must not gain the initiator's -- and so does
             # the recovery of a turn they started. Input nobody typed (kickoff,
             # a decision's resumption) runs as the initiator.
             acting_user_id=session_input.acting_user_id or initiator,

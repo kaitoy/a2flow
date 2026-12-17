@@ -10,15 +10,13 @@ create or delete path, and ``update`` touches only ``status`` / ``error_kind`` /
 (titles, descriptions, dependency edges and tool bindings are immutable once a
 task exists). Reading a task (``get``) is open to the execution's initiator, a
 designated approver of it, a super admin, or a plain admin (read-only,
-tenant-scoped); updating one is restricted to the initiator, a designated
-approver, or a super admin -- a plain admin cannot mutate tasks, mirroring
-``WorkflowExecutionService.resolve_agent``'s exclusion of admins from driving
-an execution's agent. Changing a task's ``status`` is further restricted: a
-caller who is only a designated approver of the run may advance a task only
-while it sits within the scope of an approval addressed to them (the task an
-approval names, and every task downstream of it up to the next approval --
-:mod:`infrastructure.approval_scope`). The initiator may change any task's
-status; a ``super_admin`` may only for a task no approval governs, mirroring
+tenant-scoped); updating one is restricted to the initiator or a super admin -- a
+designated approver or a plain admin cannot mutate tasks, just as neither may
+drive an execution's agent (``WorkflowExecutionAccessPolicy.assert_access``).
+Changing a task's ``status`` is further restricted: the initiator may change any
+task's, but a ``super_admin`` only that of a task no approval governs (the task
+an approval names, and every task downstream of it up to the next approval, are
+governed -- :mod:`infrastructure.approval_scope`), mirroring
 ``ApprovalService.resolve``'s no-bypass rule once an approval is in play. The
 execution agent's ``update_workflow_task`` tool applies the same rule to the
 chat-driven path.
@@ -40,6 +38,7 @@ from infrastructure.approval_scope import (
     may_change_governed_task_status,
 )
 from models.user import Role, User, has_any_role
+from models.workflow_execution import WorkflowExecution
 from models.workflow_task import (
     WorkflowTaskRead,
     WorkflowTaskUpdate,
@@ -53,7 +52,6 @@ from repositories.execution_session import ExecutionSessionRepository
 from repositories.query import FilterSpec, SortSpec
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
-from services.approver_groups import ApproverGroupResolver
 from services.mcp_tool_certificate import McpToolCertificateService
 from services.notification_dispatch import NotificationDispatcher
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
@@ -74,7 +72,6 @@ class WorkflowTaskService:
         access: WorkflowExecutionAccessPolicy,
         approvals: ApprovalRepository,
         notifications: NotificationDispatcher,
-        approver_groups: ApproverGroupResolver,
         certificates: McpToolCertificateService,
         sessions: ExecutionSessionRepository,
     ) -> None:
@@ -84,16 +81,14 @@ class WorkflowTaskService:
             repo: Repository providing WorkflowTask persistence.
             execution_repo: Repository used to resolve a task's parent execution for
                 the access check.
-            access: Policy restricting task operations to the execution initiator,
-                the execution's designated approvers, admins (read-only), and
-                super admins.
+            access: Policy restricting task operations to the execution initiator
+                and super admins, with designated approvers, whoever the run
+                asked for input, and admins read-only.
             approvals: Repository used to read the run's approvals so the
-                status-change guard can tell which approval governs the task
-                being advanced and who its designated approver is.
+                status-change guard can tell whether one governs the task being
+                advanced.
             notifications: Dispatcher the shared completion bookkeeping uses to
                 emit the one-shot ``execution_completed`` notification.
-            approver_groups: Resolver backing the status-change guard when a
-                governing approval is addressed to a group rather than one user.
             certificates: Service issuing a task's MCP tool certificate when it
                 starts and revoking it when it finishes, so a run driven through
                 these endpoints carries the same signed authority as one the
@@ -105,7 +100,6 @@ class WorkflowTaskService:
         self._execution_repo = execution_repo
         self._access = access
         self._approvals = approvals
-        self._approver_groups = approver_groups
         self._notifications = notifications
         self._certificates = certificates
         self._sessions = sessions
@@ -183,57 +177,58 @@ class WorkflowTaskService:
 
     async def _assert_execution_write_access(
         self, execution_id: str, caller: User
-    ) -> None:
-        """Authorize the caller to create, update, or delete a task.
+    ) -> WorkflowExecution:
+        """Authorize the caller to update a task, returning its execution.
 
-        Stricter than :meth:`_assert_execution_access`: a plain admin does
-        not pass here, only the execution initiator, a designated approver,
-        or a super admin -- mirroring ``WorkflowExecutionService.resolve_agent``.
+        Stricter than :meth:`_assert_execution_access`: only the execution
+        initiator or a super admin passes here, not a designated approver or a
+        plain admin -- mirroring ``WorkflowExecutionService.send_input``.
 
         Args:
             execution_id: Identifier of the parent workflow execution.
             caller: The authenticated user performing the task mutation.
 
+        Returns:
+            The parent workflow execution.
+
         Raises:
             NotFoundError: If the parent execution does not exist (so a missing
                 parent surfaces as 404 before any 403).
-            ForbiddenError: If the caller is neither the execution initiator, a
-                designated approver of the execution, nor a super admin.
+            ForbiddenError: If the caller is neither the execution initiator nor
+                a super admin.
         """
         execution = await self._execution_repo.get(execution_id)
         if execution is None:
             raise NotFoundError("WorkflowExecution", execution_id)
-        await self._access.assert_access(execution_id, execution.initiator_id, caller)
+        self._access.assert_access(execution.initiator_id, caller)
+        return execution
 
     async def _assert_status_change_allowed(
-        self, task: WorkflowTaskRead, caller: User
+        self, task: WorkflowTaskRead, initiator_id: str, caller: User
     ) -> None:
-        """Restrict a ``status`` transition to the initiator or an eligible approver.
+        """Restrict a ``status`` transition to the initiator, or a super admin on an ungoverned task.
 
-        A participant who is only a designated approver of the run may advance a
-        task only while it sits within the scope of an approval addressed to
-        them -- the named ``approver``, or a member of its ``approver_group_id``
-        holding the ``approver`` role. The run's initiator may change any task's
-        status; a ``super_admin`` may only for a task no approval governs, since
-        once an approval is in play the "only the addressee decides" invariant
-        holds for them too, matching ``ApprovalService.resolve``.
+        The run's initiator may change any task's status. A ``super_admin`` may
+        only for a task no approval governs, since once an approval is in play
+        the "only the addressee decides" invariant holds for them too, matching
+        ``ApprovalService.resolve``.
 
         "Governs" follows :mod:`infrastructure.approval_scope`: an approval
         covers the task it names and every task downstream of it up to the next
-        approval, so approving one step lets the covered steps that follow it be
-        advanced without each carrying an approval of its own. The execution
-        agent's ``update_workflow_task`` tool applies the same rule to the
-        chat-driven path.
+        approval. The execution agent's ``update_workflow_task`` tool applies
+        the same rule to the chat-driven path.
 
         Args:
             task: The task whose ``status`` is being changed.
+            initiator_id: The user who started the task's run.
             caller: The authenticated user performing the update.
 
         Raises:
-            ForbiddenError: If the caller is neither the execution initiator nor
-                an eligible approver of an approval covering the task (nor, for a
-                task no approval governs, a super admin).
+            ForbiddenError: If the caller is neither the execution initiator nor,
+                for a task no approval governs, a super admin.
         """
+        if caller.id == initiator_id:
+            return  # Always allowed: skip loading the run's graph.
         tasks = await self._repo.list(
             limit=_MAX_TASKS,
             offset=0,
@@ -241,19 +236,16 @@ class WorkflowTaskService:
         )
         approvals = await self._approvals.list_for_execution(task.workflow_execution_id)
         governing = governing_approvals(tasks, active_approval_by_task(approvals))
-        execution = await self._execution_repo.get(task.workflow_execution_id)
         if may_change_governed_task_status(
             caller_id=caller.id,
-            initiator_id=execution.initiator_id if execution is not None else "",
+            initiator_id=initiator_id,
             caller_is_super_admin=has_any_role(caller.roles, Role.super_admin),
-            governing_approval_ids=governing.get(task.id, frozenset()),
-            approvals_by_id={approval.id: approval for approval in approvals},
-            caller_approver_group_ids=await self._approver_groups.group_ids_for(caller),
+            governed=bool(governing.get(task.id)),
         ):
             return
         raise ForbiddenError(
-            "Only the execution initiator, or an approver an approval covering "
-            "this task is addressed to, can change this task's status"
+            "Only the execution initiator can change the status of a task an "
+            "approval covers"
         )
 
     async def get(
@@ -321,9 +313,9 @@ class WorkflowTaskService:
         run's task list is fixed at execute time, so titles, descriptions,
         dependency edges and tool bindings cannot be changed here (nor can a
         task be created or deleted through the REST API). Changing ``status`` is
-        further restricted to the execution initiator or an eligible approver of
-        an approval covering the task, on top of the general execution-access
-        check — see :meth:`_assert_status_change_allowed`.
+        further restricted for a super admin to the tasks no approval covers, on
+        top of the general execution-access check — see
+        :meth:`_assert_status_change_allowed`.
 
         Once the write lands, the parent run's completion is re-evaluated, so a
         run finished through this endpoint reaches the same terminal state as
@@ -340,14 +332,18 @@ class WorkflowTaskService:
         Raises:
             NotFoundError: If no task exists with the given ID.
             ForbiddenError: If the caller may not act on the task's execution
-                (a plain admin is rejected, see :meth:`_assert_execution_write_access`),
-                or is changing ``status`` on a task outside the scope of any
-                approval addressed to them.
+                (a designated approver and a plain admin are rejected, see
+                :meth:`_assert_execution_write_access`), or is a super admin
+                changing ``status`` on a task an approval covers.
         """
         task = await self._get_or_404(task_id)
-        await self._assert_execution_write_access(task.workflow_execution_id, caller)
+        execution = await self._assert_execution_write_access(
+            task.workflow_execution_id, caller
+        )
         if data.status is not None and data.status != task.status:
-            await self._assert_status_change_allowed(task, caller)
+            await self._assert_status_change_allowed(
+                task, execution.initiator_id, caller
+            )
         updated = await self._repo.update(task_id, data, user_id=caller.id)
         await self._settle_certificate(updated, caller)
         await self._evaluate_completion(updated.workflow_execution_id, caller.id)

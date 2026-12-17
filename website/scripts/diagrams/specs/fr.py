@@ -328,8 +328,8 @@ SPECS["concepts/authorization-effective-roles"] = head(
 # ---------------------------------------------------------------- concepts/authorization-session-matrix
 SPECS["concepts/authorization-session-matrix"] = head(
     "Who can reach which session", "Qui accède à quelle session",
-    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.",
-    "Matrice d'accès montrant que les Développeurs, le créateur du workflow et le Super administrateur accèdent à une session de conception, les Relecteurs y ayant un accès en lecture seule, tandis que l'initiateur de l'exécution, ses approbateurs désignés et le Super administrateur accèdent à une session du workflow, l'Administrateur et les personnes à qui une saisie est demandée y ayant un accès en lecture seule.",
+    "Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator and Super Admin reach a Workflow session, with the run's designated approvers, Admin, and anyone asked for input holding read-only access to the Workflow session.",
+    "Matrice d'accès montrant que les Développeurs, le créateur du workflow et le Super administrateur accèdent à une session de conception, les Relecteurs y ayant un accès en lecture seule, tandis que l'initiateur de l'exécution et le Super administrateur accèdent à une session du workflow, les approbateurs désignés de l'exécution, l'Administrateur et les personnes à qui une saisie est demandée y ayant un accès en lecture seule.",
 ) + [
     # The Super Admin column widens to hold "Super administrateur".
     ('<rect x="1380" y="72" width="148"', '<rect x="1380" y="72" width="172"'),
@@ -353,15 +353,16 @@ SPECS["concepts/authorization-session-matrix"] = head(
     label("Asked for input", "Sollicité"),
     label("named in a request", "pour une saisie"),
     label("answers its form", "répond au formulaire"),
+    label("decides, may ask", "décide et consulte"),
     label("Admin", "Administrateur"),
     label("tenant admin", "administrateur du tenant"),
     label("Super Admin", "Super administrateur"),
     label("unrestricted", "sans restriction"),
     label("Design session", "Session de conception"),
     label("Workflow session", "Session du workflow"),
-    (">Yes</text>", ">Oui</text>", 6),
+    (">Yes</text>", ">Oui</text>", 5),
     (">No access</text>", ">Aucun accès</text>", 8),
-    (">Read only</text>", ">Lecture seule</text>", 4),
+    (">Read only</text>", ">Lecture seule</text>", 5),
     (">can't drive it</text>", ">ne peut pas la piloter</text>", 2),
     label("LEGEND", "LÉGENDE"),
     label("Full access", "Accès complet"),

@@ -8,7 +8,7 @@
  */
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Eye } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
@@ -20,6 +20,7 @@ import { ExecutionSessionTabs, sessionNames } from "@/components/ExecutionSessio
 import { InitiatorResumeNotice } from "@/components/InitiatorResumeNotice";
 import { InputRequestNotice } from "@/components/InputRequestNotice";
 import { MessageList } from "@/components/MessageList";
+import { SessionNotice } from "@/components/SessionNotice";
 import { AccessDeniedState } from "@/components/ui/access-denied-state";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -112,7 +113,9 @@ function useSessionSelection(execution: WorkflowExecution) {
 
 /**
  * Whether an approval of the run is addressed to the viewer, which lets them
- * drive its chat -- unlike the `approver` role alone. False until known.
+ * ask about a request the run waits on -- unlike the `approver` role alone.
+ * Null until known; a read that fails is tried again every
+ * {@link SESSIONS_POLL_MS}, since nothing else changes while the run waits.
  *
  * @param executionId - The run.
  * @param viewer - The signed-in user.
@@ -124,21 +127,29 @@ function useApprovesRun(
   executionId: string,
   viewer: User | null,
   inputRequests: InputRequest[] | null
-): boolean {
-  const [approves, setApproves] = useState(false);
+): boolean | null {
+  const [approves, setApproves] = useState<boolean | null>(null);
   useEffect(() => {
     if (!viewer || !inputRequests) return;
     let active = true;
-    listApprovals({
-      limit: 1000,
-      filters: [{ field: "workflowExecutionId", op: "eq", value: executionId }],
-    })
-      .then((approvals) => {
-        if (active) setApproves(approvals.some((a) => isApproverOf(a, viewer)));
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      listApprovals({
+        limit: 1000,
+        filters: [{ field: "workflowExecutionId", op: "eq", value: executionId }],
       })
-      .catch((err: unknown) => console.error("failed to list the run's approvals", err));
+        .then((approvals) => {
+          if (active) setApproves(approvals.some((a) => isApproverOf(a, viewer)));
+        })
+        .catch((err: unknown) => {
+          console.error("failed to list the run's approvals", err);
+          if (active) retry = setTimeout(read, SESSIONS_POLL_MS);
+        });
+    };
+    read();
     return () => {
       active = false;
+      clearTimeout(retry);
     };
   }, [executionId, viewer, inputRequests]);
   return approves;
@@ -254,18 +265,29 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
   if (inputRequests === null) waitingNote = t("common.loading");
   else if (request) waitingNote = t("app.waitingForRecipientToRespond", { recipient });
 
-  // Someone who was only asked for input reads the chat, and may ask about the
-  // request while it is open -- from its session or in its consultation -- but
-  // not drive the run. An approver of this run may, whatever they were asked.
-  const wasAsked =
-    !isInitiator &&
-    !hasRole(currentUser, Role.SUPER_ADMIN) &&
-    (inputRequests ?? []).some((r) => isAddressedTo(r, currentUser));
-  const approvesRun = useApprovesRun(execution.id, currentUser, wasAsked ? inputRequests : null);
-  const isGuest = wasAsked && !approvesRun;
-  const readOnly =
-    isGuest &&
-    !openRequests.some((r) => r.sessionId === viewedSessionId && isAddressedTo(r, currentUser));
+  // Only the initiator (or a super admin) drives the run. Everyone else reads
+  // the chat; while the viewed session waits on someone, an approver of the run
+  // and whoever that request is addressed to may also ask about it -- from the
+  // session or in its consultation. Mirrors `WorkflowExecutionAccessPolicy`.
+  const canDrive = isInitiator || hasRole(currentUser, Role.SUPER_ADMIN);
+  const waitingStatus = sessions.find((s) => s.id === viewedSessionId)?.status;
+  const waitsOnSomeone =
+    waitingStatus === "waiting_for_approval" || waitingStatus === "waiting_for_answer";
+  const approvesRun = useApprovesRun(
+    execution.id,
+    currentUser,
+    canDrive || !waitsOnSomeone ? null : inputRequests
+  );
+  const canConsult =
+    openRequests.some((r) => r.sessionId === viewedSessionId && isAddressedTo(r, currentUser)) ||
+    (approvesRun === true && waitsOnSomeone);
+  const readOnly = !canDrive && !canConsult;
+  // Said, and announced, only once it is known that they may not ask either.
+  const showsReadOnly =
+    readOnly &&
+    inputRequests !== null &&
+    waitingStatus !== undefined &&
+    (!waitsOnSomeone || approvesRun !== null);
 
   // A notification links to the run, not to the branch that asks: open that one.
   const routedToRequest = useRef(false);
@@ -399,15 +421,17 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
             onDecline={(reason) => void declineForm(request.toolCallId ?? "", reason)}
           />
         )}
-        {readOnly && (
-          <p className="shrink-0 mx-4 mb-2 text-sm text-on-surface-variant">
-            {t("app.youCanReadThisRunButNot")}
-          </p>
+        {showsReadOnly && (
+          <SessionNotice
+            icon={Eye}
+            message={t("app.youCanReadThisRunButNot")}
+            testId="chat-read-only"
+          />
         )}
         <ChatInput
           onSend={asksInConsultation ? askInConsultation : sendMessage}
           disabled={isRunning || readOnly}
-          allowAttachments={!asksInConsultation && !isGuest}
+          allowAttachments={canDrive && !asksInConsultation}
           suggestions={suggestions}
         />
       </div>

@@ -30,6 +30,7 @@ from infrastructure.workflow_task_tools import (
 )
 from models.approval import Approval, ApprovalStatus
 from models.notification import Notification, NotificationType
+from models.user import Role
 from models.workflow_execution import WorkflowExecution, WorkflowExecutionStatus
 from models.workflow_task import WorkflowTask, WorkflowTaskStatus
 from repositories.notification import SqlNotificationRepository
@@ -126,8 +127,8 @@ def _ctx(
 
     ``user_id`` defaults to ``"owner"`` -- the id :func:`_seed_session` records as
     the run's initiator -- so a plain ``_ctx()`` drives the tools as the
-    participant who may advance any task. Tests exercising the approver
-    status-change restriction pass ``state={ACTING_USER_STATE_KEY: <approver>}``.
+    participant who may advance any task. Tests exercising the status-change
+    restriction pass ``state={ACTING_USER_STATE_KEY: <someone else>}``.
     """
     return SimpleNamespace(
         session=SimpleNamespace(id=session_id), user_id=user_id, state=state
@@ -200,35 +201,13 @@ async def test_update_preserves_unset_fields(engine: AsyncEngine) -> None:
     assert updated["status"] == "completed"
 
 
-# ---------- approver status-change restriction ----------
+# ---------- who may change a status ----------
 
 
-async def test_approver_can_advance_their_own_approval_task(
+async def test_approver_cannot_advance_a_task_their_approval_covers(
     engine: AsyncEngine,
 ) -> None:
-    """The person an approval is addressed to may advance the task it names."""
-    execution_id = await _seed_session(engine, user_id="owner")
-    task_id = await seed_workflow_task(engine, execution_id, title="Gated")
-    await _insert_approval(
-        engine,
-        workflow_execution_id=execution_id,
-        workflow_task_id=task_id,
-        approver="carol",
-    )
-
-    updated = await update_workflow_task(
-        task_id,
-        _ctx(state={ACTING_USER_STATE_KEY: "carol"}),
-        status="completed",
-    )
-    assert updated["status"] == "completed"
-
-
-async def test_approver_can_advance_downstream_covered_task(
-    engine: AsyncEngine,
-) -> None:
-    """An approval covers the steps downstream of the task it names, so its
-    approver may advance those too -- this is what resumes the run."""
+    """Neither the task an approval names nor one downstream of it is its approver's."""
     execution_id = await _seed_session(engine, user_id="owner")
     gate = await seed_workflow_task(engine, execution_id, title="Gate")
     downstream = await seed_workflow_task(
@@ -241,45 +220,44 @@ async def test_approver_can_advance_downstream_covered_task(
         approver="carol",
     )
 
-    updated = await update_workflow_task(
-        downstream,
-        _ctx(state={ACTING_USER_STATE_KEY: "carol"}),
-        status="completed",
-    )
-    assert updated["status"] == "completed"
+    for task_id in (gate, downstream):
+        result = await update_workflow_task(
+            task_id,
+            _ctx(state={ACTING_USER_STATE_KEY: "carol"}),
+            status="completed",
+        )
+        assert "only the person who started the run" in result["error"]
+        async with AsyncSession(engine) as db:
+            task = await db.get(WorkflowTask, task_id)
+        assert task is not None
+        assert task.status is WorkflowTaskStatus.pending
 
 
-async def test_approver_cannot_advance_task_outside_their_approval(
+async def test_super_admin_can_advance_only_an_uncovered_task(
     engine: AsyncEngine,
 ) -> None:
-    """A task no approval addressed to the approver covers stays untouched."""
     execution_id = await _seed_session(engine, user_id="owner")
     gated = await seed_workflow_task(engine, execution_id, title="Gated")
-    unrelated = await seed_workflow_task(engine, execution_id, title="Unrelated")
+    uncovered = await seed_workflow_task(engine, execution_id, title="Uncovered")
     await _insert_approval(
         engine,
         workflow_execution_id=execution_id,
         workflow_task_id=gated,
         approver="carol",
     )
+    await seed_users(engine, ["root"], roles=[Role.super_admin])
 
-    result = await update_workflow_task(
-        unrelated,
-        _ctx(state={ACTING_USER_STATE_KEY: "carol"}),
-        status="completed",
-    )
-    assert "approval addressed to you" in result["error"]
-
-    async with AsyncSession(engine) as db:
-        task = await db.get(WorkflowTask, unrelated)
-    assert task is not None
-    assert task.status is WorkflowTaskStatus.pending
+    ctx = _ctx(state={ACTING_USER_STATE_KEY: "root"})
+    refused = await update_workflow_task(gated, ctx, status="completed")
+    assert "error" in refused
+    allowed = await update_workflow_task(uncovered, ctx, status="completed")
+    assert allowed["status"] == "completed"
 
 
 async def test_initiator_can_advance_any_task_despite_an_approval(
     engine: AsyncEngine,
 ) -> None:
-    """The restriction is on approvers only; the initiator still drives freely."""
+    """The initiator still drives freely."""
     execution_id = await _seed_session(engine, user_id="owner")
     gated = await seed_workflow_task(engine, execution_id, title="Gated")
     unrelated = await seed_workflow_task(engine, execution_id, title="Unrelated")

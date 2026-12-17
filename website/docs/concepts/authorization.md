@@ -27,7 +27,7 @@ A group is also addressable in its own right: an [approval](../guides/approvals.
 
 | Role | Grants |
 |---|---|
-| `super_admin` | Everything (bypasses every role gate; does **not** bypass the two designated-approver checks in the [matrix below](./authorization.md#workflow-execution-access)) |
+| `super_admin` | Everything (bypasses every role gate; does **not** bypass the two approval checks in the [matrix below](./authorization.md#workflow-execution-access)) |
 | `admin` | User CRUD, secrets CRUD, deleting workflow executions, and read-only visibility into every workflow execution, its tasks, and its chat history, and every approval, in their tenant (see [Workflow execution and its workflow session](./authorization.md#workflow-execution-access) — apart from deleting one, an Admin cannot drive an execution's agent, change one of its tasks' status, or resolve an approval) |
 | `developer` | Secrets CRUD (local secrets only — a [HashiCorp Vault secret](../guides/secrets.md#the-two-types) is `admin`-only), MCP server CRUD, [tool-mock](../guides/tool-mocks.md) CRUD, agent-skill CRUD, workflow generation/editing — including regenerating a workflow's AI-generated **Generated prompt**, though only a Super Admin may edit that field directly — task-template CRUD, driving the design-session chat, running workflows (`POST /workflows/{id}/execute`) — including `draft` workflows and the unpublished edits of a `modified` one, for pre-publish testing. Publishing and deactivating are **not** included — that's `reviewer`'s job |
 | `reviewer` | Publishing and deactivating a workflow — the two operations `developer` no longer performs. Shares `developer`'s full read visibility into a workflow: a `draft` workflow, a `modified` workflow's unpublished edits, and the design-session chat history all read the same way for a Reviewer as for a Developer. Cannot edit a workflow, its task templates, or drive its design session |
@@ -67,8 +67,8 @@ A2Flow has two kinds of chat, and they are gated in two different ways:
 - A **design session** is the chat a workflow is designed in. Access is decided by **role**: designing is developer work, so the tenant's Developers share it and may drive it; Reviewers may read it too, to review the design before publishing, but not drive it.
 - A **workflow session** is the chat one run happens in. Access is decided by **participation**: the person who started the run and the people asked to approve something in it share it, whatever their roles. Anyone it asks for input may read it.
 
-![Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.](./img/authorization-session-matrix.svg#gh-light-mode-only)
-![Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator, its designated approvers, and Super Admin reach a Workflow session, with Admin and anyone asked for input holding read-only access to the Workflow session.](./img/authorization-session-matrix-dark.svg#gh-dark-mode-only)
+![Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator and Super Admin reach a Workflow session, with the run's designated approvers, Admin, and anyone asked for input holding read-only access to the Workflow session.](./img/authorization-session-matrix.svg#gh-light-mode-only)
+![Access matrix showing that Developers, the workflow's creator, and Super Admin reach a Design session, with Reviewers holding read-only access to it, while the run's initiator and Super Admin reach a Workflow session, with the run's designated approvers, Admin, and anyone asked for input holding read-only access to the Workflow session.](./img/authorization-session-matrix-dark.svg#gh-dark-mode-only)
 
 ### Design session {#design-session-access}
 
@@ -86,16 +86,17 @@ Admitting the creator explicitly means nobody is locked out of a chat they start
 
 ### Workflow execution and its workflow session {#workflow-execution-access}
 
-Beyond roles, each operation on a workflow execution requires the caller to be the execution's **initiator** (the user who ran the workflow) or a **designated approver of one of its approvals** — the named user, or a member holding `approver` of a group one is addressed to (see [Human approval](../guides/approvals.md#human-approval)). This preserves the approver-sharing design — the approver joins the initiator's chat — while keeping third parties out. Whoever the run [asked for input](../guides/workflow-executions.md#input-requests) gets the narrowest part: reading, and answering. Reading is broader, and the acting operations are narrower:
+Beyond roles, what a caller may do with a workflow execution depends on their part in it. The execution's **initiator** (the user who ran the workflow) drives it. A **designated approver of one of its approvals** — the named user, or a member holding `approver` of a group one is addressed to (see [Human approval](../guides/approvals.md#human-approval)) — joins the initiator's chat to read it and to decide. Whoever the run [asked for input](../guides/workflow-executions.md#input-requests) joins it to read and to answer. Neither may drive the run, not even after deciding or answering, and third parties are kept out:
 
 | Operation | Endpoint | Initiator | Designated approver | Asked for input | Admin (same tenant) | Super Admin |
 |---|---|---|---|---|---|---|
 | Read the execution | `GET /workflow-executions/{id}` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | List or open its tasks | `GET .../workflow-tasks` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Read the workflow session's history | `GET .../messages` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Drive its agent | `POST .../agent` | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Drive its agent | `POST .../agent` | ✅ | ❌ | ❌ | ❌ | ✅ |
+| Ask in a [consultation](../guides/workflow-executions.md#consultations) | `POST .../consultation` | ✅ | ✅ | Only while the form addressed to them is open | ❌ | ✅ |
 | Answer a form addressed to someone | `POST .../input` | ❌ | ❌ | Only the form addressed to them | ❌ | ❌ |
-| Change a task's **status** (by hand or through the agent) | `PATCH /workflow-tasks/{id}` | ✅ | Only for a task an approval addressed to them covers | ❌ | ❌ | Only for a task no approval covers |
+| Change a task's **status** (by hand or through the agent) | `PATCH /workflow-tasks/{id}` | ✅ | ❌ | ❌ | ❌ | Only for a task no approval covers |
 | Have the agent **request an approval** or **input** | — | ✅ | ❌ | ❌ | ❌ | ✅ |
 | Resolve an approval | `PATCH /approvals/{id}` | ❌ | Only that approval's approver | ❌ | ❌ | ❌ |
 | Delete the execution | `DELETE /workflow-executions/{id}` | Only if Admin | Only if Admin | Only if Admin | ✅ | ✅ |
@@ -106,9 +107,9 @@ A run's **task list is fixed when the workflow is executed** — the tasks are c
 
 **The last four rows are the ones worth reading twice.**
 
-The status row and the resolve row are the **ownership-layer exceptions to the Super Admin bypass** promised at the top of this page: only the designated approver may resolve an approval, and a task's status may be changed only by the initiator or by an approver an approval **covering that task** is addressed to — not merely any approver of the execution, and (once an approval covers the task) not a Super Admin or Admin either. An approver may advance a task only within the scope of what they were asked to approve — the task an approval names and the steps after it up to the next approval — which is what lets a decision resume the run without letting an approver push unrelated steps forward. Otherwise, flipping a task straight to `completed` would let anyone stand in for the addressee (see [Human approval](../guides/approvals.md#human-approval)). The rule is the same whether the change is made by hand or asked of the execution agent in the workflow session's chat: the agent refuses a status change its driver could not make directly.
+The status row and the resolve row are the **ownership-layer exceptions to the Super Admin bypass** promised at the top of this page: only the designated approver may resolve an approval, and once an approval **covers a task** — the task it names and the steps after it up to the next approval — only the initiator may change that task's status, not a Super Admin. Otherwise, flipping a task straight to `completed` would let anyone stand in for the addressee (see [Human approval](../guides/approvals.md#human-approval)). An approver has no need to change a status either: the decision itself resumes the run on the initiator's behalf. The rule is the same whether the change is made by hand or asked of the execution agent in the workflow session's chat: the agent refuses a status change its driver could not make directly.
 
-The request row closes the matching gap on the other side of a decision. The agent asks for an approval only while the run's initiator or a Super Admin is the one chatting; when an approver drives the chat, it refuses to open a request. So an approver can never address a request to themselves, replace the request someone else was asked to decide, and then approve it. The decision itself resumes the run on the initiator's behalf, so an approval the next steps call for is still requested as usual. Asking someone for input follows the same rule, because it opens the chat to them.
+The request row closes the matching gap on the other side of a decision. The agent asks for an approval only while the run's initiator or a Super Admin is the one driving it, and never in a consultation, the only place an approver can write. So an approver can never address a request to themselves, replace the request someone else was asked to decide, and then approve it. The decision itself resumes the run on the initiator's behalf, so an approval the next steps call for is still requested as usual. Asking someone for input follows the same rule, because it opens the chat to them.
 
 **Deleting** an execution is the opposite shape: it is a plain role gate with no ownership component at all, so an Admin may delete any execution in the tenant while a non-Admin initiator may not delete their own. Deleting removes the run's tasks and its workflow session with it.
 

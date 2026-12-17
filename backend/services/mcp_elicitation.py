@@ -127,7 +127,7 @@ class MCPElicitationService:
         execution = await self._executions.get(execution_id)
         if execution is None:
             raise NotFoundError("WorkflowExecution", execution_id)
-        await self._access.assert_access(execution_id, execution.initiator_id, caller)
+        self._access.assert_access(execution.initiator_id, caller)
         if caller.id != execution.initiator_id:
             raise ForbiddenError("only the run's initiator can answer its questions")
         question = await self._question(execution_id, session_id, elicitation_id)

@@ -839,7 +839,7 @@ async def request_approval(
     when the Skill calls for a specific person.
 
     Only a turn driven by the person who started the run (or a super admin) may
-    request an approval. When an approver is the one chatting, the request is
+    request an approval. When someone else is the one chatting, the request is
     refused: tell them the run's initiator has to continue it, and end the turn.
 
     Args:
@@ -901,9 +901,9 @@ async def request_approval(
                 }
             calling = _calling_session_id(tool_context)
             execution = await s.execution_repo.get(s.execution_id)
-            # A participant who is only an approver may drive the chat, but
-            # must not open a request -- one addressed to themselves would
-            # supersede another approver's gate and be theirs to decide. A
+            # The access policy already keeps approvers from driving the run,
+            # but one must never open a request -- addressed to themselves, it
+            # would supersede another approver's gate and be theirs to decide. A
             # decision's own resumption runs as the initiator, so the run's
             # next approval is still requested normally.
             acting_user_id = _user_id(tool_context)

@@ -11,7 +11,7 @@ Una sesión es un chat que comparten varias partes: el agente, la persona que lo
 
 | Sesión | La comparten | Todos los demás |
 |---|---|---|
-| **Sesión del flujo de trabajo** | El iniciador de la ejecución y el aprobador designado de cualquiera de sus [aprobaciones](./approvals.md) | Un Administrador del tenant y cualquiera a quien la ejecución [pidió información](../guides/workflow-executions.md#input-requests) la ven en solo lectura; nadie más tiene acceso |
+| **Sesión del flujo de trabajo** | El iniciador de la ejecución y, para leer y decidir, el aprobador designado de cualquiera de sus [aprobaciones](./approvals.md) | Un Administrador del tenant y cualquiera a quien la ejecución [pidió información](../guides/workflow-executions.md#input-requests) la ven en solo lectura; nadie más tiene acceso |
 | **Sesión de diseño** | Todos los Desarrolladores del tenant, además de los Superadministradores y el creador del flujo de trabajo | Sin acceso |
 
 Una aprobación dirigida a un grupo incorpora a todos los miembros que tienen `approver`, de modo que el chat sigue la pertenencia al grupo: ese acceso existe precisamente para poder decidir. Como varias personas publican en una misma conversación, cada mensaje lleva un **avatar de remitente**, y cada participante ve todas las respuestas a medida que se escriben, sin recargar.

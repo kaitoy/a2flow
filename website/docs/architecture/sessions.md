@@ -11,7 +11,7 @@ A session is a chat several parties share: the agent, the person who opened it, 
 
 | Session | Shared by | Everyone else |
 |---|---|---|
-| **Workflow session** | The run's initiator, and the designated approver of any of its [approvals](./approvals.md) | An Admin of the tenant, and anyone the run [asked for input](../guides/workflow-executions.md#input-requests), sees it read-only; nobody else has access |
+| **Workflow session** | The run's initiator, and, to read and decide, the designated approver of any of its [approvals](./approvals.md) | An Admin of the tenant, and anyone the run [asked for input](../guides/workflow-executions.md#input-requests), sees it read-only; nobody else has access |
 | **Design session** | Every Developer in the tenant, plus Super Admins and the workflow's creator | No access |
 
 An approval addressed to a group brings in every member holding `approver`, so the chat follows the group's membership — deciding is what that access exists to enable. Because several people post into one conversation, every message carries a **sender avatar**, and each participant sees every reply as it is written, without reloading.

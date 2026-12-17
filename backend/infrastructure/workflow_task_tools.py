@@ -10,9 +10,8 @@ Bulk template registration lives in
 the workflow's templates.
 
 :func:`update_workflow_task` also carries the session's status-change rule for
-the chat-driven path: when the turn is driven by someone who is only a
-designated approver of the run, a status change is accepted only for a task an
-approval addressed to them governs, mirroring
+the chat-driven path: the run's initiator may change any task's, a super admin
+only that of a task no approval governs, and nobody else any, mirroring
 :meth:`services.workflow_task.WorkflowTaskService._assert_status_change_allowed`.
 
 :func:`wait_until` lets the agent honor a task's time requirement: it records
@@ -68,10 +67,6 @@ from models.workflow_task import (
     WorkflowTaskUpdate,
 )
 from repositories.approval import ApprovalRepository, SqlApprovalRepository
-from repositories.effective_roles import (
-    EffectiveRoleRepository,
-    SqlEffectiveRoleRepository,
-)
 from repositories.exceptions import (
     NotFoundError,
 )
@@ -85,7 +80,7 @@ from repositories.tenant_bootstrap import (
     resolve_workflow_execution_tenant,
 )
 from repositories.user import SqlUserRepository, UserRepository
-from repositories.user_group import SqlUserGroupRepository, UserGroupRepository
+from repositories.user_group import SqlUserGroupRepository
 from repositories.workflow_execution import (
     SqlWorkflowExecutionRepository,
     WorkflowExecutionRepository,
@@ -164,19 +159,16 @@ class _Scope:
     task_repo: WorkflowTaskRepository
     #: The run's ADK sessions, which newly runnable tasks are assigned to.
     session_repo: ExecutionSessionRepository
-    #: The run's approvals, so :func:`update_workflow_task` can tell which
-    #: approval governs a task before letting a designated approver advance it.
+    #: The run's approvals, so :func:`update_workflow_task` can tell whether one
+    #: governs a task before letting a super admin advance it.
     approval_repo: ApprovalRepository
     certificates: "McpToolCertificateService"
     # Quoted so the dataclass does not evaluate the name at class-creation
     # time -- it only exists under TYPE_CHECKING (see the import above).
     notifications: "NotificationDispatcher"
-    #: Not tenant scoped -- neither ``User`` nor a membership row is a
-    #: ``TenantScoped`` entity; the status guard checks the acting user's roles
-    #: and approver-group membership itself.
+    #: Not tenant scoped -- ``User`` is not a ``TenantScoped`` entity; the status
+    #: guard checks the acting user's roles itself.
     user_repo: UserRepository
-    effective_role_repo: EffectiveRoleRepository
-    group_repo: UserGroupRepository
 
     async def is_consultation(self, session_id: str | None) -> bool:
         """Return whether ``session_id`` is a consultation session of this run."""
@@ -266,8 +258,6 @@ async def _repos(tool_context: ToolContext) -> AsyncIterator[_Scope]:
             certificates=build_mcp_tool_certificate_service(db, tenant_id=tenant_id),
             notifications=build_notification_dispatcher(db, tenant_id=tenant_id),
             user_repo=user_repo,
-            effective_role_repo=SqlEffectiveRoleRepository(db),
-            group_repo=group_repo,
         )
 
 
@@ -642,19 +632,12 @@ async def _status_change_denied_reason(
     The chat-driven counterpart of
     :meth:`services.workflow_task.WorkflowTaskService._assert_status_change_allowed`.
     The human driving this turn already passed
-    ``WorkflowExecutionAccessPolicy.assert_access`` at the ``/agent`` route, so
-    they are the run's initiator, a super admin, or a designated approver of one
-    of its approvals. This narrows the last case: a caller who is only an
-    approver may advance a task only while an approval addressed to them governs
-    it (the task an approval names, and every task downstream of it up to the
-    next approval -- :func:`infrastructure.approval_scope.governing_approvals`).
-    That is what still lets an approval resume the run through the covered steps
-    that follow it, while keeping an approver from advancing unrelated ones.
-
-    The :class:`~services.approver_groups.ApproverGroupResolver` import is
-    deferred to call time for the same reason the ones in :func:`_repos` are --
-    reaching into ``services`` at module import time closes a cycle back through
-    ``infrastructure.agent``.
+    ``WorkflowExecutionAccessPolicy.assert_access`` when they sent their message,
+    so they are the run's initiator or a super admin. This narrows the latter: a
+    super admin may not advance a task an approval governs (the task it names,
+    and every task downstream of it up to the next approval --
+    :func:`infrastructure.approval_scope.governing_approvals`). A turn a decision
+    resumes acts as the initiator, so it passes here too.
 
     Args:
         s: The current tool call's resolved run and repositories.
@@ -664,8 +647,6 @@ async def _status_change_denied_reason(
     Returns:
         An error message for the model, or ``None`` when the change is allowed.
     """
-    from services.approver_groups import ApproverGroupResolver
-
     execution = await s.execution_repo.get(s.execution_id)
     initiator_id = execution.initiator_id if execution is not None else ""
     if acting_user_id == initiator_id:
@@ -676,22 +657,18 @@ async def _status_change_denied_reason(
     )
     approvals = await s.approval_repo.list_for_execution(s.execution_id)
     governing = governing_approvals(tasks, active_approval_by_task(approvals))
-    resolver = ApproverGroupResolver(s.group_repo, s.effective_role_repo)
-    group_ids = await resolver.group_ids_for(user) if user is not None else ()
     if may_change_governed_task_status(
         caller_id=acting_user_id,
         initiator_id=initiator_id,
         caller_is_super_admin=(
             user is not None and has_any_role(user.roles, Role.super_admin)
         ),
-        governing_approval_ids=governing.get(task.id, frozenset()),
-        approvals_by_id={approval.id: approval for approval in approvals},
-        caller_approver_group_ids=group_ids,
+        governed=bool(governing.get(task.id)),
     ):
         return None
     return (
-        "you may only advance tasks covered by an approval addressed to you; "
-        f"task {task.id!r} is not one of them"
+        f"only the person who started the run can have task {task.id!r} advanced; "
+        "tell the user so and end your turn"
     )
 
 
@@ -851,11 +828,10 @@ async def update_workflow_task(
     ``pending``, the person is notified, and the session waits for them to
     resume it. End the turn then.
 
-    When the person driving this turn is only a designated approver of the run
-    (not its initiator), a status change is accepted only for a task an approval
-    addressed to them governs -- the task an approval names and the steps
-    downstream of it up to the next approval. Advancing any other task is
-    refused; the initiator has to drive those steps.
+    When the person driving this turn did not start the run, a status change is
+    refused for a task an approval governs -- the task an approval names and the
+    steps downstream of it up to the next approval. The initiator has to drive
+    those steps.
 
     Args:
         task_id: Id of the task to update.
@@ -881,7 +857,7 @@ async def update_workflow_task(
         The updated task dict, or ``{"error": <message>}`` on an invalid status
         or error kind, unknown task, cross-session task, unresolved session, a
         task assigned to another session, a start before the dependencies are
-        completed, or a status change the acting approver is not allowed to make;
+        completed, or a status change the acting user is not allowed to make;
         or ``{"waiting_for_initiator", "message"}`` for a start held back for
         the run's initiator.
     """

@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import { HttpResponse, http } from "msw";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/lib/api";
@@ -193,7 +193,7 @@ describe("WorkflowSessionPage", () => {
       http.get("http://localhost:8000/api/v1/workflow-executions/:id", () =>
         envelopeErr(
           "FORBIDDEN",
-          "Only the execution initiator or a designated approver can access this workflow execution",
+          "Only the execution initiator, a designated approver, someone asked for input, or an admin can access this workflow execution",
           403
         )
       )
@@ -293,6 +293,9 @@ describe("WorkflowSessionPage", () => {
     const asked = vi.fn();
     useExecutionSessionChatMock.mockReturnValue({ ...useExecutionSessionChatMock(), sendMessage });
     server.use(
+      http.get("http://localhost:8000/api/v1/workflow-executions/:id", () =>
+        envelope({ ...WORKFLOW_EXECUTION_1, initiatorId: "user-1" })
+      ),
       http.get("http://localhost:8000/api/v1/workflow-executions/:id/sessions", () =>
         envelope([sessionRow({ id: "executed-session-id", status: "waiting_for_approval" })])
       ),
@@ -322,6 +325,107 @@ describe("WorkflowSessionPage", () => {
     );
     expect(await screen.findByRole("tab", { name: "Consultation 1 · Queued" })).toBeInTheDocument();
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  describe("for someone who did not start the run", () => {
+    // The signed-in user is USER_1 (`user-1`), to whom APPROVAL_1 is addressed.
+    const API = "http://localhost:8000/api/v1";
+
+    /** Serve a run someone else started, whose one session has the given status. */
+    function serveRun(status: string) {
+      server.use(
+        http.get(`${API}/workflow-executions/:id`, () =>
+          envelope({ ...WORKFLOW_EXECUTION_1, initiatorId: "someone-else" })
+        ),
+        http.get(`${API}/workflow-executions/:id/sessions`, () =>
+          envelope([sessionRow({ id: "executed-session-id", status })])
+        )
+      );
+    }
+
+    it("lets an approver ask while the session awaits a decision", async () => {
+      serveRun("waiting_for_approval");
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      expect(await screen.findByText(/opens a consultation/)).toBeInTheDocument();
+      expect(screen.getByTestId("chat-input-mock")).toBeEnabled();
+      expect(screen.queryByText(/You can read this run/)).not.toBeInTheDocument();
+    });
+
+    it("does not say the chat is closed before it is known whether they may ask", async () => {
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      const asked = vi.fn();
+      serveRun("waiting_for_approval");
+      server.use(
+        http.get(`${API}/approvals`, async () => {
+          asked();
+          await answered;
+          return envelope([]);
+        })
+      );
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      await waitFor(() => expect(asked).toHaveBeenCalled());
+      expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
+      expect(screen.queryByText(/You can read this run/)).not.toBeInTheDocument();
+      answer();
+      // Announced to screen readers, like the session's other notices.
+      expect(await screen.findByRole("status")).toHaveTextContent(/You can read this run/);
+    });
+
+    it("looks again when the run's approvals could not be read", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const asked = vi.fn();
+        serveRun("waiting_for_approval");
+        server.use(
+          http.get(`${API}/approvals`, () => {
+            asked();
+            return asked.mock.calls.length === 1
+              ? new HttpResponse(null, { status: 500 })
+              : envelope([APPROVAL_1]);
+          })
+        );
+        render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+        await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
+        expect(screen.queryByText(/You can read this run/)).not.toBeInTheDocument();
+
+        await vi.advanceTimersByTimeAsync(5_000);
+        await waitFor(() => expect(screen.getByTestId("chat-input-mock")).toBeEnabled());
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("closes the chat to an approver once the run has moved on", async () => {
+      serveRun("waiting_for_approval");
+      const idle = useExecutionSessionChatMock();
+      const { rerender } = render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+      await waitFor(() => expect(screen.getByTestId("chat-input-mock")).toBeEnabled());
+
+      // A turn starting re-reads the sessions, as each poll does.
+      serveRun("running");
+      useExecutionSessionChatMock.mockReturnValue({ ...idle, isRunning: true });
+      rerender(<WorkflowSessionPage />);
+      expect(await screen.findByText(/You can read this run/)).toBeInTheDocument();
+      expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
+    });
+
+    it("keeps the chat closed to a viewer who approves nothing in it", async () => {
+      serveRun("waiting_for_approval");
+      server.use(http.get(`${API}/approvals`, () => envelope([])));
+      render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
+
+      expect(await screen.findByText(/You can read this run/)).toBeInTheDocument();
+      expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
+      expect(screen.queryByText(/opens a consultation/)).not.toBeInTheDocument();
+    });
   });
 
   describe("with a form addressed to someone", () => {
@@ -481,16 +585,15 @@ describe("WorkflowSessionPage", () => {
         serveApprover("someone-else");
         render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
 
-        expect(await screen.findByText(/You were asked for input in this run/)).toBeInTheDocument();
+        expect(await screen.findByText(/You can read this run/)).toBeInTheDocument();
         expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
       });
 
-      it("keeps it open when one is", async () => {
+      it("opens it for questions when one is", async () => {
         serveApprover("user-1");
         render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
 
-        // Closed until their approval is found, then open for good.
-        await screen.findByText(/You were asked for input in this run/);
+        await screen.findByTestId("chat-input-mock");
         await waitFor(() => expect(screen.getByTestId("chat-input-mock")).toBeEnabled());
       });
     });
@@ -505,7 +608,7 @@ describe("WorkflowSessionPage", () => {
       );
       render(<WorkflowSessionPage />, { preloadedState: AUTH_STATE });
 
-      expect(await screen.findByText(/You were asked for input in this run/)).toBeInTheDocument();
+      expect(await screen.findByText(/You can read this run/)).toBeInTheDocument();
       expect(screen.getByTestId("chat-input-mock")).toBeDisabled();
       expect(screen.queryByText(/You are asked for input/)).not.toBeInTheDocument();
       expect(screen.queryByText(/opens a consultation/)).not.toBeInTheDocument();

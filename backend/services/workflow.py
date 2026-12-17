@@ -358,8 +358,7 @@ class WorkflowService:
 
         Driving the chat (``write=True``, the default) is developer work — the
         same role that gates editing and publishing a workflow — so every
-        ``developer`` in the tenant may drive it, just as an execution's
-        approvers share its workflow session. Reading it (``write=False``) is
+        ``developer`` in the tenant may drive it. Reading it (``write=False``) is
         also open to ``reviewer``, since the design conversation is part of
         what a reviewer needs to see before deciding whether to publish.
         ``has_any_role`` lets a ``super_admin`` through either way. The

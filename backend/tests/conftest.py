@@ -334,7 +334,7 @@ FAKE_COMMIT_SHA = "a" * 40
 def mock_skill_manager(tmp_path: Path) -> MagicMock:
     """A skill store whose revision directories exist but are never really cloned.
 
-    ``skill_dir`` returns a real, existing path because ``resolve_agent`` checks
+    ``skill_dir`` returns a real, existing path because ``skill_agent`` checks
     for it before handing the directory to ADK; the directory is empty, which is
     fine since the agent registry is mocked too.
     """
