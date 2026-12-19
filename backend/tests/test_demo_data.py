@@ -20,7 +20,13 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
-from infrastructure.bootstrap import DEFAULT_TENANT_NAME, seed_system_user
+from infrastructure.bootstrap import (
+    DEFAULT_TENANT_NAME,
+    seed_builtin_agent_skills,
+    seed_builtin_mcp_servers,
+    seed_system_user,
+)
+from infrastructure.builtin_mcp import CONVERT_SESSION_FILE_TOOL
 from infrastructure.demo_data import (
     DEMO_ACCESS_KEY_ENTRY_KEY,
     DEMO_AGENT_SKILL_ID,
@@ -58,6 +64,9 @@ from infrastructure.demo_data import (
     DEMO_COST_ESTIMATOR_MCP_SERVER_NAME,
     DEMO_DELETE_POD_MOCK_ID,
     DEMO_DEVELOPERS_GROUP_ID,
+    DEMO_DOCUMENT_TEMPLATE_IDS,
+    DEMO_DOCUMENT_WORKFLOW_ID,
+    DEMO_DOCUMENT_WORKFLOW_NAME,
     DEMO_GCP_CREDENTIALS_ENTRY_KEY,
     DEMO_GCP_DEVELOPER_USER_ID,
     DEMO_GCP_GROUP_ID,
@@ -125,10 +134,24 @@ from models.user import SYSTEM_USER_ID, Role, User
 from models.user_group import UserGroup, UserGroupMember
 from models.workflow import Workflow, WorkflowStatus
 from models.workflow_execution import WorkflowExecution
+from models.workflow_published_version import (
+    WorkflowPublishedVersion,
+    parse_templates,
+)
 from models.workflow_task import WorkflowTask
+from models.workflow_task_template import (
+    WorkflowTaskTemplate,
+    WorkflowTaskTemplateDependency,
+    WorkflowTaskTemplateRead,
+    WorkflowTaskTemplateToolBinding,
+)
+from repositories.agent_skill import SqlAgentSkillRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
+from repositories.mcp_server import SqlMCPServerRepository
 from repositories.metrics import SqlMetricsRepository
 from repositories.outbound_email import SqlOutboundEmailRepository
+from repositories.workflow import SqlWorkflowRepository
+from repositories.workflow_task_template import SqlWorkflowTaskTemplateRepository
 from services.metrics import MetricsService
 from tests._engine import make_test_engine
 from tests._seed import tenant_cipher
@@ -1558,3 +1581,140 @@ async def test_clearing_keeps_a_real_run_of_a_demo_workflow(
     await _load(engine)
     async with AsyncSession(engine) as session:
         assert await session.get(WorkflowExecution, "real-run") is not None
+
+
+# ---------- the runnable document workflow ----------
+
+
+async def _seed_builtins(engine: AsyncEngine) -> None:
+    """Give every tenant its built-in skill and MCP server, as startup does."""
+    async with AsyncSession(engine) as session:
+        await seed_builtin_mcp_servers(session)
+        await seed_builtin_agent_skills(session)
+
+
+async def _builtin_ids(engine: AsyncEngine, tenant_id: str) -> tuple[str, str]:
+    """Return one tenant's built-in skill id and built-in MCP server id."""
+    async with AsyncSession(engine) as session:
+        skill = (
+            await session.exec(
+                select(AgentSkill).where(
+                    col(AgentSkill.tenant_id) == tenant_id, col(AgentSkill.builtin)
+                )
+            )
+        ).one()
+        server = (
+            await session.exec(
+                select(MCPServer).where(
+                    col(MCPServer.tenant_id) == tenant_id,
+                    col(MCPServer.transport) == McpTransport.builtin,
+                )
+            )
+        ).one()
+    return skill.id, server.id
+
+
+async def _document_templates(
+    engine: AsyncEngine, tenant_id: str, workflow_id: str
+) -> list[WorkflowTaskTemplateRead]:
+    """Read the workflow's task templates the way a run copies them."""
+    async with AsyncSession(engine) as session:
+        repo = SqlWorkflowTaskTemplateRepository(
+            session,
+            SqlWorkflowRepository(
+                session,
+                SqlAgentSkillRepository(session, tenant_id=tenant_id),
+                tenant_id=tenant_id,
+            ),
+            SqlMCPServerRepository(session, tenant_id=tenant_id),
+            tenant_id=tenant_id,
+        )
+        return await repo.list(limit=100, offset=0, workflow_id=workflow_id)
+
+
+async def test_demo_document_workflow_is_generated_and_published(
+    engine: AsyncEngine,
+) -> None:
+    await _seed_builtins(engine)
+    await _load(engine)
+    skill_id, server_id = await _builtin_ids(engine, TENANT_ID)
+    async with AsyncSession(engine) as session:
+        workflow = await session.get(Workflow, DEMO_DOCUMENT_WORKFLOW_ID)
+        assert workflow is not None
+        assert workflow.name == DEMO_DOCUMENT_WORKFLOW_NAME
+        assert workflow.status is WorkflowStatus.published
+        assert workflow.agent_skill_id == skill_id
+        assert workflow.effective_prompt
+        assert workflow.created_by == DEMO_AWS_DEVELOPER_USER_ID
+
+    templates = await _document_templates(engine, TENANT_ID, DEMO_DOCUMENT_WORKFLOW_ID)
+    assert [t.id for t in templates] == list(DEMO_DOCUMENT_TEMPLATE_IDS)
+    assert [t.depends_on_ids for t in templates] == [
+        [],
+        *([i] for i in DEMO_DOCUMENT_TEMPLATE_IDS[:-1]),
+    ]
+    assert [len(t.tool_bindings) for t in templates] == [0, 0, 0, 1]
+    binding = templates[-1].tool_bindings[0]
+    assert binding.mcp_server_id == server_id
+    assert binding.tool_name == CONVERT_SESSION_FILE_TOOL
+    assert binding.requires_input_approval is False
+
+    (version,) = await _rows(engine, WorkflowPublishedVersion)
+    assert version.workflow_id == DEMO_DOCUMENT_WORKFLOW_ID
+    assert version.version == 1
+    assert version.prompt == workflow.effective_prompt
+    snapshot = parse_templates(version)
+    assert [t.id for t in snapshot] == [t.id for t in templates]
+    assert [t.depends_on_ids for t in snapshot] == [t.depends_on_ids for t in templates]
+    assert [t.tool_bindings for t in snapshot] == [t.tool_bindings for t in templates]
+
+
+async def test_demo_document_workflow_is_skipped_without_builtins(
+    engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger=_DEMO_LOGGER):
+        await _load(engine)
+    assert DEMO_DOCUMENT_WORKFLOW_NAME in caplog.text
+    async with AsyncSession(engine) as session:
+        assert await session.get(Workflow, DEMO_DOCUMENT_WORKFLOW_ID) is None
+
+
+async def test_demo_document_workflow_loads_once_and_clears_whole(
+    engine: AsyncEngine,
+) -> None:
+    await _seed_builtins(engine)
+    await _load(engine)
+    await _load(engine)
+    assert len(await _rows(engine, WorkflowTaskTemplate)) == 4
+    assert len(await _rows(engine, WorkflowTaskTemplateDependency)) == 3
+    assert len(await _rows(engine, WorkflowTaskTemplateToolBinding)) == 1
+    assert len(await _rows(engine, WorkflowPublishedVersion)) == 1
+    assert await _clear(engine) == 0
+    assert await _rows(engine, WorkflowTaskTemplate) == []
+    assert await _rows(engine, WorkflowTaskTemplateDependency) == []
+    assert await _rows(engine, WorkflowTaskTemplateToolBinding) == []
+    assert await _rows(engine, WorkflowPublishedVersion) == []
+    assert not await _has(engine)
+
+
+async def test_a_second_tenants_document_workflow_binds_its_own_builtins(
+    engine: AsyncEngine,
+) -> None:
+    await _add_tenant(engine)
+    await _seed_builtins(engine)
+    await _load(engine)
+    await _load(engine, OTHER_TENANT_ID)
+    skill_id, server_id = await _builtin_ids(engine, OTHER_TENANT_ID)
+    async with AsyncSession(engine) as session:
+        workflow = (
+            await session.exec(
+                select(Workflow).where(
+                    col(Workflow.tenant_id) == OTHER_TENANT_ID,
+                    col(Workflow.name) == DEMO_DOCUMENT_WORKFLOW_NAME,
+                )
+            )
+        ).one()
+    assert workflow.id != DEMO_DOCUMENT_WORKFLOW_ID
+    assert workflow.agent_skill_id == skill_id
+    templates = await _document_templates(engine, OTHER_TENANT_ID, workflow.id)
+    assert templates[-1].tool_bindings[0].mcp_server_id == server_id

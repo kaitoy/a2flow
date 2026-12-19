@@ -98,8 +98,17 @@ their tasks, and their approvals -- gives the operations dashboard something to
 show. That history is generated once, when the dataset is loaded, laid out
 backwards from that moment; the dashboard reads it through windows anchored on
 now, so it drifts out of them as days pass, and clearing the dataset and
-loading it again is how an admin brings it back up to date. No tag is
-attached to any workflow; an operator is free to attach one.
+loading it again is how an admin brings it back up to date.
+
+One more workflow is seeded ready to run: ``Prepare Business Trip Request``,
+built on the tenant's built-in ``A2Flow`` skill as if it had been generated
+and published -- a prompt, four task templates, and a published version 1. It
+shows the document flow end to end: the agent gathers the trip details,
+drafts the request as a Markdown session file the requester can edit, sends
+that exact file for approval, and converts the approved file to PDF or Word
+with the built-in MCP server's ``convert_session_file``. It has no run
+history. No tag is attached to any workflow; an operator is free to attach
+one.
 
 Every record is identified by a fixed id rather than by name, which makes
 loading and clearing exact and idempotent no matter how the rows were renamed
@@ -142,10 +151,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
 from infrastructure.bootstrap import DEFAULT_TENANT_NAME
+from infrastructure.builtin_mcp import CONVERT_SESSION_FILE_TOOL
 from infrastructure.locks import advisory_lock, demo_data_key
 from infrastructure.password import hash_password
 from infrastructure.tenant_cipher import TenantCiphers
-from models.agent_skill import AgentSkill
+from models.agent_skill import BUILTIN_SKILL_COMMIT_SHA, AgentSkill
 from models.approval import Approval, ApprovalStatus
 from models.knowledge import (
     KnowledgeBase,
@@ -172,7 +182,22 @@ from models.user import SYSTEM_USER_ID, Role, User
 from models.user_group import UserGroup, UserGroupMember
 from models.workflow import Workflow, WorkflowStatus
 from models.workflow_execution import WorkflowExecution, WorkflowExecutionStatus
-from models.workflow_task import TaskErrorKind, WorkflowTask, WorkflowTaskStatus
+from models.workflow_published_version import (
+    WorkflowPublishedVersion,
+    WorkflowPublishedVersionTemplate,
+    dump_templates,
+)
+from models.workflow_task import (
+    TaskErrorKind,
+    ToolBinding,
+    WorkflowTask,
+    WorkflowTaskStatus,
+)
+from models.workflow_task_template import (
+    WorkflowTaskTemplate,
+    WorkflowTaskTemplateDependency,
+    WorkflowTaskTemplateToolBinding,
+)
 from repositories.user import SqlUserRepository
 
 logger = logging.getLogger(__name__)
@@ -348,6 +373,21 @@ DEMO_GKE_WORKFLOW_ID = "00000000-0000-0000-0000-00000000d803"
 
 #: Fixed identifier of the display-only ``Rotate Database Password`` workflow.
 DEMO_ROTATION_WORKFLOW_ID = "00000000-0000-0000-0000-00000000d804"
+
+#: Fixed identifier of the runnable ``Prepare Business Trip Request`` workflow.
+DEMO_DOCUMENT_WORKFLOW_ID = "00000000-0000-0000-0000-00000000d805"
+
+#: Name of the runnable document workflow. Not the built-in skill's name, which
+#: the Generate dialog proposes by default.
+DEMO_DOCUMENT_WORKFLOW_NAME = "Prepare Business Trip Request"
+
+#: Fixed identifiers of that workflow's four task templates, in order.
+DEMO_DOCUMENT_TEMPLATE_IDS = (
+    "00000000-0000-0000-0000-00000000d811",
+    "00000000-0000-0000-0000-00000000d812",
+    "00000000-0000-0000-0000-00000000d813",
+    "00000000-0000-0000-0000-00000000d814",
+)
 
 #: Namespace the per-tenant demo ids are derived in (see :class:`_DemoTenant`).
 #: Never change it: a tenant's existing demo rows would no longer be found.
@@ -1415,6 +1455,7 @@ async def load_demo_data(session: AsyncSession, tenant_id: str) -> list[str]:
         ]
         await _seed_demo_tags(session, t)
         await _seed_demo_workflows(session, t)
+        await _seed_demo_document_workflow(session, t)
         await _seed_demo_run_history(session, t)
     return new_skill_ids
 
@@ -1423,7 +1464,7 @@ async def clear_demo_data(session: AsyncSession, tenant_id: str) -> int:
     """Delete every demo record still present in one tenant.
 
     Deletion follows the direction of the foreign keys — the generated run
-    history first, then :data:`_REMOVAL_ORDER` (display-only workflows, tool
+    history first, then :data:`_REMOVAL_ORDER` (the demo workflows, tool
     mocks, agent skills, MCP servers, secrets, the knowledge base with its
     source and workflow links, tags, user groups), then users — so a record is
     never orphaned by the removal of something it points at. A record that
@@ -3067,6 +3108,7 @@ _NOW_SCENARIO: tuple[tuple[_DemoWorkflowSpec, float, float, _Failure | None], ..
 #: before their members (see :func:`clear_demo_data`).
 _REMOVAL_ORDER: tuple[tuple[type[SQLModel], str, str], ...] = (
     *((Workflow, s.id, f"workflow {s.name!r}") for s in _DEMO_WORKFLOWS),
+    (Workflow, DEMO_DOCUMENT_WORKFLOW_ID, f"workflow {DEMO_DOCUMENT_WORKFLOW_NAME!r}"),
     *((MCPToolMock, s.id, f"tool mock {s.name!r}") for s in _DEMO_TOOL_MOCKS),
     (AgentSkill, DEMO_AGENT_SKILL_ID, "EC2-launch agent skill"),
     (AgentSkill, DEMO_GKE_SKILL_ID, "GKE pod-restart agent skill"),
@@ -3124,6 +3166,191 @@ async def _seed_demo_workflows(session: AsyncSession, t: _DemoTenant) -> None:
                 updated_by=t.row_id(spec.developer_id),
             ),
             label=f"workflow {spec.name!r}",
+        )
+
+
+#: The document workflow's prompt, as the design session's summary would read.
+_DEMO_DOCUMENT_PROMPT = """\
+Help the requester prepare a business trip request, get it approved, and \
+deliver the approved form as a PDF or Word file.
+
+1. Ask the requester for the trip details in a form: destination, departure \
+and return dates, purpose, and estimated costs (transport, lodging, other).
+2. Draft the request as a Markdown session file named \
+business-trip-request.md: a title, the requester, the itinerary, the purpose, \
+and a cost table with a total. Let the requester review it, and revise it, or \
+let them edit it in the chat, until they are satisfied.
+3. Ask a manager in the Demo Approvers group to approve the final version, \
+naming that exact file. If it is returned, revise the form as a new file and \
+ask again.
+4. Once it is approved, ask whether they want a PDF or a Word file, convert the \
+approved file, and tell them the copy is ready.
+"""
+
+#: The document workflow's task templates, as ``(title, description)``, in
+#: order; each depends on the one before it. The last binds the built-in
+#: server's ``convert_session_file``.
+_DEMO_DOCUMENT_TASKS: tuple[tuple[str, str], ...] = (
+    (
+        "Gather the trip details",
+        "Ask the requester for the destination, the departure and return "
+        "dates, the purpose, and the estimated transport, lodging, and other "
+        "costs, in one form.",
+    ),
+    (
+        "Draft the request form",
+        "Write the request as the Markdown session file "
+        "business-trip-request.md, with the itinerary, the purpose, and a cost "
+        "table with a total. Let the requester review it and edit it in the "
+        "chat until they are satisfied.",
+    ),
+    (
+        "Get manager approval",
+        "Ask the Demo Approvers group to approve the final version of the "
+        "request, naming that exact file. If it is returned, revise it as a "
+        "new file and ask again.",
+    ),
+    (
+        "Deliver as PDF or Word",
+        "Ask whether the requester wants a PDF or a Word file, convert the "
+        "approved Markdown file into it, and tell them the copy is ready.",
+    ),
+)
+
+
+async def _seed_demo_document_workflow(session: AsyncSession, t: _DemoTenant) -> None:
+    """Create the runnable document workflow, already generated and published.
+
+    Unlike the display-only workflows it has task templates, a prompt, and a
+    published version 1, so a requester can run it straight away: draft a
+    business trip request with the agent, send it for approval, and get it as
+    a PDF or Word file. It runs on the tenant's built-in skill and binds the
+    built-in MCP server's ``convert_session_file``; both are looked up rather
+    than fixed, since every tenant has its own, and the workflow is skipped
+    when either is missing. Everything is inserted in one transaction, so a
+    name collision leaves nothing half-made.
+
+    Args:
+        session: Database session used to read and insert the rows.
+        t: The tenant the workflow belongs to.
+    """
+    workflow_id = t.row_id(DEMO_DOCUMENT_WORKFLOW_ID)
+    if await session.get(Workflow, workflow_id) is not None:
+        return
+    skill = (
+        await session.exec(
+            select(AgentSkill).where(
+                col(AgentSkill.tenant_id) == t.id, col(AgentSkill.builtin)
+            )
+        )
+    ).first()
+    server = (
+        await session.exec(
+            select(MCPServer).where(
+                col(MCPServer.tenant_id) == t.id,
+                col(MCPServer.transport) == McpTransport.builtin,
+            )
+        )
+    ).first()
+    if skill is None or server is None:
+        logger.warning(
+            "Skipped registering the demo workflow %r: tenant %s has no "
+            "built-in agent skill or MCP server.",
+            DEMO_DOCUMENT_WORKFLOW_NAME,
+            t.id,
+        )
+        return
+    author = t.row_id(DEMO_AWS_DEVELOPER_USER_ID)
+    template_ids = [t.row_id(i) for i in DEMO_DOCUMENT_TEMPLATE_IDS]
+    templates = [
+        WorkflowTaskTemplate(
+            id=template_id,
+            tenant_id=t.id,
+            workflow_id=workflow_id,
+            title=title,
+            description=description,
+            created_by=author,
+            updated_by=author,
+        )
+        for template_id, (title, description) in zip(
+            template_ids, _DEMO_DOCUMENT_TASKS, strict=True
+        )
+    ]
+    binding = ToolBinding(
+        mcp_server_id=server.id,
+        tool_name=CONVERT_SESSION_FILE_TOOL,
+        requires_input_approval=False,
+    )
+    snapshot = [
+        WorkflowPublishedVersionTemplate(
+            id=row.id,
+            title=row.title,
+            description=row.description,
+            depends_on_ids=[template_ids[i - 1]] if i else [],
+            tool_bindings=[binding] if i == len(templates) - 1 else [],
+            created_at=row.created_at,
+            updated_at=row.updated_at,
+            created_by=author,
+            updated_by=author,
+        )
+        for i, row in enumerate(templates)
+    ]
+    rows: list[list[SQLModel]] = [
+        [
+            Workflow(
+                id=workflow_id,
+                tenant_id=t.id,
+                name=DEMO_DOCUMENT_WORKFLOW_NAME,
+                description=(
+                    "Draft a business trip request with the agent, get it "
+                    "approved, and receive it as a PDF or Word file."
+                ),
+                generated_prompt=_DEMO_DOCUMENT_PROMPT,
+                agent_skill_id=skill.id,
+                session_id=f"demo-workflow-design-{workflow_id}",
+                agent_skill_commit_sha=skill.commit_sha or BUILTIN_SKILL_COMMIT_SHA,
+                status=WorkflowStatus.published,
+                created_by=author,
+                updated_by=author,
+            )
+        ],
+        list(templates),
+        [
+            WorkflowTaskTemplateDependency(template_id=after, depends_on_id=before)
+            for before, after in itertools.pairwise(template_ids)
+        ],
+        [
+            WorkflowTaskTemplateToolBinding(
+                template_id=template_ids[-1],
+                mcp_server_id=binding.mcp_server_id,
+                tool_name=binding.tool_name,
+                requires_input_approval=binding.requires_input_approval,
+            ),
+            WorkflowPublishedVersion(
+                tenant_id=t.id,
+                workflow_id=workflow_id,
+                version=1,
+                name=DEMO_DOCUMENT_WORKFLOW_NAME,
+                prompt=_DEMO_DOCUMENT_PROMPT,
+                templates=dump_templates(snapshot),
+                created_by=author,
+                updated_by=author,
+            ),
+        ],
+    ]
+    try:
+        # One flush per layer, parents first: the models declare no ORM
+        # relationships, so the unit of work cannot order the inserts itself.
+        for layer in rows:
+            session.add_all(layer)
+            await session.flush()
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        logger.warning(
+            "Skipped registering the demo workflow %r: it conflicts with an "
+            "existing record (most likely one of the same name).",
+            DEMO_DOCUMENT_WORKFLOW_NAME,
         )
 
 

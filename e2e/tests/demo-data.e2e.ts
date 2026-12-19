@@ -74,6 +74,7 @@ test(
         "Launch GPU Training Instance",
         "Restart Crashlooping GKE Pod",
         "Rotate Database Password",
+        "Prepare Business Trip Request",
       ])
     );
     expect(await names(admin, "/user-groups")).toEqual(

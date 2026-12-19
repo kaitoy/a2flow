@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # デモデータ
 
-管理者は、承認つきで状態を変える 3 つの例 — 「EC2 インスタンスを起動する」例、「GKE の Pod を再起動する」例、「Azure Key Vault のシークレットをローテーションする」例 — に必要なものを一式、自分のテナントにロードできます。一つずつ手で登録しなくても、すぐに動かせるものが手元にある状態になります。**Default** テナントを含め、どのテナントでもロードでき、テナントごとに別々のコピーが作られます。実行する[ワークフロー](../guides/workflows.md)自体はあえて登録しません。これらはワークフローを生成するための材料で、実際に生成するところからの手順が[ウォークスルー](./walkthrough.mdx)です。そのほかに架空の実行履歴も登録されるので、[ダッシュボード](../guides/dashboard.md)には最初から数値が表示されます。
+管理者は、承認つきで状態を変える 3 つの例 — 「EC2 インスタンスを起動する」例、「GKE の Pod を再起動する」例、「Azure Key Vault のシークレットをローテーションする」例 — に必要なものを一式、自分のテナントにロードできます。一つずつ手で登録しなくても、すぐに動かせるものが手元にある状態になります。**Default** テナントを含め、どのテナントでもロードでき、テナントごとに別々のコピーが作られます。この 3 つの例の[ワークフロー](../guides/workflows.md)自体はあえて登録しません。これらはワークフローを生成するための材料で、実際に生成するところからの手順が[ウォークスルー](./walkthrough.mdx)です。別に、エージェントと書類を作って承認に回すワークフローが 1 件、すぐ実行できる状態で入ります。そのほかに架空の実行履歴も登録されるので、[ダッシュボード](../guides/dashboard.md)には最初から数値が表示されます。
 
 ## ロードする {#loading-it}
 
@@ -42,6 +42,7 @@ sidebar_position: 4
 - **[ツールモック](../guides/tool-mocks.md)** — デモ実行で副作用のあるツールのスタブです。AWS MCP Server の `aws___call_aws` と `aws___run_script`(どちらも起動成功を返す)、GKE MCP Server の `patch_k8s_resource`(ローリング再起動成功を返す)と `delete_k8s_resource`(Pod 削除成功を返す)、Azure MCP Server の `keyvault_secret_get`(Key Vault のシークレット一覧を返す)と `keyvault_secret_create`(新しいシークレットバージョンを返す)、および組み込みの `request_approval`(承認済みを返す)。下書きの実行の**実行**ダイアログで選ぶと、AWS や実際の GKE クラスタ、実際の Key Vault に触れることも管理職の承認を待つこともなく、3 つのワークフローのどれも最後まで動きます。
 - **[タグ](../guides/tags.md)** `AWS`・`GCP`・`Azure` — それぞれ[アクセス制御タグ](../guides/tags.md#access-control-tags)です。`Demo AWS Group`/`Demo GCP Group`/`Demo Azure Group` のメンバー(および管理者、上位管理者)以外には、そのプロバイダのタグが付いた上記のレコードは見えません。`EC2 Cost Estimator` と `AWS EC2 Pricing` ナレッジベースには `AWS`、`Kubernetes Manifest Toolkit` には `GCP`、`Secret Value Generator` には `Azure` が付いており、それぞれが補助するプロバイダのレコードと同じ扱いになります。`Approval Required` は 3 つのエージェントスキルすべてに付く普通のタグで、何も制限しません。
 - **実行履歴つきの[ワークフロー](../guides/workflows.md)** — 公開済みのワークフロー 4 件（`Provision Dev EC2 Instance`、`Launch GPU Training Instance`、`Restart Crashlooping GKE Pod`、`Rotate Database Password`）と、その約 90 日分の過去の実行・タスク・承認です。[ダッシュボード](../guides/dashboard.md)に表示する中身を用意するためのもので、表示専用です。タスクテンプレートがないので実行しても意味のある処理は行われず、これらの実行のチャットは空です。いくつかの実行は常に進行中でデモの承認者を待っているため、その承認者の **承認** にも依頼が並びます。履歴はデモデータをロードした時点を終点とするので、日が経つにつれてダッシュボードの直近の数値は空いていきます。最新にしたいときは、デモデータを[クリア](#clearing-it)してからロードし直してください。クリアせずにロードし直しても履歴はそのままです。これらのワークフローで自分で開始した実行は、どちらの場合も消えずに残ります。
+- **[ワークフロー](../guides/workflows.md) `Prepare Business Trip Request`** — すぐ実行できるワークフローです。組み込みの `A2Flow` [エージェントスキル](../guides/agent-skills.md)の上に、生成と公開まで済ませてあります。実行すると、フォームで出張の内容を聞き、申請書をチャットで表示・編集できる[書類](../guides/workflow-executions.md#documents-for-approval)として下書きし、その版をそのまま `Demo Approvers` の[承認](../guides/approvals.md#documents-to-decide-on)に回し、承認されたら PDF か Word のコピーをセッションに加えます。`requester` ロールを持つユーザーなら誰でも（たとえば `demo-aws-requester`）実行でき、どちらのデモ承認者でも判断できます。実行履歴とタグはありません。
 - **デモユーザーとグループ:**
 
 | ユーザー | ロール | アクセス制御グループ | 役割 |

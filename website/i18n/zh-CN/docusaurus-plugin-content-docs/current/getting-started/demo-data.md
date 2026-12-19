@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # 演示数据
 
-管理员可以把一套现成的数据集加载到自己的租户中，其中包含三个需要审批且会更改状态的示例（“启动 EC2 实例”“重启 GKE Pod”和“轮换 Azure Key Vault 密钥”）所需的一切，这样无需逐项手动注册就有可运行的内容。任何租户都可以加载，包括 **Default** 租户，每个租户各得一份独立的副本。您要运行的[工作流](../guides/workflows.md)本身特意不加载：这些记录是用来生成工作流的材料，[操作演练](./walkthrough.mdx)会带您完成生成。同时还会附带一份虚构的运行历史，让[仪表盘](../guides/dashboard.md)从一开始就有数据可显示。
+管理员可以把一套现成的数据集加载到自己的租户中，其中包含三个需要审批且会更改状态的示例（“启动 EC2 实例”“重启 GKE Pod”和“轮换 Azure Key Vault 密钥”）所需的一切，这样无需逐项手动注册就有可运行的内容。任何租户都可以加载，包括 **Default** 租户，每个租户各得一份独立的副本。这三个示例的[工作流](../guides/workflows.md)本身特意不加载：这些记录是用来生成工作流的材料，[操作演练](./walkthrough.mdx)会带您完成生成。另外还会加载一个可直接运行的工作流，用于与代理一起撰写文档并提交审批。同时还会附带一份虚构的运行历史，让[仪表盘](../guides/dashboard.md)从一开始就有数据可显示。
 
 ## 加载 {#loading-it}
 
@@ -42,6 +42,7 @@ sidebar_position: 4
 - **[工具模拟](../guides/tool-mocks.md)**：演示运行中有副作用的工具的桩：AWS MCP Server 上的 `aws___call_aws` 和 `aws___run_script`，都返回启动成功；GKE MCP Server 上的 `patch_k8s_resource` 和 `delete_k8s_resource`，分别返回滚动重启成功和 Pod 删除成功；Azure MCP Server 上的 `keyvault_secret_get` 和 `keyvault_secret_create`，分别返回 Key Vault 的密钥列表和新的密钥版本；以及内置的 `request_approval`，返回已批准。在草稿运行的**运行**对话框中选择它们后，三个工作流中的任何一个都能运行到底，既不会接触 AWS、真实的 GKE 集群或真实的 Key Vault，也不用等待经理。
 - **[标签](../guides/tags.md)** `AWS`、`GCP` 和 `Azure`：它们都是[访问控制标签](../guides/tags.md#access-control-tags)，因此只有 `Demo AWS Group` / `Demo GCP Group` / `Demo Azure Group` 的成员（以及管理员或超级管理员）才能看到上述带有相应提供商标签的记录。`EC2 Cost Estimator` 和 `AWS EC2 Pricing` 知识库带有 `AWS`，`Kubernetes Manifest Toolkit` 带有 `GCP`，`Secret Value Generator` 带有 `Azure`，与它们所协助的提供商记录相同。`Approval Required` 是三个代理技能都带有的普通标签，不限制任何内容。
 - **带运行历史的[工作流](../guides/workflows.md)**：四个已发布的工作流 `Provision Dev EC2 Instance`、`Launch GPU Training Instance`、`Restart Crashlooping GKE Pod` 和 `Rotate Database Password`，以及约 90 天的历史运行及其任务和审批，让[仪表盘](../guides/dashboard.md)有内容可显示。它们仅供展示：没有任务模板，因此运行它们不会做任何有用的事，它们的运行的聊天也是空的。始终有几次运行正在进行并等待演示审批人处理，所以这些审批人在 **审批** 中也能看到请求。历史以加载演示数据的时刻为终点，因此随着时间推移，仪表盘上最近几天的数据会逐渐变空；要让它保持最新，请先[清除](#clearing-it)演示数据再重新加载。不清除直接重新加载时历史保持不变；您自己在这些工作流上启动的运行在两种情况下都会被保留。
+- **[工作流](../guides/workflows.md) `Prepare Business Trip Request`**：可直接运行，已基于内置的 `A2Flow` [代理技能](../guides/agent-skills.md)生成并发布。运行时，它会用表单询问出差信息，把申请起草为可在聊天中查看和编辑的[文档](../guides/workflow-executions.md#documents-for-approval)，将这一确切版本提交给 `Demo Approvers` [审批](../guides/approvals.md#documents-to-decide-on)，获批后再把它的 PDF 或 Word 副本添加到会话中。任何拥有 `requester` 角色的用户（例如 `demo-aws-requester`）都可以运行它，两位演示审批人都可以作出决定。它没有运行历史，也没有标签。
 - **演示用户和用户组：**
 
 | 用户 | 角色 | 访问控制用户组 | 职责 |

@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # 데모 데이터
 
-관리자는 승인을 거쳐 실제로 상태를 변경하는 세 가지 예제인 "EC2 인스턴스 시작", "GKE Pod 재시작", "Azure Key Vault 시크릿 교체"에 필요한 모든 것을 자신의 테넌트에 로드할 수 있습니다. 하나하나 직접 등록하지 않아도 바로 실행해 볼 수 있는 것이 갖춰집니다. **Default** 테넌트를 포함해 어느 테넌트든 로드할 수 있으며, 테넌트마다 별도의 사본이 만들어집니다. 실행할 [워크플로](../guides/workflows.md) 자체는 일부러 로드하지 않습니다. 이 레코드들은 워크플로를 생성하는 재료이며, 실제로 생성하는 과정은 [따라 하기](./walkthrough.mdx)에서 안내합니다. 가상의 실행 기록도 함께 등록되므로 [대시보드](../guides/dashboard.md)에는 처음부터 수치가 표시됩니다.
+관리자는 승인을 거쳐 실제로 상태를 변경하는 세 가지 예제인 "EC2 인스턴스 시작", "GKE Pod 재시작", "Azure Key Vault 시크릿 교체"에 필요한 모든 것을 자신의 테넌트에 로드할 수 있습니다. 하나하나 직접 등록하지 않아도 바로 실행해 볼 수 있는 것이 갖춰집니다. **Default** 테넌트를 포함해 어느 테넌트든 로드할 수 있으며, 테넌트마다 별도의 사본이 만들어집니다. 이 세 예제의 [워크플로](../guides/workflows.md) 자체는 일부러 로드하지 않습니다. 이 레코드들은 워크플로를 생성하는 재료이며, 실제로 생성하는 과정은 [따라 하기](./walkthrough.mdx)에서 안내합니다. 그 밖에 에이전트와 함께 문서를 작성해 승인에 넘기는 워크플로 하나가 바로 실행할 수 있는 상태로 들어갑니다. 가상의 실행 기록도 함께 등록되므로 [대시보드](../guides/dashboard.md)에는 처음부터 수치가 표시됩니다.
 
 ## 로드 {#loading-it}
 
@@ -42,6 +42,7 @@ sidebar_position: 4
 - **[도구 모의](../guides/tool-mocks.md)** — 데모 실행에서 부작용이 있는 도구를 대신하는 스텁입니다. AWS MCP Server의 `aws___call_aws`와 `aws___run_script`는 각각 시작 성공을 반환하고, GKE MCP Server의 `patch_k8s_resource`와 `delete_k8s_resource`는 각각 롤링 재시작 성공과 Pod 삭제 성공을 반환하며, Azure MCP Server의 `keyvault_secret_get`과 `keyvault_secret_create`는 각각 볼트의 시크릿 목록과 새 시크릿 버전을 반환하고, 내장 `request_approval`은 승인됨을 반환합니다. 초안 실행의 **실행** 대화 상자에서 이 스텁을 선택하면 AWS, 실제 GKE 클러스터, 실제 Key Vault를 건드리지 않고 매니저를 기다리지도 않은 채 세 워크플로 중 어느 것이든 끝까지 진행할 수 있습니다.
 - **[태그](../guides/tags.md)** `AWS`, `GCP`, `Azure` — 각각 [액세스 제어 태그](../guides/tags.md#access-control-tags)이므로, `Demo AWS Group` / `Demo GCP Group` / `Demo Azure Group` 구성원(및 관리자 또는 슈퍼 관리자)만 해당 제공자의 태그가 붙은 위 레코드를 볼 수 있습니다. `EC2 Cost Estimator`와 `AWS EC2 Pricing` 지식 베이스에는 `AWS`, `Kubernetes Manifest Toolkit`에는 `GCP`, `Secret Value Generator`에는 `Azure`가 붙어 있어, 이들이 돕는 제공자 레코드와 나란히 다뤄집니다. `Approval Required`는 세 에이전트 스킬 모두에 붙는 일반 태그로, 아무것도 제한하지 않습니다.
 - **실행 이력이 있는 [워크플로](../guides/workflows.md)** — 게시된 워크플로 4개(`Provision Dev EC2 Instance`, `Launch GPU Training Instance`, `Restart Crashlooping GKE Pod`, `Rotate Database Password`)와 약 90일분의 과거 실행, 그 작업과 승인입니다. [대시보드](../guides/dashboard.md)에 보여 줄 내용을 마련하기 위한 것으로, 표시 전용입니다. 작업 템플릿이 없으므로 실행해도 의미 있는 일은 하지 않으며, 이 실행들의 채팅은 비어 있습니다. 일부 실행은 항상 진행 중이며 데모 승인자를 기다리고 있으므로, 그 승인자의 **승인**에도 요청이 표시됩니다. 이력은 데모 데이터를 로드한 시점을 끝으로 하므로, 날이 지날수록 대시보드의 최근 날짜는 비어 갑니다. 최신 상태로 만들려면 데모 데이터를 [지운](#clearing-it) 뒤 다시 로드하세요. 지우지 않고 다시 로드하면 이력은 그대로이며, 이 워크플로에서 직접 시작한 실행은 어느 경우든 그대로 남습니다.
+- **[워크플로](../guides/workflows.md) `Prepare Business Trip Request`** — 바로 실행할 수 있는 워크플로입니다. 내장 `A2Flow` [에이전트 스킬](../guides/agent-skills.md)을 바탕으로 생성과 게시까지 마쳐 두었습니다. 실행하면 양식으로 출장 내용을 묻고, 신청서를 채팅에서 보고 편집할 수 있는 [문서](../guides/workflow-executions.md#documents-for-approval)로 초안을 작성한 뒤, 그 버전을 그대로 `Demo Approvers`의 [승인](../guides/approvals.md#documents-to-decide-on)에 넘기고, 승인되면 PDF 또는 Word 사본을 세션에 추가합니다. `requester` 역할을 가진 사용자라면 누구나(예: `demo-aws-requester`) 실행할 수 있고, 두 데모 승인자 중 누구든 결정할 수 있습니다. 실행 이력과 태그는 없습니다.
 - **데모 사용자와 그룹:**
 
 | 사용자 | 역할 | 액세스 제어 그룹 | 하는 일 |
