@@ -194,12 +194,28 @@ Reading is limited to text. A spreadsheet, an image or an archive is stored and 
 
 | | |
 |---|---|
-| **Who can attach** | The run's initiator, who is also the one who drives the run. A designated approver, an Admin who is only watching, or someone asked for input, cannot attach |
+| **Who can attach** | The run's initiator, who is also the one who drives the run. A designated approver, an Admin who is only watching, or someone asked for input, cannot attach — nor save an [edited document](#documents-for-approval) |
 | **Who can download** | Everyone who can read the chat, Admins included |
 | **How long they last** | As long as the run. Deleting the run deletes its files |
 | **Size limits** | Set per deployment — see [Configuration](../operations/configuration.md#session-files) |
 
 Files cannot be removed one at a time once sent, so a session's files go when the run does.
+
+### Documents for approval {#documents-for-approval}
+
+A run can help you write a document — a PC loan application, a report for a customer — and then send it on for a decision. The workflow's Skill says what the document holds; the agent drafts it with you as a Markdown file in the session.
+
+1. The agent writes the draft. Its card in the chat has **View**, **Edit** and **Download**.
+2. **View** shows the document formatted, without leaving the chat.
+3. Change it either way:
+   - Ask the agent in the chat — it writes a revised file.
+   - Click **Edit**, change the text yourself, and click **Save**. Your version is stored as a new file beside the original (`loan-form (2).md`), and the card switches to it. The agent works from the newest version.
+4. When the document is ready, the agent asks for an [approval](./approvals.md#documents-to-decide-on) naming it. The approver reads exactly that version.
+5. If the approver clicks **Return**, revise the document the same way; the agent then asks again with the new version.
+
+**Edit** appears only for those who may [attach files](#files-in-the-session): the run's initiator, or a Super Admin. Saving never changes an existing file, so a version already sent for approval stays exactly as it was submitted.
+
+When a step binds the built-in [`convert_session_file`](./mcp-servers.md#the-built-in-a2flow-server) tool, the agent can also add a PDF or Word copy of the document to the session — for example to attach to an approval or send to a customer.
 
 ## Workflow Tasks
 

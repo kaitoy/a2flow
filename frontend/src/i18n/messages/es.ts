@@ -428,6 +428,13 @@ export const es = {
   "app.done": "listo",
   "app.download": "Descargar",
   "app.downloadName": "Descargar {name}",
+  "app.documentsToDecideOn": "Documentos sobre los que decidir",
+  "app.edit": "Editar",
+  "app.editName": "Editar {name}",
+  "app.failedToSaveTheFilePleaseTry": "No se pudo guardar el archivo. Inténtalo de nuevo.",
+  "app.savedAsName": "Guardado como {name}",
+  "app.view": "Ver",
+  "app.viewName": "Ver {name}",
   "app.expiredWithoutAnAnswer": "Caducó sin respuesta",
   "app.failedToRecordYourDecisionPleaseTry":
     "No se pudo registrar tu decisión. Inténtalo de nuevo.",

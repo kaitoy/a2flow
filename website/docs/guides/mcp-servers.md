@@ -30,10 +30,13 @@ Bind its tools to a task template like any other server's: the binding rule, [ap
 | Tool | Arguments | What it does |
 |---|---|---|
 | `send_email` | `to` — 1 to 20 addresses; `subject` — one line, up to 200 characters; `body` — plain text, up to 4,000 characters | Queues one copy of the message per address on the [delivery queue](./notifications.md#the-delivery-queue), from the same sender address as notification email. The agent gets back the ids of the queued messages. |
+| `convert_session_file` | `file_id` — a Markdown file of the run's session; `format` — `pdf` or `docx` | Adds a PDF or Word copy of the document to the [session's files](./workflow-executions.md#documents-for-approval), named like the original (`report.md` → `report.pdf`). Headings, paragraphs, bold and italic text, lists, tables and code blocks carry over. |
 
 While email delivery is switched off in [System Settings](./system-settings.md), `send_email` fails with an error the agent can read, and nothing is queued. Once queued, a message is paced, retried and written off like any notification email.
 
 ⚠️ `send_email` accepts **any** address, inside or outside your organization. Leave its input approval on — the default — so an approver sees the exact recipients, subject and body before anything is sent.
+
+`convert_session_file` only adds a file to the run's own session and reaches nothing outside it, so its input approval can safely be turned off. A PDF in Japanese, Chinese or Korean uses standard fonts the PDF viewer supplies rather than embedding them, which keeps the file small; a viewer without such fonts shows those characters blank.
 
 ## Writing a script
 

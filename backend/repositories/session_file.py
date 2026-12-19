@@ -11,6 +11,7 @@ sizes, not bytes. Only :meth:`SqlSessionFileRepository.get` fetches the blob, an
 exists to serve exactly one download.
 """
 
+from collections.abc import Sequence
 from typing import Protocol, cast
 
 from sqlalchemy import func
@@ -20,12 +21,21 @@ from sqlmodel import col, select
 from models.session_file import SessionFile, SessionFileOrigin, SessionFileRead
 from repositories._integrity import commit_or_translate_user_fk
 from repositories._scoped import TenantScopedRepository
+from repositories.query import FilterSpec, SortSpec, apply_filters, apply_sort
 
 
 class SessionFileRepository(Protocol):
     """Interface for session-file persistence operations."""
 
-    async def list_for_execution(self, execution_id: str) -> list[SessionFileRead]: ...
+    async def list_for_execution(
+        self,
+        execution_id: str,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+        sort: Sequence[SortSpec] = (),
+        filters: Sequence[FilterSpec] = (),
+    ) -> list[SessionFileRead]: ...
 
     async def get(self, execution_id: str, file_id: str) -> SessionFile | None: ...
 
@@ -57,23 +67,39 @@ class SqlSessionFileRepository(TenantScopedRepository[SessionFile]):
 
     model = SessionFile
 
-    async def list_for_execution(self, execution_id: str) -> list[SessionFileRead]:
-        """Return the metadata of every file in a run's workflow session.
+    async def list_for_execution(
+        self,
+        execution_id: str,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+        sort: Sequence[SortSpec] = (),
+        filters: Sequence[FilterSpec] = (),
+    ) -> list[SessionFileRead]:
+        """Return the metadata of the files in a run's workflow session.
 
-        Ordered oldest first, so a listing reads as the session's own history:
-        what the initiator attached, then what the agent produced from it.
+        Ordered oldest first unless ``sort`` says otherwise, so a listing reads
+        as the session's own history: what the initiator attached, then what the
+        agent produced from it.
 
         ``data`` is deferred, so the query loads names and sizes and leaves
         every byte in the database. The returned rows are converted to
         :class:`SessionFileRead` right here and never handed out as entities:
         touching a deferred attribute later would emit a lazy load, which under
-        an async session raises rather than quietly fetching.
+        an async session raises rather than quietly fetching. ``data`` is not on
+        :class:`SessionFileRead` either, so it can be neither filtered nor
+        sorted on.
 
         Args:
             execution_id: Identifier of the owning WorkflowExecution.
+            limit: Most files to return, or ``None`` for every file -- what the
+                agent's tools and the run context want.
+            offset: Files to skip first.
+            sort: Sort specs from the ``s`` query parameter.
+            filters: Filter specs from the ``q`` query parameter.
 
         Returns:
-            One :class:`SessionFileRead` per file, oldest first.
+            One :class:`SessionFileRead` per file.
         """
         stmt = (
             select(SessionFile)
@@ -81,10 +107,17 @@ class SqlSessionFileRepository(TenantScopedRepository[SessionFile]):
             # ``col`` under-types its result as ``Mapped``; ``defer`` wants the
             # ``QueryableAttribute`` the same object actually is at runtime.
             .options(defer(cast(QueryableAttribute[bytes], col(SessionFile.data))))
-            .order_by(col(SessionFile.created_at), col(SessionFile.id))
         )
         stmt = self._scoped(stmt)
-        rows = (await self._db.exec(stmt)).all()
+        stmt = apply_filters(stmt, SessionFile, filters, readable=SessionFileRead)
+        stmt = apply_sort(
+            stmt,
+            SessionFile,
+            sort,
+            default=[col(SessionFile.created_at).asc(), col(SessionFile.id).asc()],
+            readable=SessionFileRead,
+        )
+        rows = (await self._db.exec(stmt.limit(limit).offset(offset))).all()
         return [SessionFileRead.model_validate(row) for row in rows]
 
     async def get(self, execution_id: str, file_id: str) -> SessionFile | None:

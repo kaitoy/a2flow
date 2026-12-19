@@ -159,6 +159,7 @@ export function MessageList({
   onApprovalResolved,
   pendingRenderCalls,
   surfaceLockedNote,
+  canEditFiles,
 }: {
   messages: RenderedMessage[];
   isStreaming?: boolean;
@@ -209,6 +210,11 @@ export function MessageList({
    * is addressed to; omitted for the single-user chat and the design session.
    */
   surfaceLockedNote?: string;
+  /**
+   * Whether the viewer may save edited versions of the session's Markdown
+   * files — the run's driver. Omitted elsewhere, which offers no **Edit**.
+   */
+  canEditFiles?: boolean;
 }) {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -516,6 +522,7 @@ export function MessageList({
         pendingToolCallIds={pendingToolCallIds}
         toolResultContentByCallId={toolResultContentByCallId}
         surfaceLockedNote={surfaceLockedNote}
+        canEditFiles={canEditFiles}
       />
     </div>
   );

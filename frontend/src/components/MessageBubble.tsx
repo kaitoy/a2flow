@@ -24,6 +24,8 @@ import { UserMessageBubble } from "./UserMessageBubble";
  * `surfaceLockedNote` are forwarded to `ActivityMessageBubble` for its A2UI
  * branch, which uses them to lock and pre-fill an already-answered surface and
  * to lock a pending one the viewer may not submit; other activity types ignore them.
+ * `canEditFiles` goes to its session-file branch, which offers **Edit** on a
+ * Markdown file only when it is set.
  */
 export function MessageBubble({
   message,
@@ -36,6 +38,7 @@ export function MessageBubble({
   pendingToolCallIds,
   toolResultContentByCallId,
   surfaceLockedNote,
+  canEditFiles,
 }: {
   message: Message;
   isStreaming?: boolean;
@@ -49,6 +52,8 @@ export function MessageBubble({
   toolResultContentByCallId?: Map<string, string>;
   /** Whom the pending A2UI surfaces wait for, when the signed-in viewer may not submit them. */
   surfaceLockedNote?: string;
+  /** Whether the viewer may save edited versions of the session's Markdown files. */
+  canEditFiles?: boolean;
 }) {
   if (message.role === "user")
     return <UserMessageBubble message={message} avatar={avatar} isOwn={isOwn} />;
@@ -66,6 +71,7 @@ export function MessageBubble({
         pendingToolCallIds={pendingToolCallIds}
         toolResultContentByCallId={toolResultContentByCallId}
         surfaceLockedNote={surfaceLockedNote}
+        canEditFiles={canEditFiles}
       />
     );
   return null;

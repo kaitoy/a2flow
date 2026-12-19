@@ -160,6 +160,11 @@ async def list_session_files(tool_context: ToolContext) -> dict[str, Any]:
     Call this when you need the list again after writing a file, since the
     context listing is a snapshot taken before the turn began.
 
+    A participant who edits a document in the chat saves it as a new file of
+    the same name (``report (2).md`` beside ``report.md``), so the latest
+    version of a document is the last one listed: read that one before revising
+    it or sending it for approval.
+
     Args:
         tool_context: Injected by ADK; identifies the current session. Not shown
             to the model.

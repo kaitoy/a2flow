@@ -30,10 +30,13 @@ sidebar_position: 7
 | 工具 | 参数 | 作用 |
 |---|---|---|
 | `send_email` | `to`：1 到 20 个地址；`subject`：单行，最多 200 个字符；`body`：纯文本，最多 4,000 个字符 | 为每个地址各放一份邮件到[投递队列](./notifications.md#the-delivery-queue)中，发件地址与通知邮件相同。代理会收到已入队邮件的 ID。 |
+| `convert_session_file` | `file_id`：运行会话中的一个 Markdown 文件；`format`：`pdf` 或 `docx` | 把文档的 PDF 或 Word 副本添加到[会话的文件](./workflow-executions.md#documents-for-approval)中，名称沿用原文件（`report.md` → `report.pdf`）。标题、段落、粗体和斜体、列表、表格和代码块都会保留。 |
 
 在[系统设置](./system-settings.md)中关闭邮件发送期间，`send_email` 会失败并返回代理可读的错误，不会有任何邮件入队。邮件入队后，会像通知邮件一样限速发送、重试，并在无望时放弃。
 
 ⚠️ `send_email` 接受组织内外的**任意**地址。请保持其输入审批为开启（默认值），这样审批人能在发送前看到确切的收件人、主题和正文。
+
+`convert_session_file` 只是向运行自己的会话添加文件，不会触及会话之外的任何东西，因此可以放心关闭它的输入审批。日文、中文或韩文的 PDF 不嵌入字体，而是使用 PDF 阅读器提供的标准字体，因此文件较小；没有这些字体的阅读器会把这些字符显示为空白。
 
 ## 编写脚本 {#writing-a-script}
 

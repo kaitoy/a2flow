@@ -194,12 +194,28 @@ La lecture est limitée au texte. Une feuille de calcul, une image ou une archiv
 
 | | |
 |---|---|
-| **Qui peut joindre** | L'initiateur de l'exécution, qui est aussi la personne qui la pilote. Un approbateur désigné, un Administrateur qui ne fait qu'observer ou une personne à qui l'on a demandé une saisie ne peuvent pas joindre de fichier |
+| **Qui peut joindre** | L'initiateur de l'exécution, qui est aussi la personne qui la pilote. Un approbateur désigné, un Administrateur qui ne fait qu'observer ou une personne à qui l'on a demandé une saisie ne peuvent pas joindre de fichier, ni enregistrer un [document modifié](#documents-for-approval) |
 | **Qui peut télécharger** | Toute personne pouvant lire la discussion, Administrateurs compris |
 | **Durée de conservation** | Celle de l'exécution. Supprimer l'exécution supprime ses fichiers |
 | **Limites de taille** | Définies pour chaque déploiement : voir [Configuration](../operations/configuration.md#session-files) |
 
 Une fois envoyés, les fichiers ne peuvent pas être retirés un par un : les fichiers d'une session disparaissent avec l'exécution.
+
+### Documents soumis à approbation {#documents-for-approval}
+
+Une exécution peut vous aider à rédiger un document — une demande de prêt de PC, un rapport pour un client — puis le soumettre à décision. La Skill du workflow dit ce que contient le document ; l'agent le rédige avec vous sous forme de fichier Markdown dans la session.
+
+1. L'agent écrit le brouillon. Sa carte dans le chat propose **Afficher**, **Modifier** et **Télécharger**.
+2. **Afficher** montre le document mis en forme, sans quitter le chat.
+3. Vous pouvez le modifier de deux façons :
+   - Demandez à l'agent dans le chat : il écrit un fichier révisé.
+   - Cliquez sur **Modifier**, changez vous-même le texte, puis cliquez sur **Enregistrer**. Votre version est enregistrée comme un nouveau fichier à côté de l'original (`loan-form (2).md`), et la carte passe à cette version. L'agent travaille à partir de la version la plus récente.
+4. Quand le document est prêt, l'agent demande une [approbation](./approvals.md#documents-to-decide-on) qui le désigne. L'approbateur lit exactement cette version.
+5. Si l'approbateur clique sur **Renvoyer**, révisez le document de la même façon ; l'agent redemande alors avec la nouvelle version.
+
+**Modifier** n'apparaît que pour ceux qui peuvent [joindre des fichiers](#files-in-the-session) : l'initiateur de l'exécution ou un Super administrateur. L'enregistrement ne modifie jamais un fichier existant, de sorte qu'une version déjà soumise reste exactement telle qu'elle a été soumise.
+
+Lorsqu'une étape a l'outil intégré [`convert_session_file`](./mcp-servers.md#the-built-in-a2flow-server), l'agent peut aussi ajouter à la session une copie PDF ou Word du document — par exemple pour la joindre à une approbation ou l'envoyer à un client.
 
 ## Tâches du workflow {#workflow-tasks}
 

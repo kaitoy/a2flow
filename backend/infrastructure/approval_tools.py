@@ -68,7 +68,12 @@ from infrastructure.workflow_task_tools import (
     _resolve_scope,
     _user_id,
 )
-from models.approval import ApprovalCreate, ApprovalStatus, ApprovedCall
+from models.approval import (
+    MAX_APPROVAL_FILES,
+    ApprovalCreate,
+    ApprovalStatus,
+    ApprovedCall,
+)
 from models.mcp_tool_mock import REQUEST_APPROVAL_TOOL, MockResponseKind
 from models.notification import NotificationType
 from models.tag import Tag
@@ -83,6 +88,7 @@ from repositories.effective_roles import (
 from repositories.exceptions import ForeignKeyViolationError
 from repositories.mcp_server import SqlMCPServerRepository
 from repositories.query import FilterSpec
+from repositories.session_file import SqlSessionFileRepository
 from repositories.tenant_bootstrap import NoTenantSessionError
 from repositories.user import SqlUserRepository, UserRepository
 from repositories.user_group import SqlUserGroupRepository, UserGroupRepository
@@ -764,6 +770,7 @@ async def request_approval(
     approver: str | None = None,
     approver_group_id: str | None = None,
     description: str | None = None,
+    file_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Create a pending approval request and notify the approver(s).
 
@@ -838,6 +845,15 @@ async def request_approval(
     Prefer a group whenever any member of a team may decide; name a single user
     when the Skill calls for a specific person.
 
+    When the decision is about a document -- an application form, a report --
+    write it as a session file first (Markdown unless the Skill says
+    otherwise), let the user review and edit it in the chat, then pass its id in
+    ``file_ids``. The approver reads exactly that version. The user may save
+    their own edits as a newer file of the same name: ``list_session_files``
+    lists oldest first, so send the newest one. After a ``returned`` decision,
+    revise by writing a new file and request a new approval naming it; never
+    reuse the ids of the version that was sent back.
+
     Only a turn driven by the person who started the run (or a super admin) may
     request an approval. When someone else is the one chatting, the request is
     refused: tell them the run's initiator has to continue it, and end the turn.
@@ -866,6 +882,9 @@ async def request_approval(
             access-control tag, the group itself must carry it too. Use
             ``list_user_groups`` to discover which groups qualify.
         description: Optional longer explanation of the request.
+        file_ids: Ids of this session's files the approver is to decide on,
+            shown beside the request; at most 50. Each must be a file of the
+            current session (see ``list_session_files``).
 
     Returns:
         On success ``{"approval_id": <id>, "status": "pending"}``. On failure
@@ -874,8 +893,9 @@ async def request_approval(
         admin, unknown task, an approver or group that is ineligible or does not carry
         the session's access-control tag(s), a declaration
         that is malformed, sets ``unconstrained_arguments``, or does not name
-        exactly the tools the covered tasks bind that require input approval, or
-        a persistence error). When
+        exactly the tools the covered tasks bind that require input approval, a
+        ``file_ids`` entry that is not a file of this session, or a persistence
+        error). When
         the current run mocks this tool the destination, the task and the
         declaration are still
         validated but nothing is recorded or notified, and the mock's response
@@ -972,6 +992,27 @@ async def request_approval(
             recipients = await _destination_recipients(s, approver, approver_group_id)
             if isinstance(recipients, str):
                 return {"error": recipients}
+            if file_ids:
+                if len(file_ids) > MAX_APPROVAL_FILES:
+                    return {
+                        "error": f"file_ids may name at most {MAX_APPROVAL_FILES} "
+                        "files; send the documents the decision needs, not every "
+                        "file of the session."
+                    }
+                session_file_ids = {
+                    f.id
+                    for f in await SqlSessionFileRepository(
+                        s.db, tenant_id=s.tenant_id
+                    ).list_for_execution(s.execution_id)
+                }
+                unknown_files = [fid for fid in file_ids if fid not in session_file_ids]
+                if unknown_files:
+                    return {
+                        "error": "file_ids must name files of this session; "
+                        "unknown: "
+                        + ", ".join(unknown_files)
+                        + ". Use list_session_files to find the ids."
+                    }
             mocked = await _mocked_request(
                 s,
                 REQUEST_APPROVAL_TOOL,
@@ -988,6 +1029,7 @@ async def request_approval(
                 approver=approver or None,
                 approver_group_id=approver_group_id or None,
                 approved_calls=declaration,
+                file_ids=file_ids or [],
             )
             try:
                 approval = await s.approval_repo.create(data, user_id=acting_user_id)

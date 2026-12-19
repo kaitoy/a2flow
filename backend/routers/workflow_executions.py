@@ -310,6 +310,34 @@ async def upload_session_file(
     return ApiResponse(meta=meta, data=stored)
 
 
+@router.get("/{execution_id}/files", response_model=ApiResponse[list[SessionFileRead]])
+async def list_session_files(
+    execution_id: str,
+    service: SessionFileServiceDep,
+    caller: CurrentUserDep,
+    caller_roles: EffectiveRolesDep,
+    pagination: PaginationDep,
+    sort: SortDep,
+    filters: FilterDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[list[SessionFileRead]]:
+    """List this execution's session files without their bytes, oldest first by default.
+
+    Open to the same people as the download below, so the approval card can
+    name the documents an approval is about (``q=id:in:<ids>``).
+    """
+    files = await service.list(
+        execution_id,
+        caller=caller,
+        caller_roles=caller_roles,
+        limit=pagination.limit,
+        offset=pagination.offset,
+        sort=sort.sort,
+        filters=filters.filters,
+    )
+    return ApiResponse(meta=meta, data=files)
+
+
 @router.get("/{execution_id}/files/{file_id}/content")
 async def download_session_file(
     execution_id: str,

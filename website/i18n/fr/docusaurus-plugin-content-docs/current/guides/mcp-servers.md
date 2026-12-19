@@ -30,10 +30,13 @@ Liez ses outils à un modèle de tâche comme ceux de n'importe quel autre serve
 | Outil | Arguments | Ce qu'il fait |
 |---|---|---|
 | `send_email` | `to` : de 1 à 20 adresses ; `subject` : une seule ligne, jusqu'à 200 caractères ; `body` : texte brut, jusqu'à 4 000 caractères | Place une copie du message par adresse dans la [file d'envoi](./notifications.md#the-delivery-queue), avec la même adresse d'expéditeur que l'e-mail de notification. L'agent reçoit en retour les identifiants des messages mis en file. |
+| `convert_session_file` | `file_id` — un fichier Markdown de la session de l'exécution ; `format` — `pdf` ou `docx` | Ajoute aux [fichiers de la session](./workflow-executions.md#documents-for-approval) une copie PDF ou Word du document, nommée comme l'original (`report.md` → `report.pdf`). Les titres, paragraphes, le gras et l'italique, les listes, les tableaux et les blocs de code sont conservés. |
 
 Tant que l'envoi d'e-mails est désactivé dans les [Paramètres système](./system-settings.md), `send_email` échoue avec une erreur que l'agent peut lire, et rien n'est mis en file. Une fois en file, un message est cadencé, réessayé et abandonné comme n'importe quel e-mail de notification.
 
 ⚠️ `send_email` accepte **n'importe quelle** adresse, à l'intérieur comme à l'extérieur de votre organisation. Laissez son approbation des entrées activée — c'est le réglage par défaut — afin qu'un approbateur voie les destinataires, l'objet et le corps exacts avant tout envoi.
+
+`convert_session_file` ne fait qu'ajouter un fichier à la session de l'exécution et n'atteint rien en dehors, son approbation des entrées peut donc être désactivée sans risque. Un PDF en japonais, chinois ou coréen utilise des polices standard fournies par la visionneuse PDF au lieu de les incorporer, ce qui garde le fichier léger ; une visionneuse sans ces polices affiche ces caractères en blanc.
 
 ## Écrire un script {#writing-a-script}
 

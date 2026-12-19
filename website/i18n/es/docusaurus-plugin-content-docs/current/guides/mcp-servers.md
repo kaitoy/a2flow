@@ -30,10 +30,13 @@ Vincula sus herramientas a una plantilla de tarea como las de cualquier otro ser
 | Herramienta | Argumentos | Qué hace |
 |---|---|---|
 | `send_email` | `to`: de 1 a 20 direcciones; `subject`: una sola línea, hasta 200 caracteres; `body`: texto sin formato, hasta 4.000 caracteres | Pone en la [cola de entrega](./notifications.md#the-delivery-queue) una copia del mensaje por dirección, con la misma dirección de remitente que el correo de notificaciones. El agente recibe los identificadores de los mensajes encolados. |
+| `convert_session_file` | `file_id`: un archivo Markdown de la sesión de la ejecución; `format`: `pdf` o `docx` | Añade a los [archivos de la sesión](./workflow-executions.md#documents-for-approval) una copia del documento en PDF o Word, con el nombre del original (`report.md` → `report.pdf`). Se conservan los encabezados, los párrafos, la negrita y la cursiva, las listas, las tablas y los bloques de código. |
 
 Mientras el envío de correo esté desactivado en [Configuración del sistema](./system-settings.md), `send_email` falla con un error que el agente puede leer y no encola nada. Una vez encolado, el mensaje se envía a ritmo controlado, se reintenta y se da por perdido igual que cualquier correo de notificación.
 
 ⚠️ `send_email` acepta **cualquier** dirección, dentro o fuera de tu organización. Deja activada su aprobación de la entrada —es el valor predeterminado— para que un aprobador vea los destinatarios, el asunto y el cuerpo exactos antes de que se envíe nada.
+
+`convert_session_file` solo añade un archivo a la propia sesión de la ejecución y no llega a nada fuera de ella, así que su aprobación de entrada puede desactivarse sin riesgo. Un PDF en japonés, chino o coreano usa fuentes estándar que aporta el visor de PDF en lugar de incrustarlas, lo que mantiene el archivo pequeño; un visor sin esas fuentes muestra esos caracteres en blanco.
 
 ## Escribir un script {#writing-a-script}
 

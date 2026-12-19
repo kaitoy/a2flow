@@ -26,12 +26,14 @@ from infrastructure.workflow_task_tools import ACTING_USER_STATE_KEY
 from models.approval import Approval, ApprovalStatus
 from models.mcp_tool_certificate import McpToolCertificate, RevocationReason
 from models.notification import Notification, NotificationType
+from models.session_file import SessionFileOrigin
 from models.user import SYSTEM_USER_ID, Role
 from models.user_group import UserGroup, UserGroupMember
 from models.workflow_execution import WorkflowExecution
 from models.workflow_task import WorkflowTaskStatus
 from repositories.approval import SqlApprovalRepository
 from repositories.notification import SqlNotificationRepository
+from repositories.session_file import SqlSessionFileRepository
 from repositories.user import SqlUserRepository
 from repositories.user_group import SqlUserGroupRepository
 from tests._engine import make_test_engine
@@ -248,6 +250,74 @@ async def test_request_approval_links_valid_task(engine: AsyncEngine) -> None:
     assert "error" not in result
     fetched = await get_approval(result["approval_id"], _ctx())
     assert fetched["workflow_task_id"] == task_id
+
+
+async def _seed_file(eng: AsyncEngine, execution_id: str, name: str = "form.md") -> str:
+    """Store a session file in ``execution_id``'s session and return its id."""
+    async with AsyncSession(eng) as db:
+        stored = await SqlSessionFileRepository(
+            db, tenant_id=DEFAULT_TEST_TENANT_ID
+        ).create(
+            execution_id,
+            name=name,
+            data=b"# PC loan",
+            content_type="text/markdown",
+            origin=SessionFileOrigin.agent,
+            user_id="owner",
+        )
+        return stored.id
+
+
+async def test_request_approval_records_the_documents_it_is_about(
+    engine: AsyncEngine,
+) -> None:
+    """``file_ids`` naming this session's files is stored, duplicates dropped."""
+    execution_id = await _seed_session(engine)
+    task_id = await _seed_task()
+    form = await _seed_file(engine, execution_id)
+    result = await request_approval(
+        "Approve the loan", _ctx(), task_id, approver="alice", file_ids=[form, form]
+    )
+    assert "error" not in result
+    async with AsyncSession(engine) as db:
+        approval = await db.get(Approval, result["approval_id"])
+    assert approval is not None
+    assert approval.file_ids == [form]
+
+
+async def test_request_approval_rejects_a_file_of_another_session(
+    engine: AsyncEngine,
+) -> None:
+    """A file id from another run, or none at all, is refused before recording."""
+    await _seed_session(engine, session_id="sess-a")
+    other = await _seed_session(engine, session_id="sess-b")
+    task_id = await _seed_task(_ctx("sess-a"))
+    foreign = await _seed_file(engine, other)
+    for file_ids in ([foreign], ["no-such-file"]):
+        result = await request_approval(
+            "Approve", _ctx("sess-a"), task_id, approver="alice", file_ids=file_ids
+        )
+        assert file_ids[0] in result["error"]
+    async with AsyncSession(engine) as db:
+        assert (await db.exec(select(Approval))).all() == []
+
+
+async def test_request_approval_caps_the_documents_at_fifty(
+    engine: AsyncEngine,
+) -> None:
+    """More than 50 file ids is refused: the approval card reads them in one page."""
+    await _seed_session(engine)
+    task_id = await _seed_task()
+    result = await request_approval(
+        "Approve",
+        _ctx(),
+        task_id,
+        approver="alice",
+        file_ids=[f"f{i}" for i in range(51)],
+    )
+    assert "at most 50" in result["error"]
+    async with AsyncSession(engine) as db:
+        assert (await db.exec(select(Approval))).all() == []
 
 
 async def test_request_approval_records_approver(engine: AsyncEngine) -> None:

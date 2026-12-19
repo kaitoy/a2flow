@@ -194,12 +194,28 @@ La lectura se limita al texto. Una hoja de cálculo, una imagen o un archivo com
 
 | | |
 |---|---|
-| **Quién puede adjuntar** | El iniciador de la ejecución, que es también quien la hace avanzar. Un aprobador designado, un Administrador que solo observa o alguien a quien se pidió información no pueden adjuntar |
+| **Quién puede adjuntar** | El iniciador de la ejecución, que es también quien la hace avanzar. Un aprobador designado, un Administrador que solo observa o alguien a quien se pidió información no pueden adjuntar, ni guardar un [documento editado](#documents-for-approval) |
 | **Quién puede descargar** | Todos los que pueden leer el chat, incluidos los Administradores |
 | **Cuánto duran** | Lo mismo que la ejecución. Al eliminar la ejecución se eliminan sus archivos |
 | **Límites de tamaño** | Se definen por despliegue; consulta [Configuración](../operations/configuration.md#session-files) |
 
 Una vez enviados, los archivos no se pueden quitar de uno en uno, así que los archivos de una sesión desaparecen cuando lo hace la ejecución.
+
+### Documentos para aprobación {#documents-for-approval}
+
+Una ejecución puede ayudarte a redactar un documento —una solicitud de préstamo de un PC, un informe para un cliente— y enviarlo después a decisión. La Skill del flujo de trabajo dice qué contiene el documento; el agente lo redacta contigo como un archivo Markdown en la sesión.
+
+1. El agente escribe el borrador. Su tarjeta en el chat tiene **Ver**, **Editar** y **Descargar**.
+2. **Ver** muestra el documento con formato, sin salir del chat.
+3. Puedes cambiarlo de dos formas:
+   - Pídeselo al agente en el chat: escribe un archivo revisado.
+   - Haz clic en **Editar**, cambia tú el texto y haz clic en **Guardar**. Tu versión se guarda como un archivo nuevo junto al original (`loan-form (2).md`) y la tarjeta pasa a mostrarla. El agente trabaja con la versión más reciente.
+4. Cuando el documento está listo, el agente pide una [aprobación](./approvals.md#documents-to-decide-on) que lo nombra. El aprobador lee exactamente esa versión.
+5. Si el aprobador hace clic en **Devolver**, revisa el documento de la misma forma; el agente vuelve a pedirla con la nueva versión.
+
+**Editar** solo aparece para quien puede [adjuntar archivos](#files-in-the-session): el iniciador de la ejecución o un Superadministrador. Guardar nunca cambia un archivo existente, así que una versión ya enviada a aprobación queda tal como se presentó.
+
+Cuando un paso tiene asignada la herramienta integrada [`convert_session_file`](./mcp-servers.md#the-built-in-a2flow-server), el agente también puede añadir a la sesión una copia del documento en PDF o en Word, por ejemplo para adjuntarla a una aprobación o enviarla a un cliente.
 
 ## Tareas del flujo de trabajo {#workflow-tasks}
 

@@ -818,7 +818,7 @@ class McpGateway:
                 # A2Flow's own tools: answered here, against the database the
                 # MCP proxy deliberately has no access to.
                 return await builtin_mcp.call_tool(
-                    db, identity.tenant_id, request.tool_name, request.arguments
+                    db, identity, request.tool_name, request.arguments
                 )
             connection = await self._resolve_connection(
                 server,

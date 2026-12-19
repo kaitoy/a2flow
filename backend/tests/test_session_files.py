@@ -211,6 +211,53 @@ async def test_upload_session_file_rejects_a_plain_admin(
 
 
 @pytest.mark.asyncio
+async def test_list_session_files_is_open_to_readers_only(
+    workflow_client: AsyncClient,
+) -> None:
+    """Metadata only, oldest first; a reader may list, a stranger may not."""
+    execution = await _execute(workflow_client)
+    first = assert_ok(await _upload(workflow_client, execution["id"]), status=201)
+    second = assert_ok(await _upload(workflow_client, execution["id"]), status=201)
+    url = f"/api/v1/workflow-executions/{execution['id']}/files"
+    listed = assert_ok(await workflow_client.get(url, headers=ADMIN))
+    assert [f["id"] for f in listed] == [first["id"], second["id"]]
+    assert all("data" not in f for f in listed)
+    assert_err(
+        await workflow_client.get(url, headers=BOB), code="FORBIDDEN", status=403
+    )
+
+
+@pytest.mark.asyncio
+async def test_list_session_files_takes_the_list_query_parameters(
+    workflow_client: AsyncClient,
+) -> None:
+    """``limit``/``offset``/``s``/``q`` work as on every collection; ``data`` is not a field."""
+    execution = await _execute(workflow_client)
+    ids = [
+        assert_ok(
+            await _upload(workflow_client, execution["id"], name=f"f{i}.txt"),
+            status=201,
+        )["id"]
+        for i in range(3)
+    ]
+    url = f"/api/v1/workflow-executions/{execution['id']}/files"
+
+    async def listed(params: dict[str, str]) -> list[str]:
+        response = await workflow_client.get(url, params=params, headers=ADMIN)
+        return [f["id"] for f in assert_ok(response)]
+
+    assert await listed({"limit": "1", "offset": "1"}) == [ids[1]]
+    assert await listed({"s": "-createdAt"}) == ids[::-1]
+    assert await listed({"q": f"id:in:{ids[0]},{ids[2]}"}) == [ids[0], ids[2]]
+    assert await listed({"q": "name:eq:f1.txt"}) == [ids[1]]
+    assert_err(
+        await workflow_client.get(url, params={"s": "data"}, headers=ADMIN),
+        code="INVALID_QUERY",
+        status=400,
+    )
+
+
+@pytest.mark.asyncio
 async def test_download_session_file_serves_it_as_an_attachment(
     workflow_client: AsyncClient,
 ) -> None:

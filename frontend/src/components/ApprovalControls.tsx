@@ -10,12 +10,15 @@ import {
   getApproval,
   getUserNames,
   isApprovalAlreadyResolvedError,
+  listSessionFiles,
   resolveApproval,
 } from "@/lib/api";
 import { isApproverOf } from "@/lib/approval";
 import { getApprovalCached } from "@/lib/approvalCache";
+import { type SessionFileActivityContent, toSessionFileContent } from "@/lib/sessionFileTool";
 import { useAppSelector } from "@/store/hooks";
 import { ApprovedCallList } from "./ApprovedCallList";
+import { SessionFileCard } from "./SessionFileCard";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
 
@@ -49,6 +52,11 @@ const DECISION_DISPLAY: Record<Decision, { label: string; className: string }> =
  * decision is made on the actual MCP calls and their argument bounds rather
  * than on a description of them — the backend then refuses any call that
  * deviates from what is shown here.
+ *
+ * The documents the request is about (`fileIds`) — an application form, a
+ * report — are listed under the description, each viewable and downloadable.
+ * They are never editable here: a session file is never overwritten, so what
+ * the approver reads is exactly the version that was submitted.
  *
  * On click it writes the decision directly to the backend
  * (`PATCH /approvals/{id}`) and then notifies the chat via {@link onResolved} so
@@ -85,6 +93,8 @@ export function ApprovalControls({
   // argument constraints.
   const [approvedCalls, setApprovedCalls] = useState<ApprovedCall[]>([]);
   const [deciderName, setDeciderName] = useState<string | null>(null);
+  // The documents the decision is about, in the order the request named them.
+  const [files, setFiles] = useState<SessionFileActivityContent[]>([]);
   const action = useAsyncAction({ showDone: false });
   // Which decision is in flight, so only the clicked button shows the pending
   // label while both stay disabled.
@@ -104,9 +114,28 @@ export function ApprovalControls({
           setResolvedComment(approval.response ?? null);
           setDecidedBy(approval.decidedBy ?? null);
         }
+        const fileIds = approval.fileIds ?? [];
+        if (fileIds.length === 0) return;
+        const runId = approval.workflowExecutionId;
+        // Only the named files, so a session holding more than a page of
+        // files still finds every one of them.
+        return listSessionFiles(runId, {
+          filters: [{ field: "id", op: "in", value: fileIds.join(",") }],
+          limit: fileIds.length,
+        }).then((stored) => {
+          if (!active) return;
+          const byId = new Map(stored.map((f) => [f.id, f]));
+          setFiles(
+            fileIds.flatMap((id) => {
+              const f = byId.get(id);
+              return f ? [toSessionFileContent(runId, f)] : [];
+            })
+          );
+        });
       })
       .catch(() => {
-        // Non-fatal: keep the pending controls if the lookup fails.
+        // Non-fatal: keep the pending controls, without the documents, if a
+        // lookup fails.
       });
     return () => {
       active = false;
@@ -228,6 +257,21 @@ export function ApprovalControls({
         {title ?? t("app.approvalRequested")}
       </h3>
       {description && <p className="mt-1 text-sm text-on-surface-variant">{description}</p>}
+
+      {files.length > 0 && (
+        <section className="mt-3" aria-label={t("app.documentsToDecideOn")}>
+          <h4 className="text-xs font-medium text-on-surface-variant">
+            {t("app.documentsToDecideOn")}
+          </h4>
+          <ul className="mt-2 flex flex-col gap-2">
+            {files.map((file) => (
+              <li key={file.fileId}>
+                <SessionFileCard content={file} pinned />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <ApprovedCallList calls={approvedCalls} />
 

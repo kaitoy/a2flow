@@ -79,6 +79,76 @@ export function parseSessionFileResult(result: unknown): SessionFileActivityCont
 }
 
 /**
+ * Build a card's content from a stored session file record, as the file list
+ * and an upload return it.
+ *
+ * @param workflowExecutionId - The run the file belongs to.
+ * @param file - The stored file's id, name and size.
+ * @returns The card's content.
+ */
+export function toSessionFileContent(
+  workflowExecutionId: string,
+  file: { id: string; name: string; sizeBytes: number }
+): SessionFileActivityContent {
+  return { fileId: file.id, workflowExecutionId, name: file.name, sizeBytes: file.sizeBytes };
+}
+
+/** A stored session file record, as the file list returns it. */
+interface StoredSessionFile {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  origin: string;
+}
+
+/**
+ * Find the newest version a participant saved of a session document.
+ *
+ * Saving an edit never changes the file: it uploads the text under the same
+ * name, which the server stores as a numbered variant (`report (2).md` beside
+ * `report.md`). The edits of a file are therefore the participant uploads of
+ * that name that follow it, up to the agent's next file of the same name —
+ * a new draft with a card of its own.
+ *
+ * @param fileId - The file the card was built for.
+ * @param name - That file's name.
+ * @param files - The session's files of a similar name, oldest first.
+ * @returns The newest edit, or `null` when the file has none.
+ */
+export function latestEditOf<T extends StoredSessionFile>(
+  fileId: string,
+  name: string,
+  files: T[]
+): T | null {
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const sameName = new RegExp(`^${literal(stem)}( \\(\\d+\\))?${literal(ext)}$`);
+  const versions = files.filter((f) => sameName.test(f.name));
+  const start = versions.findIndex((f) => f.id === fileId);
+  if (start < 0) return null;
+  let latest: T | null = null;
+  for (const file of versions.slice(start + 1)) {
+    if (file.origin !== "user") break;
+    latest = file;
+  }
+  return latest;
+}
+
+/**
+ * Whether a session file is a Markdown document the chat can show and edit.
+ *
+ * Decided by extension: the agent names its documents `*.md`, and a file's
+ * recorded type is not served to the browser anyway.
+ *
+ * @param name - The file's name.
+ * @returns `true` for a `.md` or `.markdown` file.
+ */
+export function isMarkdownFileName(name: string): boolean {
+  return /\.(md|markdown)$/i.test(name);
+}
+
+/**
  * Render a byte count the way a file listing does — the largest unit that keeps
  * the number small, so a reader sees "12.4 KB" rather than "12678".
  *

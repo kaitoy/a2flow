@@ -368,6 +368,19 @@ async function unwrap<T>(call: Promise<SdkResult<T>>, options?: CallOptions): Pr
       response.status
     );
   }
+  return reportAndThrow(failure, response, options);
+}
+
+/**
+ * Report a failed call the way every API function does, then throw it: a 401
+ * anywhere but the login request sends the browser to the login page, any
+ * other failure shows the global error toast unless `options` silence it.
+ */
+function reportAndThrow(
+  failure: ApiClientError,
+  response: Response | undefined,
+  options?: CallOptions
+): never {
   const isSessionExpiry =
     typeof window !== "undefined" &&
     failure.status === 401 &&
@@ -2028,6 +2041,45 @@ export async function uploadSessionFile(
 export function sessionFileDownloadUrl(workflowExecutionId: string, fileId: string): string {
   const execution = encodeURIComponent(workflowExecutionId);
   return `${API_BASE}/api/v1/workflow-executions/${execution}/files/${encodeURIComponent(fileId)}/content`;
+}
+
+/** List a page of a workflow session's files without their bytes, oldest first by default. */
+export async function listSessionFiles(
+  workflowExecutionId: string,
+  query: ListQuery = {},
+  options?: CallOptions
+): Promise<SessionFile[]> {
+  return unwrap(
+    sdk.listSessionFilesApiV1WorkflowExecutionsExecutionIdFilesGet({
+      path: { execution_id: workflowExecutionId },
+      query: listQuery(query),
+    }),
+    options
+  ) as Promise<SessionFile[]>;
+}
+
+/**
+ * Read one of a workflow session's files as UTF-8 text — a Markdown document
+ * to preview or edit. Same endpoint as {@link sessionFileDownloadUrl}, fetched
+ * through the client so the tenant and impersonation headers go with it.
+ */
+export async function getSessionFileText(
+  workflowExecutionId: string,
+  fileId: string
+): Promise<string> {
+  const { data, response } =
+    await sdk.downloadSessionFileApiV1WorkflowExecutionsExecutionIdFilesFileIdContentGet({
+      path: { execution_id: workflowExecutionId, file_id: fileId },
+      parseAs: "text",
+    });
+  if (!response?.ok || typeof data !== "string") {
+    const status = response?.status ?? 0;
+    reportAndThrow(
+      new ApiClientError(`HTTP_${status}`, "Failed to read the file", undefined, undefined, status),
+      response
+    );
+  }
+  return data;
 }
 
 /** List the tenant's knowledge bases (createdAt DESC by default). */

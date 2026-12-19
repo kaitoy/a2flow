@@ -18,10 +18,12 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure import builtin_mcp
 from infrastructure.bootstrap import seed_builtin_mcp_servers
+from infrastructure.document_render import CONTENT_TYPES
 from infrastructure.mcp_gateway import (
     CallToolRequest,
     ListToolsRequest,
     McpGateway,
+    McpIdentity,
     McpPrincipal,
     PrincipalKind,
 )
@@ -35,11 +37,13 @@ from models.mcp_server import (
 )
 from models.mcp_tool_mock import MCPToolMock
 from models.outbound_email import OutboundEmail, OutboundEmailStatus
+from models.session_file import SessionFileOrigin
 from models.tenant import TenantCreate
 from models.user import SYSTEM_USER_ID
 from models.workflow_execution import WorkflowExecution
 from repositories.exceptions import McpServerValidationError, ReferencedError
 from repositories.mcp_server import SqlMCPServerRepository
+from repositories.session_file import SqlSessionFileRepository
 from repositories.tenant import SqlTenantRepository
 from services.mcp_server import MCPServerService
 from tests._engine import make_test_engine
@@ -50,6 +54,36 @@ _ARGS: dict[str, Any] = {
     "subject": "Report",
     "body": "Done.",
 }
+
+#: Every tool the built-in server advertises, in order.
+_TOOL_NAMES = [builtin_mcp.SEND_EMAIL_TOOL, builtin_mcp.CONVERT_SESSION_FILE_TOOL]
+
+
+def _identity(execution_id: str | None = None) -> McpIdentity:
+    """A caller in the default test tenant, from ``execution_id``'s run if given."""
+    return McpIdentity(tenant_id=DEFAULT_TEST_TENANT_ID, execution_id=execution_id)
+
+
+async def _seed_run(eng: AsyncEngine, session_id: str) -> str:
+    """Seed a WorkflowExecution on ``session_id`` and return its id."""
+    async with AsyncSession(eng) as db:
+        execution = WorkflowExecution(
+            session_id=session_id,
+            name="wf",
+            agent_skill_id="skill-1",
+            agent_skill_name="skill",
+            agent_skill_repo_url="https://example.com/repo",
+            agent_skill_repo_path=".",
+            initiator_id=SYSTEM_USER_ID,
+            tenant_id=DEFAULT_TEST_TENANT_ID,
+            created_by=SYSTEM_USER_ID,
+            updated_by=SYSTEM_USER_ID,
+        )
+        # Read before the commit expires it.
+        execution_id = execution.id
+        db.add(execution)
+        await db.commit()
+        return execution_id
 
 
 @pytest_asyncio.fixture()
@@ -90,7 +124,7 @@ async def _call(eng: AsyncEngine, arguments: dict[str, Any]) -> types.CallToolRe
     """Run ``send_email`` in the default test tenant."""
     async with AsyncSession(eng) as db:
         return await builtin_mcp.call_tool(
-            db, DEFAULT_TEST_TENANT_ID, builtin_mcp.SEND_EMAIL_TOOL, arguments
+            db, _identity(), builtin_mcp.SEND_EMAIL_TOOL, arguments
         )
 
 
@@ -140,34 +174,105 @@ async def test_send_email_rejects_bad_arguments(
 
 async def test_unknown_builtin_tool_is_a_tool_error(engine: AsyncEngine) -> None:
     async with AsyncSession(engine) as db:
-        result = await builtin_mcp.call_tool(db, DEFAULT_TEST_TENANT_ID, "nope", {})
+        result = await builtin_mcp.call_tool(db, _identity(), "nope", {})
     assert result.is_error is True
+
+
+async def _run_with_file(eng: AsyncEngine, data: bytes) -> tuple[str, str]:
+    """Seed a run whose session holds ``report.md``; return (run id, file id)."""
+    execution_id = await _seed_run(eng, "sess-doc")
+    async with AsyncSession(eng) as db:
+        stored = await SqlSessionFileRepository(
+            db, tenant_id=DEFAULT_TEST_TENANT_ID
+        ).create(
+            execution_id,
+            name="report.md",
+            data=data,
+            content_type="text/markdown",
+            origin=SessionFileOrigin.agent,
+            user_id=SYSTEM_USER_ID,
+        )
+        return execution_id, stored.id
+
+
+_REPORT = "# 報告書\n\n**完了**しました。\n\n| 項目 | 値 |\n|---|---|\n| 件数 | 3 |\n\n- a\n  - b\n"
+
+
+@pytest.mark.parametrize(
+    ("fmt", "magic", "content_type"),
+    [
+        ("pdf", b"%PDF-", "application/pdf"),
+        ("docx", b"PK", CONTENT_TYPES["docx"]),
+    ],
+)
+async def test_convert_session_file_adds_the_rendered_file(
+    engine: AsyncEngine, fmt: str, magic: bytes, content_type: str
+) -> None:
+    execution_id, file_id = await _run_with_file(engine, _REPORT.encode())
+    async with AsyncSession(engine) as db:
+        result = await builtin_mcp.call_tool(
+            db,
+            _identity(execution_id),
+            builtin_mcp.CONVERT_SESSION_FILE_TOOL,
+            {"file_id": file_id, "format": fmt},
+        )
+    assert result.is_error is not True, _text(result)
+    async with AsyncSession(engine) as db:
+        repo = SqlSessionFileRepository(db, tenant_id=DEFAULT_TEST_TENANT_ID)
+        files = await repo.list_for_execution(execution_id)
+        [converted] = [f for f in files if f.id != file_id]
+        stored = await repo.get(execution_id, converted.id)
+    assert converted.name == f"report.{fmt}"
+    assert converted.content_type == content_type
+    assert converted.origin is SessionFileOrigin.agent
+    assert stored is not None and stored.data.startswith(magic)
+    assert converted.id in _text(result)
+
+
+async def test_convert_session_file_refuses_what_it_cannot_convert(
+    engine: AsyncEngine,
+) -> None:
+    execution_id, binary_id = await _run_with_file(engine, b"\xff\xfe\x00")
+    cases: list[tuple[dict[str, Any], str | None]] = [
+        ({"file_id": binary_id, "format": "pdf"}, execution_id),  # not text
+        ({"file_id": "missing", "format": "pdf"}, execution_id),  # no such file
+        ({"file_id": binary_id, "format": "odt"}, execution_id),  # bad format
+        ({"file_id": binary_id, "format": "pdf"}, None),  # outside a run
+    ]
+    for arguments, run_id in cases:
+        async with AsyncSession(engine) as db:
+            result = await builtin_mcp.call_tool(
+                db, _identity(run_id), builtin_mcp.CONVERT_SESSION_FILE_TOOL, arguments
+            )
+        assert result.is_error is True, arguments
+
+
+async def test_convert_session_file_reports_a_render_failure_as_a_tool_error(
+    engine: AsyncEngine,
+) -> None:
+    """Content the renderer refuses comes back as ``isError``, not an exception."""
+    # python-docx refuses a form feed: it is not a character XML may hold.
+    execution_id, file_id = await _run_with_file(engine, b"# Report\n\npage\x0cbreak\n")
+    async with AsyncSession(engine) as db:
+        result = await builtin_mcp.call_tool(
+            db,
+            _identity(execution_id),
+            builtin_mcp.CONVERT_SESSION_FILE_TOOL,
+            {"file_id": file_id, "format": "docx"},
+        )
+    assert result.is_error is True
+    assert "Could not convert 'report.md' to docx" in _text(result)
 
 
 async def test_gateway_lists_and_calls_the_builtin_server(engine: AsyncEngine) -> None:
     await _enable_smtp(engine)
-    async with AsyncSession(engine) as db:
-        db.add(
-            WorkflowExecution(
-                session_id="sess-1",
-                name="wf",
-                agent_skill_id="skill-1",
-                agent_skill_name="skill",
-                agent_skill_repo_url="https://example.com/repo",
-                agent_skill_repo_path=".",
-                initiator_id=SYSTEM_USER_ID,
-                tenant_id=DEFAULT_TEST_TENANT_ID,
-                created_by=SYSTEM_USER_ID,
-                updated_by=SYSTEM_USER_ID,
-            )
-        )
-        await db.commit()
+    await _seed_run(engine, "sess-1")
     principal = McpPrincipal(kind=PrincipalKind.agent_run, session_id="sess-1")
     gateway = McpGateway(policies=[])
 
     [listing] = await gateway.list_tools(ListToolsRequest(principal))
     assert listing.server_name == BUILTIN_SERVER_NAME
-    assert [t.name for t in listing.tools] == [builtin_mcp.SEND_EMAIL_TOOL]
+    assert [t.name for t in listing.tools] == _TOOL_NAMES
 
     [server_id] = await _builtin_ids(engine)
     result = await gateway.call_tool(
@@ -197,7 +302,7 @@ async def test_builtin_server_cannot_be_created_changed_or_deleted(
         with pytest.raises(McpServerValidationError):
             await service.delete(server_id)
         tools = await service.list_tools(server_id)
-    assert [t.name for t in tools] == [builtin_mcp.SEND_EMAIL_TOOL]
+    assert [t.name for t in tools] == _TOOL_NAMES
     assert await _builtin_ids(engine) == [server_id]
 
 

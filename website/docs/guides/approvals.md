@@ -49,6 +49,17 @@ Only the designated approver may decide, with **no exception — not even a Supe
 
 Deciding is also the whole of an approver's part. The decision resumes the run by itself, so neither before nor after it can an approver send messages to the run, attach files to it, or change a task's status. They can still read the chat, and ask about a request in a [consultation](./workflow-executions.md#consultations) while a session waits. Moving the run along stays with the person who started it. A Super Admin may step in, but not change the status of a task an approval **covers** (the task it names and everything after it up to the next approval), since that would stand in for the approver's decision.
 
+### Documents to decide on {#documents-to-decide-on}
+
+When the decision is about a document — an application form, a report the run [drafted with its initiator](./workflow-executions.md#documents-for-approval) — the request lists it under **Documents to decide on**, below its description.
+
+| On each document | What it does |
+|---|---|
+| **View** | Shows a Markdown document formatted, in place |
+| **Download** | Saves the file, whatever its format — a PDF or Word copy included |
+
+What you see is exactly the version that was submitted: a later edit is saved as a new file and never changes it. An approver cannot edit the document; to ask for changes, **Return** the request with a comment, and the run asks again with the revised version.
+
 ### What a request authorizes {#what-a-request-authorizes}
 
 A request is not only a sentence to agree with. Under **This authorizes** it lists every

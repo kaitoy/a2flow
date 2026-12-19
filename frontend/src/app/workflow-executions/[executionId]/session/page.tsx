@@ -403,6 +403,7 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
           onAction={sendA2uiAction}
           pendingRenderCalls={pendingRenderCalls}
           surfaceLockedNote={canActOnSurfaces ? undefined : waitingNote}
+          canEditFiles={canDrive}
         />
         {waitingForInitiator && !isRunning && (
           <InitiatorResumeNotice

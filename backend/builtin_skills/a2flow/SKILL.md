@@ -25,6 +25,8 @@ Tool names below are exact. Design-time tools register the workflow's task templ
 | ask the user for something, let them choose, or confirm | a task that gathers the input | `render_a2ui` with input components; offer likely answers with `suggest_replies` |
 | get information from someone other than the person running the workflow | a task of its own, naming who to ask | `request_input` (address it with `list_user_groups` or `list_users`, passing `for_input=true`), then `render_a2ui` with the form |
 | produce a report, a list, a CSV, a document | a task whose outcome is the file | `write_session_file`; mention the file instead of pasting it |
+| fill in a form or write a document someone must approve (an application, a report) | a drafting task, then an approval step | `write_session_file` as Markdown; let the user review it and ask for changes or edit it in the chat (their edit is the newest file of the same name); then `request_approval` with `file_ids` naming the final version |
+| deliver a document as a PDF or a Word file | a task bound to the built-in **A2Flow** MCP server's `convert_session_file` tool, input approval off | `call_mcp_tool` with `file_id` (a Markdown session file) and `format` (`pdf` or `docx`); the copy is added as a new session file |
 | use a file the user attaches | a task that reads it | `list_session_files`, `read_session_file` (UTF-8 text only) |
 | do something at or after a given time | a task whose description states the time | `wait_until` when the time has not come yet |
 | look up the organization's own procedures, policies, or systems | a task that consults the knowledge bases | `list_knowledge_bases`, `search_knowledge`, `read_knowledge_index`, `read_knowledge_page` |
@@ -34,6 +36,7 @@ Tool names below are exact. Design-time tools register the workflow's task templ
 Notes:
 
 - `send_email` accepts any address and fails while the deployment has email delivery switched off. Because it sends outside the run, it is always preceded by an approval step (principle 3), and the approval declares the exact recipients, subject and body.
+- After a `returned` decision on a document, revise it as a new file and request a new approval naming that file; never resend the ids of the version that was sent back.
 - A step that only thinks -- summarizing, drafting, comparing, deciding -- needs no tool. Write its result into the chat, or into a file when it is long.
 - If the request needs an external system and `list_mcp_tools` shows no tool for it, register the step without a binding and say in its description which tool is missing; at run time, report that the step cannot be done and mark it `failed`.
 

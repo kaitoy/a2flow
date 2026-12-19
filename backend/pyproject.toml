@@ -59,6 +59,12 @@ dependencies = [
     "regex>=2026.12.2",
     "signxml>=5.4.0",
     "lxml>=6.2.1",
+    # Markdown session files to PDF / Word for the built-in convert_session_file
+    # tool (infrastructure/document_render.py). All pure Python: no system
+    # libraries for the Dockerfile.
+    "markdown-it-py>=4.4.0",
+    "python-docx>=1.2.0",
+    "reportlab>=5.1.3",
 ]
 
 [project.scripts]

@@ -14,6 +14,10 @@ vi.mock("@/lib/api", () => ({
   getUserNames: vi.fn(),
   isApprovalAlreadyResolvedError: vi.fn(),
   listMcpServers: vi.fn(),
+  listSessionFiles: vi.fn(),
+  getSessionFileText: vi.fn(),
+  uploadSessionFile: vi.fn(),
+  sessionFileDownloadUrl: (run: string, file: string) => `/runs/${run}/files/${file}`,
 }));
 
 /**
@@ -42,6 +46,7 @@ beforeEach(() => {
   resetApprovalCache();
   vi.mocked(api.getApproval).mockClear();
   vi.mocked(api.getUserNames).mockClear();
+  vi.mocked(api.listSessionFiles).mockReset();
   vi.mocked(api.getUserNames).mockResolvedValue(new Map());
   vi.mocked(api.isApprovalAlreadyResolvedError).mockReturnValue(false);
   vi.mocked(api.listMcpServers).mockResolvedValue([{ id: "srv-1", name: "AWS" }] as never);
@@ -376,5 +381,49 @@ describe("the calls an approval authorizes", () => {
 
     await waitFor(() => expect(api.getApproval).toHaveBeenCalled());
     expect(screen.queryByText("This authorizes")).not.toBeInTheDocument();
+  });
+});
+
+describe("the documents an approval is about", () => {
+  it("lists them in the requested order, viewable and downloadable but not editable", async () => {
+    vi.mocked(api.getApproval).mockResolvedValue({
+      status: "pending",
+      approver: "u1",
+      workflowExecutionId: "run-1",
+      fileIds: ["f2", "f1"],
+    } as never);
+    vi.mocked(api.listSessionFiles).mockResolvedValue([
+      { id: "f1", name: "form.md", sizeBytes: 10 },
+      { id: "f2", name: "form.pdf", sizeBytes: 2048 },
+      { id: "f3", name: "unrelated.md", sizeBytes: 5 },
+    ] as never);
+
+    render(<ApprovalControls approvalId="a1" toolCallId="t1" />, {
+      preloadedState: authState("u1", ["approver"] as Role[]),
+    });
+
+    expect(await screen.findByText("Documents to decide on")).toBeInTheDocument();
+    expect(api.listSessionFiles).toHaveBeenCalledWith("run-1", {
+      filters: [{ field: "id", op: "in", value: "f2,f1" }],
+      limit: 2,
+    });
+    const links = screen.getAllByRole("link", { name: /^Download / });
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/runs/run-1/files/f2",
+      "/runs/run-1/files/f1",
+    ]);
+    expect(screen.getByRole("button", { name: "View form.md" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByText("unrelated.md")).not.toBeInTheDocument();
+  });
+
+  it("shows no such section for an approval naming no documents", async () => {
+    render(<ApprovalControls approvalId="a1" toolCallId="t1" />, {
+      preloadedState: authState("u1", ["approver"] as Role[]),
+    });
+
+    await waitFor(() => expect(api.getApproval).toHaveBeenCalled());
+    expect(api.listSessionFiles).not.toHaveBeenCalled();
+    expect(screen.queryByText("Documents to decide on")).not.toBeInTheDocument();
   });
 });

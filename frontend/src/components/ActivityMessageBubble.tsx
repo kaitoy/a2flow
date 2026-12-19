@@ -66,6 +66,7 @@ function surfaceRowClass(avatar: ReactNode, isOwn: boolean): string {
  * but the form is someone else's to fill in — with that note in place of the
  * action, mirroring what {@link ApprovalControls} shows a non-approver. A form
  * whoever it was addressed to could not answer shows the reason they gave.
+ * `canEditFiles` lets {@link SessionFileCard} offer **Edit** on a Markdown file.
  */
 export function ActivityMessageBubble({
   message,
@@ -77,6 +78,7 @@ export function ActivityMessageBubble({
   pendingToolCallIds,
   toolResultContentByCallId,
   surfaceLockedNote,
+  canEditFiles = false,
 }: {
   message: ActivityMessage;
   avatar?: ReactNode;
@@ -92,6 +94,8 @@ export function ActivityMessageBubble({
    * submit them; omitted when they may.
    */
   surfaceLockedNote?: string;
+  /** Whether the viewer may save edited versions of the session's Markdown files. */
+  canEditFiles?: boolean;
 }) {
   const t = useT();
   // A2UI branch data, computed unconditionally (hooks can't follow the early
@@ -128,7 +132,7 @@ export function ActivityMessageBubble({
     return (
       <div className="mb-3 flex justify-start">
         <div className="w-full max-w-[85%]">
-          <SessionFileCard content={file} />
+          <SessionFileCard content={file} canEdit={canEditFiles} />
         </div>
       </div>
     );

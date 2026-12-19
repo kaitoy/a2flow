@@ -49,6 +49,17 @@ Solo el aprobador designado puede decidir, **sin excepción: ni siquiera un Supe
 
 Decidir es también todo lo que le corresponde a un aprobador. La decisión reanuda la ejecución por sí sola, así que ni antes ni después de ella puede un aprobador enviar mensajes a la ejecución, adjuntarle archivos o cambiar el estado de una tarea. Sí puede leer el chat y preguntar por una solicitud en una [consulta](./workflow-executions.md#consultations) mientras una sesión espera. Hacer avanzar la ejecución sigue correspondiendo a la persona que la inició. Un Superadministrador puede intervenir, pero no cambiar el estado de una tarea que **cubra** una aprobación (la tarea que nombra y todo lo que viene después hasta la siguiente aprobación), ya que eso sustituiría la decisión del aprobador.
 
+### Documentos sobre los que decidir {#documents-to-decide-on}
+
+Cuando la decisión trata sobre un documento —un formulario de solicitud, un informe que la ejecución [redactó con su iniciador](./workflow-executions.md#documents-for-approval)—, la solicitud lo muestra en **Documentos sobre los que decidir**, debajo de su descripción.
+
+| En cada documento | Qué hace |
+|---|---|
+| **Ver** | Muestra un documento Markdown con formato, en el mismo lugar |
+| **Descargar** | Guarda el archivo, sea cual sea su formato, copias en PDF o Word incluidas |
+
+Lo que ves es exactamente la versión presentada: una edición posterior se guarda como un archivo nuevo y nunca la cambia. El aprobador no puede editar el documento; para pedir cambios, usa **Devolver** con un comentario, y la ejecución vuelve a pedirlo con la versión revisada.
+
 ### Qué autoriza una solicitud {#what-a-request-authorizes}
 
 Una solicitud no es solo una frase con la que estar de acuerdo. En **Esto autoriza** enumera todas las

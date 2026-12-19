@@ -49,6 +49,17 @@ Seul l'approbateur désigné peut décider, **sans aucune exception, pas même p
 
 Le rôle d'un approbateur s'arrête là. La décision fait reprendre l'exécution d'elle-même : ni avant ni après elle, un approbateur ne peut envoyer de messages à l'exécution, y joindre des fichiers ou changer l'état d'une tâche. Il peut toujours lire la discussion et poser des questions sur une demande dans une [consultation](./workflow-executions.md#consultations) tant qu'une session attend. Faire avancer l'exécution reste l'affaire de la personne qui l'a lancée. Un Super administrateur peut intervenir, mais pas changer l'état d'une tâche **couverte** par une approbation (la tâche qu'elle nomme et tout ce qui suit jusqu'à la prochaine approbation), car il se substituerait alors à la décision de l'approbateur.
 
+### Documents à examiner {#documents-to-decide-on}
+
+Quand la décision porte sur un document — un formulaire de demande, un rapport que l'exécution a [rédigé avec son initiateur](./workflow-executions.md#documents-for-approval) — la demande le liste sous **Documents à examiner**, sous sa description.
+
+| Sur chaque document | Effet |
+|---|---|
+| **Afficher** | Montre un document Markdown mis en forme, sur place |
+| **Télécharger** | Enregistre le fichier, quel que soit son format — copies PDF ou Word comprises |
+
+Ce que vous voyez est exactement la version soumise : une modification ultérieure est enregistrée comme un nouveau fichier et ne la change jamais. Un approbateur ne peut pas modifier le document ; pour demander des changements, utilisez **Renvoyer** avec un commentaire, et l'exécution redemande avec la version révisée.
+
 ### Ce qu'une demande autorise {#what-a-request-authorizes}
 
 Une demande n'est pas qu'une phrase à laquelle donner son accord. Sous **Ceci autorise**, elle liste chaque

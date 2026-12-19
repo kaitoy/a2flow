@@ -179,7 +179,7 @@ describe("MCP servers", () => {
     expect((await admin.raw("GET", `/mcp-servers/${server.id}/tools`)).status).toBe(403);
   });
 
-  test("the built-in A2Flow server offers send_email and cannot be changed or deleted", async ({
+  test("the built-in A2Flow server offers its tools and cannot be changed or deleted", async ({
     app,
     screen,
     browser,
@@ -194,7 +194,7 @@ describe("MCP servers", () => {
       "GET",
       `/mcp-servers/${server.id}/tools`
     );
-    expect(tools.map((t) => t.name)).toEqual(["send_email"]);
+    expect(tools.map((t) => t.name)).toEqual(["send_email", "convert_session_file"]);
     const patch = await developer.api.raw("PATCH", `/mcp-servers/${server.id}`, {
       description: "changed",
     });

@@ -28,7 +28,7 @@ than taking the full service and being trusted to call the right method on it.
 """
 
 import re
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Sequence
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -36,6 +36,7 @@ from infrastructure.locks import advisory_lock
 from models.session_file import SessionFile, SessionFileOrigin, SessionFileRead
 from models.user import User
 from repositories.exceptions import NotFoundError, SessionFileValidationError
+from repositories.query import FilterSpec, SortSpec
 from repositories.session_file import SessionFileRepository, SqlSessionFileRepository
 from repositories.workflow_execution import WorkflowExecutionRepository
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
@@ -173,16 +174,30 @@ class SessionFileStore:
                 )
         return bytes(buffer)
 
-    async def list(self, execution_id: str) -> list[SessionFileRead]:
-        """Return the metadata of every file in a run's workflow session.
+    async def list(
+        self,
+        execution_id: str,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+        sort: Sequence[SortSpec] = (),
+        filters: Sequence[FilterSpec] = (),
+    ) -> list[SessionFileRead]:
+        """Return the metadata of the files in a run's workflow session.
 
         Args:
             execution_id: Identifier of the owning WorkflowExecution.
+            limit: Most files to return, or ``None`` for every file.
+            offset: Files to skip first.
+            sort: Sort specs; oldest first when empty.
+            filters: Filter specs.
 
         Returns:
-            One record per file, oldest first.
+            One record per file.
         """
-        return await self._files.list_for_execution(execution_id)
+        return await self._files.list_for_execution(
+            execution_id, limit=limit, offset=offset, sort=sort, filters=filters
+        )
 
     async def get(self, execution_id: str, file_id: str) -> SessionFile:
         """Return one file with its bytes.
@@ -381,6 +396,46 @@ class SessionFileService:
             content_type=content_type or "application/octet-stream",
             origin=SessionFileOrigin.user,
             user_id=caller.id,
+        )
+
+    async def list(
+        self,
+        execution_id: str,
+        *,
+        caller: User,
+        caller_roles: Collection[str],
+        limit: int,
+        offset: int,
+        sort: Sequence[SortSpec] = (),
+        filters: Sequence[FilterSpec] = (),
+    ) -> list[SessionFileRead]:
+        """Return a page of the metadata of a run's session files.
+
+        Readable by the same people as :meth:`download`, so an approver can
+        name the documents an approval is about.
+
+        Args:
+            execution_id: Identifier of the owning WorkflowExecution.
+            caller: The authenticated user asking.
+            caller_roles: The caller's effective roles (see :meth:`download`).
+            limit: Page size.
+            offset: Files to skip first.
+            sort: Sort specs; oldest first when empty.
+            filters: Filter specs.
+
+        Returns:
+            One record per file, without its bytes.
+
+        Raises:
+            NotFoundError: If the run does not exist.
+            ForbiddenError: If the caller may not read the run.
+        """
+        initiator_id = await self._require_execution(execution_id)
+        await self._access.assert_read_access(
+            execution_id, initiator_id, caller, caller_roles
+        )
+        return await self._store.list(
+            execution_id, limit=limit, offset=offset, sort=sort, filters=filters
         )
 
     async def download(

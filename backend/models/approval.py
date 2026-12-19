@@ -50,13 +50,17 @@ A tool the workflow's design marked as not requiring input approval is named in
 the declaration too, as an entry carrying ``unconstrained_arguments`` -- so the
 list stays the complete account of what the decision authorizes, and the
 approver can see which tools were left unbounded. See :class:`ApprovedCall`.
+
+``file_ids`` names the documents the decision is about, when it is about one: a
+PC loan application or a customer report the initiator wrote with the agent as
+session files. The approver reads exactly those versions beside the request.
 """
 
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import field_serializer, model_validator
+from pydantic import field_serializer, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import CheckConstraint, Column, ForeignKeyConstraint, Index
 from sqlmodel import Field, SQLModel
@@ -157,6 +161,11 @@ class ApprovalUpdate(SQLModel):
     response: BodyText | None = None
 
 
+#: Most documents one approval may ask a decision on. An approver reads each
+#: one, and the approval card fetches them in a single page.
+MAX_APPROVAL_FILES = 50
+
+
 class ApprovalCreate(ApprovalUpdate):
     """Creation payload for an Approval.
 
@@ -191,6 +200,18 @@ class ApprovalCreate(ApprovalUpdate):
     #: gating an action no MCP tool performs, or one recorded before the field
     #: existed -- see the module docstring.
     approved_calls: list[ApprovedCall] = []
+    #: Ids of the run's session files the request asks a decision on -- an
+    #: application form or a report the initiator drafted with the agent. A
+    #: session file is never overwritten (:mod:`services.session_file`), so an
+    #: id pins the exact version the approver reads; a revision after a
+    #: ``returned`` decision is a new file under a new request.
+    file_ids: list[str] = Field(default_factory=list, max_length=MAX_APPROVAL_FILES)
+
+    @field_validator("file_ids")
+    @classmethod
+    def _dedupe_file_ids(cls, file_ids: list[str]) -> list[str]:
+        """Drop duplicate file ids while preserving their first-seen order."""
+        return list(dict.fromkeys(file_ids))
 
     @model_validator(mode="after")
     def _reject_two_destinations(self) -> "ApprovalCreate":
@@ -259,6 +280,9 @@ class Approval(ApprovalCreate, TenantScoped, BaseEntity, table=True):
     #: shape on the way out, so the generated frontend bindings still describe
     #: it.
     approved_calls: list[dict[str, Any]] = Field(  # type: ignore[assignment]
+        default_factory=list, sa_column=Column(JSONColumn, nullable=False)
+    )
+    file_ids: list[str] = Field(
         default_factory=list, sa_column=Column(JSONColumn, nullable=False)
     )
     decided_at: datetime | None = Field(default=None, sa_type=TZDateTime)

@@ -429,6 +429,13 @@ export const fr = {
   "app.done": "terminé",
   "app.download": "Télécharger",
   "app.downloadName": "Télécharger {name}",
+  "app.documentsToDecideOn": "Documents à examiner",
+  "app.edit": "Modifier",
+  "app.editName": "Modifier {name}",
+  "app.failedToSaveTheFilePleaseTry": "Impossible d'enregistrer le fichier. Veuillez réessayer.",
+  "app.savedAsName": "Enregistré sous {name}",
+  "app.view": "Afficher",
+  "app.viewName": "Afficher {name}",
   "app.expiredWithoutAnAnswer": "Expiré sans réponse",
   "app.failedToRecordYourDecisionPleaseTry":
     "Impossible d'enregistrer votre décision. Veuillez réessayer.",
