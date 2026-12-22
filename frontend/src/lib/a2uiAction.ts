@@ -1,5 +1,10 @@
-import { type A2UIUserAction, RENDER_A2UI_TOOL_NAME } from "@ag-ui/a2ui-middleware";
-import type { AssistantMessage, ToolMessage } from "@ag-ui/core";
+import {
+  A2UI_OPERATIONS_KEY,
+  A2UIActivityType,
+  type A2UIUserAction,
+  RENDER_A2UI_TOOL_NAME,
+} from "@ag-ui/a2ui-middleware";
+import type { AssistantMessage, Message, ToolMessage } from "@ag-ui/core";
 import { A2UI_CATALOG_ID, A2UI_PROTOCOL_VERSION } from "./a2uiCatalogId";
 
 /**
@@ -256,6 +261,32 @@ export function buildSurfaceOperations(args: {
   ];
   if (data != null) ops.push({ version, updateDataModel: { surfaceId, value: data } });
   return ops;
+}
+
+/**
+ * Find the calls whose result was followed by another form.
+ *
+ * The agent learns that a form could not be drawn from its call's result, so a form
+ * after that result is the agent's next attempt, and the error shown in place of the
+ * first has served its purpose. A form that merely shares the broken one's turn comes
+ * before the result and replaces nothing.
+ *
+ * @param messages - The chat's messages, in order.
+ * @returns Their tool call ids, of whatever tool: look up a form's own id in it.
+ */
+export function supersededFormIds(messages: Message[]): Set<string> {
+  // Lifecycle snapshots (`{status: "building"}`) carry no operations: no form yet.
+  const lastForm = messages.findLastIndex(
+    (message) =>
+      message.role === "activity" &&
+      message.activityType === A2UIActivityType &&
+      message.content[A2UI_OPERATIONS_KEY] != null
+  );
+  return new Set(
+    messages
+      .slice(0, Math.max(lastForm, 0))
+      .flatMap((message) => (message.role === "tool" ? [message.toolCallId] : []))
+  );
 }
 
 /** A tool call a tool result is about to answer. */

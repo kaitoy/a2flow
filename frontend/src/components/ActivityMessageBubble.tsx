@@ -77,6 +77,7 @@ export function ActivityMessageBubble({
   onApprovalResolved,
   pendingToolCallIds,
   toolResultContentByCallId,
+  supersededCallIds,
   surfaceLockedNote,
   canEditFiles = false,
 }: {
@@ -89,6 +90,8 @@ export function ActivityMessageBubble({
   onApprovalResolved?: (toolCallId: string, decision: Decision) => void;
   pendingToolCallIds?: Set<string>;
   toolResultContentByCallId?: Map<string, string>;
+  /** `render_a2ui` calls the agent has drawn another form since hearing back about. */
+  supersededCallIds?: Set<string>;
   /**
    * Whom the pending A2UI surfaces wait for, when the signed-in viewer may not
    * submit them; omitted when they may.
@@ -158,6 +161,9 @@ export function ActivityMessageBubble({
             payload={displayPayload}
             onAction={interactive ? onAction : undefined}
             resolved={!interactive}
+            superseded={
+              typeof sourceToolCallId === "string" && supersededCallIds?.has(sourceToolCallId)
+            }
           />
           {!isResolved && surfaceLockedNote && (
             <p className="mt-3 text-sm text-on-surface-variant">{surfaceLockedNote}</p>

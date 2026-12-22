@@ -1,4 +1,5 @@
-import { contentToText, type ToolMessage } from "@ag-ui/core";
+import { A2UI_OPERATIONS_KEY, A2UIActivityType } from "@ag-ui/a2ui-middleware";
+import { contentToText, type Message, type ToolMessage } from "@ag-ui/core";
 import { describe, expect, it } from "vitest";
 import {
   buildRenderAckMessages,
@@ -7,6 +8,7 @@ import {
   mergeRecoveredValuesIntoPayload,
   parseActionContent,
   RENDER_ACK_CONTENT,
+  supersededFormIds,
 } from "./a2uiAction";
 
 /**
@@ -116,6 +118,27 @@ describe("buildToolCallCarrierMessage", () => {
         { id: "call-b", type: "function", function: { name: "render_approval", arguments: "{}" } },
       ],
     });
+  });
+});
+
+describe("supersededFormIds", () => {
+  const form = (id: string, content: Record<string, unknown> = { [A2UI_OPERATIONS_KEY]: [] }) =>
+    ({ id: `form-${id}`, role: "activity", activityType: A2UIActivityType, content }) as Message;
+  const result = (toolCallId: string) =>
+    ({ id: `result-${toolCallId}`, role: "tool", toolCallId, content: "{}" }) as Message;
+
+  it("names a form whose result was followed by another form", () => {
+    const messages = [form("a"), result("a"), form("b"), result("b"), form("c")];
+    expect(supersededFormIds(messages)).toEqual(new Set(["a", "b"]));
+  });
+
+  it("leaves out a form with only its own turn's siblings after it", () => {
+    expect(supersededFormIds([form("a"), form("b"), result("a")])).toEqual(new Set());
+  });
+
+  it("does not count a surface that is still being built or could not be", () => {
+    const messages = [form("a"), result("a"), form("b", { status: "failed" })];
+    expect(supersededFormIds(messages)).toEqual(new Set());
   });
 });
 

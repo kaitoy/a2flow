@@ -270,7 +270,10 @@ Two details of the general chat's report:
   `variant: "h2"`, as rendered. `getFormRejection` (`src/lib/a2uiRejection.ts`) runs each such form
   through the real `MessageProcessor` and turns a rejection into `a2ui_render_failed`.
 
-`A2uiRenderer` shows an error banner in place of a payload the processor rejects, in every chat.
+`A2uiRenderer` shows an error banner in place of a payload the processor rejects, in every chat. The
+banner goes once the agent has drawn another form after hearing about the failure: `supersededFormIds`
+(`src/lib/a2uiAction.ts`) looks for a form after the broken call's tool result, which the live stream
+keeps in the message list (`addFormResult`) just as the persisted history has it.
 
 ### Broken forms in the turns the server runs
 

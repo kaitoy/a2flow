@@ -40,7 +40,7 @@ Un clic sur un bouton renvoie **tout le modèle de données** de la surface, c'e
 
 Une surface trop volumineuse pour être affichée sans risque n'est pas dessinée. À sa place, la discussion affiche un bandeau d'erreur — *Cette surface interactive était trop volumineuse pour être affichée ; elle n'a donc pas été affichée.* — et tout ce qui l'entoure reste utilisable : vous pouvez demander à l'agent une surface plus petite.
 
-Une surface mal rédigée par l'agent n'est pas dessinée non plus : le bandeau indique *Cette surface interactive n'a pas pu être affichée, car elle n'est pas valide.* L'agent est informé de l'échec et la réécrit de lui-même, une fois traitée toute autre surface dessinée au même tour. Si aucune surface utilisable n'apparaît ensuite, demandez-lui de réessayer.
+Une surface mal rédigée par l'agent n'est pas dessinée non plus : le bandeau indique *Cette surface interactive n'a pas pu être affichée, car elle n'est pas valide.* L'agent est informé de l'échec et la réécrit de lui-même, une fois traitée toute autre surface dessinée au même tour ; le bandeau disparaît à l'arrivée de la nouvelle surface. Si aucune surface utilisable n'apparaît ensuite, demandez-lui de réessayer.
 
 ### La question d'un serveur en cours d'appel {#a-servers-question-mid-call}
 

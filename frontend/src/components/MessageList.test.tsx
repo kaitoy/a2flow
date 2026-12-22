@@ -31,6 +31,7 @@ vi.mock("./MessageBubble", () => ({
     isOwn,
     pendingToolCallIds,
     toolResultContentByCallId,
+    supersededCallIds,
   }: {
     message: Message;
     isStreaming: boolean;
@@ -39,6 +40,7 @@ vi.mock("./MessageBubble", () => ({
     isOwn?: boolean;
     pendingToolCallIds?: Set<string>;
     toolResultContentByCallId?: Map<string, string>;
+    supersededCallIds?: Set<string>;
   }) => {
     // Mount-only (empty deps), mirroring how ApprovalControls fetches on mount —
     // lets tests detect an unwanted remount of a message bubble.
@@ -54,6 +56,7 @@ vi.mock("./MessageBubble", () => ({
         data-own={String(isOwn)}
         data-pending={pendingToolCallIds ? Array.from(pendingToolCallIds).join(",") : ""}
         data-tool-content={toolResultContentByCallId?.get("tc-1") ?? ""}
+        data-superseded={Array.from(supersededCallIds ?? []).join(",")}
       >
         {avatar}
       </div>
@@ -727,6 +730,19 @@ describe("MessageList", () => {
     );
     expect(screen.getByTestId("bubble-m1")).toHaveAttribute("data-pending", "tc-2");
     expect(screen.getByTestId("bubble-m1")).toHaveAttribute("data-tool-content", "answered");
+  });
+
+  it("tells MessageBubble which forms the agent has replaced", () => {
+    const form = (id: string) =>
+      ({
+        id,
+        role: "activity",
+        activityType: "a2ui-surface",
+        content: { a2ui_operations: [] },
+      }) as Message;
+    const result = { id: "t1", role: "tool", toolCallId: "tc-1", content: "{}" } as Message;
+    render(<MessageList messages={[form("f1"), result, form("f2")]} />);
+    expect(screen.getByTestId("bubble-f1")).toHaveAttribute("data-superseded", "tc-1");
   });
 
   it("renders no task groups when messageTasks is omitted", () => {

@@ -23,6 +23,7 @@ import {
 import type { AppDispatch } from "@/store";
 import {
   addActivityMessage,
+  addFormResult,
   appendDelta,
   attachToolCallResult,
   endAssistantMessage,
@@ -78,6 +79,8 @@ export function createAgentSubscriber(
   // that carries the stored file's id does not carry the tool's name, so the
   // name is recorded here when the call ends and read back when it returns.
   const sessionFileCallIds = new Set<string>();
+  // Likewise for its `render_a2ui` calls, whose results are kept in the chat.
+  const formCallIds = new Set<string>();
   return {
     onEvent: async ({ event }) => {
       logAgUiEvent(event);
@@ -127,6 +130,7 @@ export function createAgentSubscriber(
     },
     onToolCallEndEvent: async ({ event, toolCallName, toolCallArgs }) => {
       if (toolCallName === RENDER_A2UI_TOOL_NAME) {
+        formCallIds.add(event.toolCallId);
         options.onRenderA2uiEnd(event.toolCallId, toolCallArgs);
         return;
       }
@@ -161,7 +165,12 @@ export function createAgentSubscriber(
       );
     },
     onToolCallResultEvent: async ({ event }) => {
-      const result = parseToolResult(contentToText(event.content));
+      const content = contentToText(event.content);
+      if (formCallIds.has(event.toolCallId)) {
+        dispatch(addFormResult({ id: event.messageId, toolCallId: event.toolCallId, content }));
+        return;
+      }
+      const result = parseToolResult(content);
       if (sessionFileCallIds.has(event.toolCallId)) {
         const file = parseSessionFileResult(result);
         // A rejected write comes back as `{error}`; showing no card is right —

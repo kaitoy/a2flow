@@ -37,6 +37,7 @@ export function MessageBubble({
   onApprovalResolved,
   pendingToolCallIds,
   toolResultContentByCallId,
+  supersededCallIds,
   surfaceLockedNote,
   canEditFiles,
 }: {
@@ -50,6 +51,8 @@ export function MessageBubble({
   onApprovalResolved?: (toolCallId: string, decision: "approved" | "rejected" | "returned") => void;
   pendingToolCallIds?: Set<string>;
   toolResultContentByCallId?: Map<string, string>;
+  /** Forwarded to `ActivityMessageBubble`, which hides the error of a replaced form. */
+  supersededCallIds?: Set<string>;
   /** Whom the pending A2UI surfaces wait for, when the signed-in viewer may not submit them. */
   surfaceLockedNote?: string;
   /** Whether the viewer may save edited versions of the session's Markdown files. */
@@ -70,6 +73,7 @@ export function MessageBubble({
         onApprovalResolved={onApprovalResolved}
         pendingToolCallIds={pendingToolCallIds}
         toolResultContentByCallId={toolResultContentByCallId}
+        supersededCallIds={supersededCallIds}
         surfaceLockedNote={surfaceLockedNote}
         canEditFiles={canEditFiles}
       />

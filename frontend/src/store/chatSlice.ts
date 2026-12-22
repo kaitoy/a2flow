@@ -591,6 +591,16 @@ const chatSlice = createSlice({
       };
     },
     /**
+     * Keep the result of a `render_a2ui` call where it arrived, as the persisted history
+     * does. It draws nothing; `supersededFormIds` reads its position.
+     */
+    addFormResult(
+      state,
+      action: PayloadAction<{ id: string; toolCallId: string; content: string }>
+    ) {
+      state.messages.push({ role: "tool", ...action.payload });
+    },
+    /**
      * Mark an MCP server's question in the chat as closed, with the status it
      * closed as -- the same change the stream brings a moment later, applied at
      * once in the tab that answered. A question not in the chat is ignored.
@@ -658,6 +668,7 @@ export const {
   finishRun,
   setError,
   clearError,
+  addFormResult,
   addPendingRenderCall,
   clearPendingRenderCalls,
   dropPendingRenderCalls,

@@ -1,8 +1,13 @@
-import { A2UIActivityType, RENDER_A2UI_TOOL_NAME } from "@ag-ui/a2ui-middleware";
+import {
+  A2UI_OPERATIONS_KEY,
+  A2UIActivityType,
+  RENDER_A2UI_TOOL_NAME,
+} from "@ag-ui/a2ui-middleware";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadMessages } from "@/i18n/load";
 import { ja } from "@/i18n/messages/ja";
 import { createTranslator, defaultTranslator, setActiveTranslator } from "@/i18n/translate";
+import { supersededFormIds } from "@/lib/a2uiAction";
 import {
   A2UI_SOURCE_TOOL_CALL_ID_KEY,
   CALL_MCP_TOOL_NAME,
@@ -102,6 +107,38 @@ describe("createAgentSubscriber", () => {
     } as never);
 
     expect(lastActivity(store).content).toMatchObject({ mocked: true });
+  });
+
+  it("records where a form's result came, after the form and before its rewrite", async () => {
+    const store = makeStore();
+    const sub = createAgentSubscriber(store.dispatch, { onRenderA2uiEnd: vi.fn() });
+    const draw = async (toolCallId: string) => {
+      await sub.onActivitySnapshotEvent?.({
+        event: {
+          messageId: `a2ui-surface-${toolCallId}`,
+          activityType: A2UIActivityType,
+          content: { [A2UI_OPERATIONS_KEY]: [] },
+        },
+      } as never);
+      await sub.onToolCallEndEvent?.({
+        event: { toolCallId },
+        toolCallName: RENDER_A2UI_TOOL_NAME,
+        toolCallArgs: {},
+      } as never);
+    };
+    await draw("broken");
+    await sub.onToolCallResultEvent?.({
+      event: { messageId: "result", toolCallId: "broken", content: '{"status":"failed"}' },
+    } as never);
+    await draw("rewritten");
+
+    const { messages } = store.getState().chat;
+    expect(messages.map((m) => m.id)).toEqual([
+      "a2ui-surface-broken",
+      "result",
+      "a2ui-surface-rewritten",
+    ]);
+    expect(supersededFormIds(messages)).toEqual(new Set(["broken"]));
   });
 
   it("does not create a tool line for render tools", async () => {

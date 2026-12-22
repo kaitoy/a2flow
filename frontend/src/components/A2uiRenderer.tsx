@@ -42,6 +42,9 @@ import { RenderGuard } from "./RenderGuard";
  * catalog components read it via {@link SurfaceResolvedContext} and render inert,
  * so an already-answered surface can never be resubmitted.
  *
+ * `superseded` marks a surface the agent has since drawn again: the error banner of a
+ * rejected payload asks the viewer to have that done, so it is no longer shown.
+ *
  * `onAction` receives the surface's entire data model alongside the action. The
  * action's own `context` carries only the bindings the agent declared on the
  * acted-on component, so it is neither a complete nor a path-faithful record of
@@ -56,10 +59,12 @@ export function A2uiRenderer({
   payload,
   onAction,
   resolved = false,
+  superseded = false,
 }: {
   payload: unknown;
   onAction?: (action: A2UIUserAction, values: Record<string, unknown>) => void;
   resolved?: boolean;
+  superseded?: boolean;
 }) {
   const t = useT();
   // In payload order; `surface` is null for one over the node budget, which
@@ -134,7 +139,7 @@ export function A2uiRenderer({
     };
   }, [payload]);
 
-  if (rejected) return <ErrorBanner error={t("a2ui.surfaceInvalid")} />;
+  if (rejected) return superseded ? null : <ErrorBanner error={t("a2ui.surfaceInvalid")} />;
   if (slots.length === 0) return null;
 
   return (

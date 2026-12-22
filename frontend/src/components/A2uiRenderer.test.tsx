@@ -107,6 +107,16 @@ describe("A2uiRenderer", () => {
     consoleError.mockRestore();
   });
 
+  it("shows no banner for an invalid payload the agent has since replaced", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    processImpl.mockImplementation(() => {
+      throw new Error("Cannot create component root without a type.");
+    });
+    render(<A2uiRenderer payload={[{ version: "1.0" }]} superseded />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
   it("drops only the surface that throws while rendering, keeping its siblings", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     processImpl.mockImplementation((_payload, emit) => {

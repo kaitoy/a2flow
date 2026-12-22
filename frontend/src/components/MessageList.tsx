@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { useT } from "@/i18n/provider";
-import type { PendingRenderCall } from "@/lib/a2uiAction";
+import { type PendingRenderCall, supersededFormIds } from "@/lib/a2uiAction";
 import {
   REASONING_ACTIVITY_TYPE,
   type ReasoningActivityContent,
@@ -295,6 +295,8 @@ export function MessageList({
     return map;
   }, [messages]);
 
+  const supersededCallIds = useMemo(() => supersededFormIds(messages), [messages]);
+
   const lastMessageId = messages[messages.length - 1]?.id;
 
   /** Whether the end of the messages lies below the bottom edge of the viewport. */
@@ -521,6 +523,7 @@ export function MessageList({
         onApprovalResolved={onApprovalResolved}
         pendingToolCallIds={pendingToolCallIds}
         toolResultContentByCallId={toolResultContentByCallId}
+        supersededCallIds={supersededCallIds}
         surfaceLockedNote={surfaceLockedNote}
         canEditFiles={canEditFiles}
       />

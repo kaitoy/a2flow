@@ -40,7 +40,7 @@ Al hacer clic en un botón se devuelve **todo el modelo de datos** de la superfi
 
 Una superficie demasiado grande para mostrarse con seguridad no se dibuja. En su lugar, el chat muestra un aviso de error —*Esta superficie interactiva era demasiado grande para mostrarse, así que no se mostró.*— y todo lo que la rodea sigue funcionando, así que puedes pedir al agente una más pequeña.
 
-Tampoco se dibuja una superficie que el agente haya escrito mal: el aviso dice *Esta superficie interactiva no se pudo mostrar porque no es válida.* El agente recibe el fallo y la vuelve a escribir por sí mismo, una vez respondida cualquier otra superficie que haya dibujado en el mismo turno. Si después no aparece una superficie que funcione, pídele que lo intente de nuevo.
+Tampoco se dibuja una superficie que el agente haya escrito mal: el aviso dice *Esta superficie interactiva no se pudo mostrar porque no es válida.* El agente recibe el fallo y la vuelve a escribir por sí mismo, una vez respondida cualquier otra superficie que haya dibujado en el mismo turno; el aviso desaparece cuando llega la nueva superficie. Si después no aparece una superficie que funcione, pídele que lo intente de nuevo.
 
 ### La pregunta de un servidor durante una llamada {#a-servers-question-mid-call}
 

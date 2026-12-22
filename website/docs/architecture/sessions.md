@@ -40,7 +40,7 @@ Clicking a button sends the surface's **whole data model** back — every value 
 
 A surface too large to display safely is not drawn. In its place the chat shows an error banner — *This interactive surface was too large to display, so it was not shown.* — and everything around it stays usable, so you can ask the agent for a smaller one.
 
-A surface the agent wrote incorrectly is not drawn either: the banner reads *This interactive surface could not be displayed because it is not valid.* The agent is told and writes it again by itself, once any other surface it drew in the same turn has been answered. If no working surface follows, ask it to try again.
+A surface the agent wrote incorrectly is not drawn either: the banner reads *This interactive surface could not be displayed because it is not valid.* The agent is told and writes it again by itself, once any other surface it drew in the same turn has been answered; the banner disappears when the new surface arrives. If no working surface follows, ask it to try again.
 
 ### A server's question, mid-call {#a-servers-question-mid-call}
 
