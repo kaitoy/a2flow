@@ -1,23 +1,16 @@
-import { createComponentImplementation, useMarkdownRenderer } from "@a2ui/react/v0_9";
-import { TextApi } from "@a2ui/web_core/v0_9/basic_catalog";
+import { createComponentImplementation, useMarkdownRenderer } from "@a2ui/react";
+import { TextApi } from "@a2ui/web_core/catalogs/basic/v1";
 import { useEffect, useState } from "react";
 
-const VARIANT_CLASS: Record<string, string> = {
-  h1: "font-display text-[30px] leading-[38px] font-semibold tracking-tight text-on-surface mt-1",
-  h2: "font-display text-[18px] leading-[28px] font-semibold tracking-tight text-on-surface mt-1",
-  h3: "text-[14px] leading-[20px] font-semibold tracking-[0.04em] text-on-surface",
-  h4: "text-[14px] leading-[22px] font-semibold text-on-surface",
-  h5: "text-[13px] leading-[20px] font-semibold text-on-surface",
-  body: "text-[14px] leading-[22px] font-normal text-on-surface",
-  caption: "text-label",
-};
-
-/** A2UI Text implementation that renders markdown and applies typography variant classes. */
+/**
+ * A2UI Text implementation that renders markdown and applies typography variant classes.
+ * Headings are written as Markdown (`## Title`) in the text and styled by `.markdown-body`:
+ * A2UI 1.0 has no heading variants.
+ */
 export const customText = createComponentImplementation(TextApi, ({ props }) => {
   const renderer = useMarkdownRenderer();
   const [html, setHtml] = useState<string | null>(null);
   const text = typeof props.text === "string" ? props.text : "";
-  const cls = VARIANT_CLASS[props.variant ?? "body"] ?? VARIANT_CLASS.body;
 
   useEffect(() => {
     if (!renderer) {
@@ -35,14 +28,14 @@ export const customText = createComponentImplementation(TextApi, ({ props }) => 
 
   if (props.variant === "caption") {
     return (
-      <span className={cls} {...(html ? { dangerouslySetInnerHTML: { __html: html } } : {})}>
+      <span className="text-label" {...(html ? { dangerouslySetInnerHTML: { __html: html } } : {})}>
         {html ? undefined : text}
       </span>
     );
   }
   return (
     <div
-      className={`${cls} markdown-body`}
+      className="markdown-body text-[14px] leading-[22px] font-normal text-on-surface"
       {...(html ? { dangerouslySetInnerHTML: { __html: html } } : {})}
     >
       {html ? undefined : text}

@@ -213,6 +213,44 @@ def answered_calls(
     return ids
 
 
+def answer_messages(results: Sequence[tuple[str, str, str]]) -> list[Message]:
+    """Return the messages that answer client-tool calls.
+
+    Args:
+        results: Each answered call's id, its tool's name, and the answer.
+
+    Returns:
+        A carrier naming every call, then one ``tool`` message per answer; empty
+        when there is nothing to answer.
+    """
+    if not results:
+        return []
+    carrier = AssistantMessage(
+        id=str(uuid.uuid4()),
+        role="assistant",
+        tool_calls=[
+            ToolCall(
+                id=call_id,
+                type="function",
+                function=FunctionCall(name=name, arguments="{}"),
+            )
+            for call_id, name, _ in results
+        ],
+    )
+    return [
+        carrier,
+        *(
+            ToolMessage(
+                id=str(uuid.uuid4()),
+                role="tool",
+                tool_call_id=call_id,
+                content=content,
+            )
+            for call_id, _, content in results
+        ),
+    ]
+
+
 def build_messages(
     waiting_on: Sequence[WaitingCall], session_input: SessionInput
 ) -> list[Message]:
@@ -241,31 +279,7 @@ def build_messages(
         )
         results.append((answered, name, session_input.content or ""))
 
-    messages: list[Message] = []
-    if results:
-        messages.append(
-            AssistantMessage(
-                id=str(uuid.uuid4()),
-                role="assistant",
-                tool_calls=[
-                    ToolCall(
-                        id=call_id,
-                        type="function",
-                        function=FunctionCall(name=name, arguments="{}"),
-                    )
-                    for call_id, name, _ in results
-                ],
-            )
-        )
-        messages.extend(
-            ToolMessage(
-                id=str(uuid.uuid4()),
-                role="tool",
-                tool_call_id=call_id,
-                content=content,
-            )
-            for call_id, _, content in results
-        )
+    messages = answer_messages(results)
     text = session_input.text
     if session_input.kind == "recovery":
         text = text or RECOVERY_PROMPT
@@ -274,8 +288,8 @@ def build_messages(
     return messages
 
 
-def waiting_on_from_events(events: Iterable[BaseEvent]) -> list[WaitingCall]:
-    """Return the client-tool calls a turn's event stream left unanswered.
+def open_client_calls(events: Iterable[BaseEvent]) -> dict[str, tuple[str, str]]:
+    """Return the client-tool calls an event stream left unanswered.
 
     A client tool (``render_approval``, ``render_a2ui``) is executed by the
     browser, so a turn that calls one ends with the call open; a server tool's
@@ -285,8 +299,8 @@ def waiting_on_from_events(events: Iterable[BaseEvent]) -> list[WaitingCall]:
         events: The AG-UI events the turn produced, in order.
 
     Returns:
-        The open client-tool calls, in the order they were made, each with the
-        approval id a ``render_approval`` call names.
+        Each open call's tool name and streamed arguments, by the call's id, in
+        the order the calls were made.
     """
     names: dict[str, str] = {}
     args: dict[str, str] = {}
@@ -299,15 +313,28 @@ def waiting_on_from_events(events: Iterable[BaseEvent]) -> list[WaitingCall]:
             args[event.tool_call_id] += event.delta
         elif isinstance(event, ToolCallResultEvent):
             names.pop(event.tool_call_id, None)
+    return {call_id: (name, args[call_id]) for call_id, name in names.items()}
+
+
+def waiting_on_from_events(events: Iterable[BaseEvent]) -> list[WaitingCall]:
+    """Return what a turn left its session waiting on.
+
+    Args:
+        events: The AG-UI events the turn produced, in order.
+
+    Returns:
+        The turn's :func:`open_client_calls`, each with the approval id a
+        ``render_approval`` call names.
+    """
     return [
         WaitingCall(
             tool_call_id=call_id,
             name=name,
-            approval_id=_approval_id(args[call_id])
+            approval_id=_approval_id(raw_args)
             if name == RENDER_APPROVAL_TOOL_NAME
             else None,
         )
-        for call_id, name in names.items()
+        for call_id, (name, raw_args) in open_client_calls(events).items()
     ]
 
 

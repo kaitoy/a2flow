@@ -9,4 +9,11 @@
  * registered catalog ids, so every path that fabricates or defaults a
  * `catalogId` has to agree on this value.
  */
-export const A2UI_CATALOG_ID = "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json";
+export const A2UI_CATALOG_ID = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
+
+/**
+ * A2UI protocol version the catalog above targets, stamped on every operation the
+ * app builds itself. `A2UIMiddleware` stamps the same one on the operations it
+ * streams, reading it from the catalog document's `protocolVersion`.
+ */
+export const A2UI_PROTOCOL_VERSION = "1.0";

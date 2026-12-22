@@ -1,5 +1,6 @@
 import { type A2UIUserAction, RENDER_A2UI_TOOL_NAME } from "@ag-ui/a2ui-middleware";
 import type { AssistantMessage, ToolMessage } from "@ag-ui/core";
+import { A2UI_CATALOG_ID, A2UI_PROTOCOL_VERSION } from "./a2uiCatalogId";
 
 /**
  * No-op acknowledgement content sent as the tool result of a `render_a2ui` call
@@ -186,7 +187,7 @@ export function parseDeclinedReason(content: string): string | null {
   }
 }
 
-/** A single A2UI v0.9 operation, as produced by `render_a2ui` tool-call args. */
+/** A single A2UI operation, as produced by `render_a2ui` tool-call args. */
 interface A2uiOp {
   version?: string;
   createSurface?: { surfaceId: string };
@@ -213,7 +214,7 @@ export function mergeRecoveredValuesIntoPayload(
   const dataOpIndex = ops.findIndex((op) => op.updateDataModel?.surfaceId === surfaceId);
   const existingValue = ops[dataOpIndex]?.updateDataModel?.value;
   const mergedOp: A2uiOp = {
-    version: ops[0]?.version ?? "v0.9",
+    version: ops[0]?.version ?? A2UI_PROTOCOL_VERSION,
     updateDataModel: {
       surfaceId,
       value: {
@@ -225,6 +226,36 @@ export function mergeRecoveredValuesIntoPayload(
   return dataOpIndex >= 0
     ? ops.map((op, i) => (i === dataOpIndex ? mergedOp : op))
     : [...ops, mergedOp];
+}
+
+/**
+ * Build the operations that create the surface a `render_a2ui` call describes, as
+ * `A2UIMiddleware` does while the call streams.
+ *
+ * The catalog is the host's to choose, never the agent's: A2UIMiddleware is
+ * configured with `defaultCatalogId`, and its live path lets that win over any
+ * `catalogId` in the tool-call args. Mirror that here rather than reading the
+ * args back. `render_a2ui` has no `catalogId` parameter and its usage guide
+ * says not to pass one, but nothing stops the LLM from putting one in the args
+ * anyway. Honoring it would resolve against a catalog id this app never
+ * registered — the live surface renders, then a rebuild (a poll or a reload)
+ * throws `Catalog not found` and the surface vanishes.
+ *
+ * @param args - The call's parsed arguments.
+ */
+export function buildSurfaceOperations(args: {
+  surfaceId: string;
+  components?: unknown[];
+  data?: unknown;
+}): Record<string, unknown>[] {
+  const { surfaceId, components, data } = args;
+  const version = A2UI_PROTOCOL_VERSION;
+  const ops: Record<string, unknown>[] = [
+    { version, createSurface: { surfaceId, catalogId: A2UI_CATALOG_ID } },
+    { version, updateComponents: { surfaceId, components: components ?? [] } },
+  ];
+  if (data != null) ops.push({ version, updateDataModel: { surfaceId, value: data } });
+  return ops;
 }
 
 /** A tool call a tool result is about to answer. */

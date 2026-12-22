@@ -1,5 +1,5 @@
-import type { ReactCatalogComponent } from "@a2ui/react/v0_9";
-import { MessageProcessor, type SurfaceModel } from "@a2ui/web_core/v0_9";
+import type { ReactCatalogComponent } from "@a2ui/react";
+import { MessageProcessor, type SurfaceModel } from "@a2ui/web_core";
 import { describe, expect, it } from "vitest";
 import { tailwindCatalog } from "../a2uiCatalog";
 import { expandedNodeCount, MAX_SURFACE_NODES } from "./nodeBudget";
@@ -15,11 +15,11 @@ function surfaceOf(
     surface = s;
   });
   const ops: Record<string, unknown>[] = [
-    { version: "v0.9", createSurface: { surfaceId: "s1", catalogId: tailwindCatalog.id } },
-    { version: "v0.9", updateComponents: { surfaceId: "s1", components } },
+    { version: "1.0", createSurface: { surfaceId: "s1", catalogId: tailwindCatalog.id } },
+    { version: "1.0", updateComponents: { surfaceId: "s1", components } },
   ];
   if (data !== undefined)
-    ops.push({ version: "v0.9", updateDataModel: { surfaceId: "s1", value: data } });
+    ops.push({ version: "1.0", updateDataModel: { surfaceId: "s1", value: data } });
   processor.processMessages(ops as Parameters<typeof processor.processMessages>[0]);
   if (!surface) throw new Error("no surface created");
   return surface;
@@ -59,7 +59,7 @@ describe("expandedNodeCount", () => {
     const surface = surfaceOf(
       [
         { id: "root", component: "Column", children: { componentId: "row", path: "/items" } },
-        { id: "row", component: "Text", text: { path: "name" } },
+        { id: "row", component: "Text", text: { "@path": "name" } },
       ],
       { items: [{ name: "a" }, { name: "b" }, { name: "c" }] }
     );

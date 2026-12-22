@@ -15,7 +15,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { basicCatalog } from '@a2ui/web_core/v0_9/basic_catalog';
+import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 
 const outputPath = join(dirname(fileURLToPath(import.meta.url)), '../src/generated/basic_catalog.json');
 

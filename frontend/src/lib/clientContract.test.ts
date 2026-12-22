@@ -1,9 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { RunAgentInput } from "@ag-ui/client";
-import { HttpResponse, http } from "msw";
+import { http } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "@/test/msw/server";
+import { RUN_FINISHED, RUN_STARTED, sse } from "@/test/msw/sse";
 import { createChatAgent } from "./api";
 import { RENDER_APPROVAL_TOOL } from "./approvalTool";
 
@@ -24,23 +25,13 @@ import { RENDER_APPROVAL_TOOL } from "./approvalTool";
 // `import.meta.url` is not a file URL.
 const CONTRACT_PATH = resolve(process.cwd(), "../backend/infrastructure/client_contract.json");
 
-/** A minimal SSE stream that ends the run straight away. */
-const FINISHED_RUN = [
-  { type: "RUN_STARTED", threadId: "t", runId: "r" },
-  { type: "RUN_FINISHED", threadId: "t", runId: "r" },
-]
-  .map((event) => `data: ${JSON.stringify(event)}\n\n`)
-  .join("");
-
 describe("client contract", () => {
   it("matches the tools and context the frontend sends with every run", async () => {
     let sent: RunAgentInput | undefined;
     server.use(
       http.post("*/api/v1/agent", async ({ request }) => {
         sent = (await request.json()) as RunAgentInput;
-        return new HttpResponse(FINISHED_RUN, {
-          headers: { "Content-Type": "text/event-stream" },
-        });
+        return sse([RUN_STARTED, RUN_FINISHED]);
       })
     );
 

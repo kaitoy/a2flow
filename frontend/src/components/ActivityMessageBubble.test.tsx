@@ -422,8 +422,8 @@ describe("ActivityMessageBubble", () => {
 
   it("pre-fills a resolved surface with the data model the user submitted", () => {
     const payload = [
-      { version: "v0.9", createSurface: { surfaceId: "s1" } },
-      { version: "v0.9", updateDataModel: { surfaceId: "s1", value: { plan: [] } } },
+      { version: "1.0", createSurface: { surfaceId: "s1" } },
+      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { plan: [] } } },
     ];
     // The submitted data model carries every input the user made — not just the
     // `context` bindings the agent happened to declare on the button.
@@ -449,14 +449,14 @@ describe("ActivityMessageBubble", () => {
     expect(rendered).toEqual([
       payload[0],
       {
-        version: "v0.9",
+        version: "1.0",
         updateDataModel: { surfaceId: "s1", value: { userName: "Alice", plan: ["pro"] } },
       },
     ]);
   });
 
   it("pre-fills from a legacy prose tool result wrapped by ag-ui-adk", () => {
-    const payload = [{ version: "v0.9", createSurface: { surfaceId: "s1" } }];
+    const payload = [{ version: "1.0", createSurface: { surfaceId: "s1" } }];
     // How a session written before the JSON format reads back after a reload.
     const content = JSON.stringify({
       success: true,
@@ -481,12 +481,12 @@ describe("ActivityMessageBubble", () => {
     );
     expect(rendered).toEqual([
       ...payload,
-      { version: "v0.9", updateDataModel: { surfaceId: "s1", value: { userName: "Alice" } } },
+      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { userName: "Alice" } } },
     ]);
   });
 
   it("does not augment the payload when the resolving tool result is just the no-op ack", () => {
-    const payload = [{ version: "v0.9", createSurface: { surfaceId: "s1" } }];
+    const payload = [{ version: "1.0", createSurface: { surfaceId: "s1" } }];
     render(
       <ActivityMessageBubble
         message={{

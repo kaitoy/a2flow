@@ -58,11 +58,11 @@ When the LLM decides to render rich UI, it calls `render_a2ui` with structured a
 ```json
 {
   "surfaceId": "result",
-  "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
+  "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
   "components": [
     { "id": "root", "component": "Card", "child": "col" },
     { "id": "col",  "component": "Column", "children": ["title", "btn"] },
-    { "id": "title","component": "Text",   "text": "Hello!", "variant": "h2" },
+    { "id": "title","component": "Text",   "text": "## Hello!" },
     { "id": "btn",  "component": "Button", "child": "btn-txt",
       "action": { "event": { "name": "confirm" } } },
     { "id": "btn-txt", "component": "Text", "text": "OK" }
@@ -77,16 +77,16 @@ No execution happens on the backend. The bridge streams `TOOL_CALL_START`, `TOOL
 
 ## 4. Frontend — middleware converts events to ACTIVITY_SNAPSHOT
 
-`A2UIMiddleware` intercepts the `TOOL_CALL_*` events and, from the streamed `render_a2ui` arguments, constructs A2UI v0.9 operation objects:
+`A2UIMiddleware` intercepts the `TOOL_CALL_*` events and, from the streamed `render_a2ui` arguments, constructs A2UI 1.0 operation objects:
 
 ```
 TOOL_CALL_* events (SSE)
   └─ A2UIMiddleware
-       └─ builds A2UI v0.9 operations:
+       └─ builds A2UI 1.0 operations:
             [
-              { "version": "v0.9", "createSurface":    { "surfaceId": "result", "catalogId": "..." } },
-              { "version": "v0.9", "updateComponents":  { "surfaceId": "result", "components": [...] } },
-              { "version": "v0.9", "updateDataModel":   { "surfaceId": "result", "value": {...} } }
+              { "version": "1.0", "createSurface":    { "surfaceId": "result", "catalogId": "..." } },
+              { "version": "1.0", "updateComponents":  { "surfaceId": "result", "components": [...] } },
+              { "version": "1.0", "updateDataModel":   { "surfaceId": "result", "value": {...} } }
             ]
        └─ emits ACTIVITY_SNAPSHOT event:
             {
@@ -107,6 +107,18 @@ carry `a2ui_operations` reach `A2uiRenderer`. If the LLM omits `catalogId` in th
 (or passes the alias `"basic"`), the middleware substitutes the `defaultCatalogId` configured
 by `createA2UIMiddleware()` (`A2UI_CATALOG_ID` from
 `src/lib/a2uiCatalogId.ts`), which must match the id `tailwindCatalog` is registered under.
+
+The catalog document also decides the **protocol version**. Its `protocolVersion` is `"1.0"`, so
+the middleware offers the model the 1.0 usage guide and labels the operations 1.0; without that
+field it would fall back to v0.9. The two versions write a data binding differently
+(`{"@path": "/name"}` in 1.0, `{"path": "/name"}` in v0.9), so a surface written for one does not
+work under the other. `A2UI_PROTOCOL_VERSION`, next to the catalog id, is the version the app
+stamps on operations it builds itself (§6). A stored `render_a2ui` call does not record its
+version, so forms with bindings from sessions recorded before the move to 1.0 are not restored.
+
+1.0 also requires every component `id` to be an identifier (letters, digits, underscores): the
+renderer rejects the whole surface over an id like `server-name`. The middleware's usage guide
+does not say so, which is why `A2UIInstructionProvider` (`backend/infrastructure/agent.py`) does.
 
 ---
 
@@ -129,7 +141,7 @@ onActivitySnapshotEvent
 
 ```
 A2uiRenderer
-  └─ MessageProcessor (@a2ui/web_core/v0_9)  +  tailwindCatalog
+  └─ MessageProcessor (@a2ui/web_core)  +  tailwindCatalog
        └─ processMessages(operations)
             └─ SurfaceModel created for each surface
   └─ <A2uiSurface surface={...} />
@@ -137,7 +149,7 @@ A2uiRenderer
           TextField / ChoicePicker  (src/components/a2uiCatalog.tsx)
 ```
 
-`ChoicePicker` picks its own presentation, because A2UI v0.9 has no dropdown component and
+`ChoicePicker` picks its own presentation, because A2UI has no dropdown component and
 its `displayStyle` enum is only `checkbox` | `chips` — an agent cannot ask for one. A
 single-choice picker (`mutuallyExclusive`) that is not explicitly `chips` renders as the
 shared design-system `Select` dropdown (`src/components/ui/select.tsx`) once it offers five
@@ -173,9 +185,9 @@ GET /sessions/{id}/messages
                           role:         "activity",
                           activityType: "a2ui-surface",
                           content:      { a2ui_operations: [
-                            { version: "v0.9", createSurface:   { surfaceId, catalogId: resolved } },  // "basic"/missing → A2UI_CATALOG_ID
-                            { version: "v0.9", updateComponents: { surfaceId, components } },
-                            { version: "v0.9", updateDataModel:  { surfaceId, value: data } }  // if data present
+                            { version: "1.0", createSurface:   { surfaceId, catalogId: resolved } },  // "basic"/missing → A2UI_CATALOG_ID
+                            { version: "1.0", updateComponents: { surfaceId, components } },
+                            { version: "1.0", updateDataModel:  { surfaceId, value: data } }  // if data present
                           ]}
                         }
                  └─ state.messages = [...generator result]
@@ -235,6 +247,46 @@ Button click
 The `render_a2ui` tool call ID used above is captured by `onToolCallEndEvent` during the previous turn and stored in `pendingRenderCalls` in `chatSlice`.
 
 That is the general chat's path, where the browser drives the run. In a workflow session or a design session the browser posts only `{ toolCallId, content }` to the session's input endpoint — `POST /workflow-executions/{id}/sessions/{sid}/input` (`useExecutionSessionChat`) or `POST /workflows/{id}/input` (`useDesignSessionChat`) — and the session runner builds the same carrier and tool message server-side (`build_messages` in `backend/services/session_inputs.py`) — acknowledging every other open `render_a2ui` call with `{"status":"rendered"}` exactly as `buildRenderAckMessages` does.
+
+### Why the browser stops the middleware's second run
+
+When a turn ends on a `render_a2ui` call, `A2UIMiddleware` answers that call itself with
+`{"status":"rendered"}` and runs the agent again. Left alone, the call would be settled before the
+user saw the form: the ID leaves `pending_tool_calls`, and what they submit is discarded. So
+`createFormWaitMiddleware` (`src/lib/api.ts`), added behind `A2UIMiddleware` on every agent, ends
+that second run without sending a request. When the middleware could *not* build a surface, it
+answers with `a2ui_render_failed` instead. In the general chat that run does go through, so the agent
+can write the form again. An agent that only watches a session's stream never makes one: the server
+reports the failure there (see below).
+
+Two details of the general chat's report:
+
+- **Only failures are sent.** A turn can render several forms. The results of those that rendered are
+  removed from the request, whatever their order, so they stay open for the user. `ag-ui-adk` stores
+  the failures and resumes the model once the turn's remaining calls are answered. `useChat` then
+  drops the failed calls from `pendingRenderCalls`, so the next send does not answer them again.
+- **The renderer has the last word.** The middleware's validator checks neither component id syntax
+  nor most property values, so it reports a form with the id `server-name`, or a `Text` with
+  `variant: "h2"`, as rendered. `getFormRejection` (`src/lib/a2uiRejection.ts`) runs each such form
+  through the real `MessageProcessor` and turns a rejection into `a2ui_render_failed`.
+
+`A2uiRenderer` shows an error banner in place of a payload the processor rejects, in every chat.
+
+### Broken forms in the turns the server runs
+
+In a workflow or design session no browser drives the run, so the server judges the forms itself.
+After each agent run, `run_turn_events` (`backend/services/session_turn.py`) passes every open
+`render_a2ui` call to `form_rejection` (`backend/infrastructure/a2ui_validation.py`), answers the
+broken ones with `a2ui_render_failed`, and runs the agent again within the same turn, at most
+`MAX_FORM_REWRITES` times. The viewers' stream still reads as one run: the `RUN_FINISHED` and
+`RUN_STARTED` in between are left out, and each broken form gets a `TOOL_CALL_RESULT`, which takes it
+off what the session waits on. A form that is still broken after the last rewrite stays open behind
+its banner.
+
+`form_rejection` uses `a2ui-core`, the Python A2UI implementation `ag-ui-adk` depends on. It is not
+the browser's code, so `backend/tests/a2ui_forms.json` lists forms with the verdict both must reach:
+`test_a2ui_validation.py` runs them through the server's check and `a2uiForms.test.ts` through the
+browser's middleware and renderer. Add a form there when the two are found to disagree.
 
 ### Whose form it is
 

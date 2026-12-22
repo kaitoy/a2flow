@@ -17,7 +17,7 @@ interface TestChoicePickerProps {
 
 // See button.test.tsx for why `createComponentImplementation` is mocked to
 // expose the render function directly instead of driving the full `@a2ui/web_core` binder.
-vi.mock("@a2ui/react/v0_9", () => ({
+vi.mock("@a2ui/react", () => ({
   createComponentImplementation: (
     _api: unknown,
     RenderComponent: (p: {

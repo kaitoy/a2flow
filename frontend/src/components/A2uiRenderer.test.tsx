@@ -10,7 +10,7 @@ const { processImpl } = vi.hoisted(() => ({
   processImpl: vi.fn<(payload: unknown, emit: (surface: unknown) => void) => void>(),
 }));
 
-vi.mock("@a2ui/web_core/v0_9", () => ({
+vi.mock("@a2ui/web_core", () => ({
   MessageProcessor: class {
     private emit: (surface: unknown) => void = () => {};
     onSurfaceCreated(cb: (surface: unknown) => void) {
@@ -23,7 +23,7 @@ vi.mock("@a2ui/web_core/v0_9", () => ({
   },
 }));
 
-vi.mock("@a2ui/react/v0_9", () => ({
+vi.mock("@a2ui/react", () => ({
   // A surface with id "bad" throws while rendering, the way a TextField label
   // bound to an object in the data model does.
   A2uiSurface: ({ surface }: { surface: { id: string } }) => {
@@ -63,7 +63,7 @@ describe("A2uiRenderer", () => {
       emit(makeSurface("huge"));
       emit(makeSurface("ok"));
     });
-    render(<A2uiRenderer payload={[{ version: "v0.9" }]} />);
+    render(<A2uiRenderer payload={[{ version: "1.0" }]} />);
     expect(screen.getByTestId("a2ui-surface")).toHaveAttribute("data-surface-id", "ok");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This interactive surface was too large to display"
@@ -79,7 +79,7 @@ describe("A2uiRenderer", () => {
     processImpl.mockImplementation((_payload, emit) => {
       emit(makeSurface("s1"));
     });
-    render(<A2uiRenderer payload={[{ version: "v0.9" }]} />);
+    render(<A2uiRenderer payload={[{ version: "1.0" }]} />);
     expect(screen.getByTestId("a2ui-surface")).toHaveAttribute("data-surface-id", "s1");
   });
 
@@ -89,7 +89,8 @@ describe("A2uiRenderer", () => {
     expect(processImpl).not.toHaveBeenCalled();
   });
 
-  it("renders nothing when the payload is invalid A2UI, instead of throwing", () => {
+  it("shows a banner when the payload is invalid A2UI, instead of throwing", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     // What MessageProcessor does with an agent-authored payload whose component
     // has no type: the surface is created, then the components op throws. The
     // half-built surface must not survive, and the throw must not escape into
@@ -98,8 +99,12 @@ describe("A2uiRenderer", () => {
       emit(makeSurface("s1"));
       throw new Error("Cannot create component root without a type.");
     });
-    expect(() => render(<A2uiRenderer payload={[{ version: "v0.9" }]} />)).not.toThrow();
+    expect(() => render(<A2uiRenderer payload={[{ version: "1.0" }]} />)).not.toThrow();
     expect(screen.queryByTestId("a2ui-surface")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This interactive surface could not be displayed"
+    );
+    consoleError.mockRestore();
   });
 
   it("drops only the surface that throws while rendering, keeping its siblings", () => {
@@ -108,7 +113,7 @@ describe("A2uiRenderer", () => {
       emit(makeSurface("bad"));
       emit(makeSurface("good"));
     });
-    expect(() => render(<A2uiRenderer payload={[{ version: "v0.9" }]} />)).not.toThrow();
+    expect(() => render(<A2uiRenderer payload={[{ version: "1.0" }]} />)).not.toThrow();
     expect(screen.getByTestId("a2ui-surface")).toHaveAttribute("data-surface-id", "good");
     consoleError.mockRestore();
   });

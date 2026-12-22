@@ -780,7 +780,7 @@ describe("chatSlice", () => {
         role: "activity",
         activityType: A2UIActivityType,
         content: {
-          [A2UI_OPERATIONS_KEY]: [{ version: "v0.9", createSurface: { surfaceId: "surf-1" } }],
+          [A2UI_OPERATIONS_KEY]: [{ version: "1.0", createSurface: { surfaceId: "surf-1" } }],
           [A2UI_SOURCE_TOOL_CALL_ID_KEY]: "tc-a2ui",
         },
       } as Message;
@@ -802,7 +802,7 @@ describe("chatSlice", () => {
         role: "activity",
         activityType: A2UIActivityType,
         content: {
-          [A2UI_OPERATIONS_KEY]: [{ version: "v0.9", createSurface: { surfaceId: "surf-1" } }],
+          [A2UI_OPERATIONS_KEY]: [{ version: "1.0", createSurface: { surfaceId: "surf-1" } }],
           [A2UI_SOURCE_TOOL_CALL_ID_KEY]: "tc-live",
         },
       } as Message;

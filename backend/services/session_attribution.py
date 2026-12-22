@@ -24,6 +24,7 @@ from typing import Any
 from ag_ui.core import Message
 from google.adk.sessions import Session
 
+from infrastructure.a2ui_validation import RENDER_FAILED_CODE
 from models.message_meta import MessageMeta, MessageScope
 from repositories.message_meta import MessageMetaRepository
 
@@ -87,7 +88,8 @@ async def record_new_senders(
     skipped: they are the no-op acknowledgements the frontend flushes for every
     still-pending render call on the user's next run, not actions the user
     performed, and attributing them would paint the user's avatar onto surfaces
-    they never touched. Does nothing when the ADK session does not exist.
+    they never touched. So are the reports of a form that could not be drawn
+    (:data:`~infrastructure.a2ui_validation.RENDER_FAILED_CODE`). Does nothing when the ADK session does not exist.
 
     Args:
         meta: Repository recording the per-message metadata.
@@ -109,7 +111,10 @@ async def record_new_senders(
                 sender_user_id=sender_user_id,
             )
         for fr in event.get_function_responses():
-            if fr.response == RENDER_ACK_RESPONSE:
+            if (
+                fr.response == RENDER_ACK_RESPONSE
+                or (fr.response or {}).get("code") == RENDER_FAILED_CODE
+            ):
                 continue
             if fr.id and fr.id not in prior_keys:
                 await meta.set_sender(

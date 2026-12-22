@@ -20,8 +20,6 @@ from ag_ui.core import (
     EventType,
     RunAgentInput,
     RunErrorEvent,
-    ToolCallEndEvent,
-    ToolCallStartEvent,
     ToolMessage,
     UserMessage,
 )
@@ -45,6 +43,7 @@ from models.workflow_execution import WorkflowExecution
 from repositories.execution_session import SqlExecutionSessionRepository
 from repositories.input_request import SqlInputRequestRepository
 from services.session_runner import SessionRunner
+from tests._a2ui import form_call
 from tests._engine import pg_url
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
@@ -68,17 +67,12 @@ ERIN = {"X-User-Id": "erin", "X-User-Roles": ""}
 ANSWER = '{"status": "action", "values": {"code": "B-42"}}'
 
 
-def _form(call_id: str = "form-1") -> list[Any]:
+def _form(call_id: str = "form-1", *, broken: bool = False) -> list[Any]:
     """A turn that ends paused on a ``render_a2ui`` form."""
     start, end = _finished()
     return [
         start,
-        ToolCallStartEvent(
-            type=EventType.TOOL_CALL_START,
-            tool_call_id=call_id,
-            tool_call_name="render_a2ui",
-        ),
-        ToolCallEndEvent(type=EventType.TOOL_CALL_END, tool_call_id=call_id),
+        *form_call(call_id, broken=broken),
         end,
     ]
 
@@ -502,6 +496,26 @@ async def test_a_consultation_is_told_what_was_asked_and_of_whom(
 
 
 # ---------- pairing the form with the request ----------
+
+
+async def test_a_rewritten_form_is_the_one_paired_with_the_request(
+    runner_env: Env,
+) -> None:
+    """A form the agent had to write again keeps the request it was drawn for."""
+    _client, engine, runner, registry = runner_env
+    await _seed_people(engine)
+    execution = await _execute(_client)
+    registry.get.return_value = AskingAgent(
+        execution, _form("broken", broken=True), _form("form-2"), assignee="dan"
+    )
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    (request,) = await _requests(engine)
+    assert request.status is InputRequestStatus.pending
+    assert request.tool_call_id == "form-2"
+    assert (await _session(engine, execution["sessionId"])).status is (
+        ExecutionSessionStatus.waiting_for_answer
+    )
 
 
 async def test_a_request_without_a_form_is_cancelled(runner_env: Env) -> None:

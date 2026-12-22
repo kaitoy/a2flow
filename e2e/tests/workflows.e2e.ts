@@ -332,6 +332,12 @@ describe("a run that asks a group for input", () => {
       expect(await sendMessage(asked.api, executionId)).toBe(403);
       await c.approver.api.call("PATCH", `/approvals/${approvalId}`, { status: "approved" });
       await waitForRun(c.requester.api, executionId, "completed");
+
+      // Reopened, the answered form shows what was submitted, and stays inert.
+      await app.open(`/workflow-executions/${executionId}/session`);
+      const answered = screen.getByTestId("a2ui-text-field");
+      await expect(answered).toHaveValue("From the e2e run", { timeout: 30_000 });
+      await expect(answered).toBeDisabled();
     }
   );
 

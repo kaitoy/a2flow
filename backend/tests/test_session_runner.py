@@ -54,6 +54,8 @@ from repositories.execution_session_queue import due_sessions
 from repositories.session_stream import SessionStreamRepository
 from services.session_inputs import EXECUTION_KICKOFF_PROMPT, RECOVERY_PROMPT
 from services.session_runner import SessionRunner
+from services.session_turn import MAX_FORM_REWRITES
+from tests._a2ui import form_call
 from tests._envelope import assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, set_llm_mode
 from tests._workflow import (
@@ -478,18 +480,8 @@ async def test_a_form_answer_resumes_its_call_and_skips_the_no_op_acks(
     execution = await _execute(client)
     form = [
         RunStartedEvent(type=EventType.RUN_STARTED, thread_id="t", run_id="r"),
-        ToolCallStartEvent(
-            type=EventType.TOOL_CALL_START,
-            tool_call_id="tc-1",
-            tool_call_name="render_a2ui",
-        ),
-        ToolCallEndEvent(type=EventType.TOOL_CALL_END, tool_call_id="tc-1"),
-        ToolCallStartEvent(
-            type=EventType.TOOL_CALL_START,
-            tool_call_id="tc-2",
-            tool_call_name="render_a2ui",
-        ),
-        ToolCallEndEvent(type=EventType.TOOL_CALL_END, tool_call_id="tc-2"),
+        *form_call("tc-1"),
+        *form_call("tc-2"),
         RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id="t", run_id="r"),
     ]
     registry.get.return_value = ScriptedAgent(form)
@@ -511,6 +503,7 @@ async def test_a_form_answer_resumes_its_call_and_skips_the_no_op_acks(
         [
             _tool_response_event("tc-2", {"status": "rendered"}),
             _tool_response_event("tc-1", {"result": "submitted"}),
+            _tool_response_event("tc-0", {"code": "a2ui_render_failed"}),
         ],
     )
     registry.get.return_value = agent
@@ -529,8 +522,104 @@ async def test_a_form_answer_resumes_its_call_and_skips_the_no_op_acks(
     senders = {
         m["toolCallId"]: m["senderUserId"] for m in history if m["role"] == "tool"
     }
-    # The answer is the initiator's; the no-op acknowledgement is nobody's.
-    assert senders == {"tc-1": execution["initiatorId"], "tc-2": None}
+    # The answer is the initiator's; the no-op acknowledgement and the report of
+    # a form that failed are nobody's.
+    assert senders == {
+        "tc-1": execution["initiatorId"],
+        "tc-2": None,
+        "tc-0": None,
+    }
+
+
+def _draws(*calls: list[Any]) -> list[Any]:
+    """A turn that ends with the given ``render_a2ui`` calls open."""
+    start, end = _finished()
+    return [start, *(event for call in calls for event in call), end]
+
+
+async def test_a_broken_form_is_written_again_within_the_turn(
+    runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
+) -> None:
+    """The agent is told what was wrong; its viewers see one turn, not two."""
+    client, engine, runner, registry = runner_env
+    execution = await _execute(client)
+    cursor = assert_ok(await client.get(f"{_base(execution)}/messages"))["streamCursor"]
+    agent = ScriptedAgent(
+        _draws(form_call("bad", broken=True)), _draws(form_call("good"))
+    )
+    registry.get.return_value = agent
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    _first, retry = agent.inputs
+    (result,) = [m for m in retry.messages if isinstance(m, ToolMessage)]
+    assert result.tool_call_id == "bad"
+    reported = json.loads(str(result.content))
+    assert reported["code"] == "a2ui_render_failed"
+    assert "variant" in reported["error"]
+    row = await _session(engine, execution["sessionId"])
+    assert row.status is ExecutionSessionStatus.waiting_for_input
+    assert [call["tool_call_id"] for call in row.waiting_on] == ["good"]
+    response = await client.get(f"{_base(execution)}/stream", params={"after": cursor})
+    types_sent = [
+        json.loads(line.removeprefix("data: "))["type"]
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert types_sent.count("RUN_STARTED") == types_sent.count("RUN_FINISHED") == 1
+    assert types_sent[-1] == "RUN_FINISHED"
+    assert "TOOL_CALL_RESULT" in types_sent
+
+
+async def test_only_the_broken_form_of_a_turn_is_reported(
+    runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
+) -> None:
+    client, engine, runner, registry = runner_env
+    execution = await _execute(client)
+    agent = ScriptedAgent(_draws(form_call("bad", broken=True), form_call("good")))
+    registry.get.return_value = agent
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    _first, report = agent.inputs
+    assert [m.tool_call_id for m in report.messages if isinstance(m, ToolMessage)] == [
+        "bad"
+    ]
+    row = await _session(engine, execution["sessionId"])
+    assert [call["tool_call_id"] for call in row.waiting_on] == ["good"]
+
+
+async def test_an_agent_that_keeps_breaking_its_form_is_stopped(
+    runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
+) -> None:
+    """After the last rewrite the form is left open, for a person to sort out."""
+    client, engine, runner, registry = runner_env
+    execution = await _execute(client)
+    agent = ScriptedAgent(
+        *(_draws(form_call(f"bad-{n}", broken=True)) for n in range(10))
+    )
+    registry.get.return_value = agent
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    assert len(agent.inputs) == 1 + MAX_FORM_REWRITES
+    row = await _session(engine, execution["sessionId"])
+    assert row.status is ExecutionSessionStatus.waiting_for_input
+    assert [call["tool_call_id"] for call in row.waiting_on] == [
+        f"bad-{MAX_FORM_REWRITES}"
+    ]
+
+
+async def test_a_failed_turn_is_not_retried_for_its_broken_form(
+    runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
+) -> None:
+    client, engine, runner, registry = runner_env
+    execution = await _execute(client)
+    boom = RunErrorEvent(type=EventType.RUN_ERROR, message="boom")
+    agent = ScriptedAgent([*_draws(form_call("bad", broken=True))[:-1], boom])
+    registry.get.return_value = agent
+    await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
+
+    assert len(agent.inputs) == 1
+    row = await _session(engine, execution["sessionId"])
+    assert row.status is ExecutionSessionStatus.error
 
 
 async def test_work_after_a_task_starts_is_associated_with_it(

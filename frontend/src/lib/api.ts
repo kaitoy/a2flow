@@ -1,6 +1,11 @@
-import { type A2UIInlineCatalogSchema, A2UIMiddleware } from "@ag-ui/a2ui-middleware";
-import { HttpAgent } from "@ag-ui/client";
+import {
+  type A2UIInlineCatalogSchema,
+  A2UIMiddleware,
+  RENDER_A2UI_TOOL_NAME,
+} from "@ag-ui/a2ui-middleware";
+import { type BaseEvent, EventType, HttpAgent, type MiddlewareFunction } from "@ag-ui/client";
 import type { Message } from "@ag-ui/core";
+import { from, of, switchMap, tap } from "rxjs";
 import { client } from "@/generated/api/client.gen";
 import * as sdk from "@/generated/api/sdk.gen";
 import type {
@@ -123,6 +128,7 @@ import { getActiveTranslator, type MessageParams, type Translator } from "@/i18n
 import { store } from "@/store";
 import { showToast } from "@/store/toastSlice";
 import basicCatalogJson from "../generated/basic_catalog.json";
+import { RENDER_ACK_CONTENT } from "./a2uiAction";
 import { A2UI_CATALOG_ID } from "./a2uiCatalogId";
 import { loginPath } from "./next-path";
 
@@ -2594,16 +2600,120 @@ export function createA2UIMiddleware(): A2UIMiddleware {
   });
 }
 
+/** Called with the ids of the `render_a2ui` calls the agent has been told failed. */
+export type FormsFailedHandler = (toolCallIds: string[]) => void;
+
+/**
+ * Reduce the results `A2UIMiddleware` gave a turn's `render_a2ui` calls to the failures.
+ *
+ * A result is dropped when its form rendered, since only the user can answer that one. A
+ * form the middleware passed but the renderer rejects becomes a failure too: nobody can
+ * see it, so nobody would ever answer it.
+ *
+ * @param messages - The second run's messages, which end with the turn's results.
+ * @returns The messages to send instead, and the ids of the calls that failed.
+ */
+async function keepFailedForms(
+  messages: Message[]
+): Promise<{ messages: Message[]; failedIds: string[] }> {
+  const { getFormRejection } = await import("./a2uiRejection");
+  const firstResult = messages.findLastIndex((message) => message.role !== "tool") + 1;
+  const kept = messages.slice(0, firstResult);
+  const calls = new Map(
+    kept
+      .flatMap((message) => (message.role === "assistant" ? (message.toolCalls ?? []) : []))
+      .map((call) => [call.id, call.function])
+  );
+  const failedIds: string[] = [];
+  for (const message of messages.slice(firstResult)) {
+    if (message.role !== "tool") continue;
+    const call = calls.get(message.toolCallId);
+    if (call?.name !== RENDER_A2UI_TOOL_NAME) {
+      kept.push(message);
+      continue;
+    }
+    if (message.content !== RENDER_ACK_CONTENT) {
+      kept.push(message);
+      failedIds.push(message.toolCallId);
+      continue;
+    }
+    const error = getFormRejection(call.arguments);
+    if (error === null) continue;
+    const content = JSON.stringify({ status: "failed", code: "a2ui_render_failed", error });
+    kept.push({ ...message, content });
+    failedIds.push(message.toolCallId);
+  }
+  return { messages: kept, failedIds };
+}
+
+/**
+ * Create the middleware that keeps a rendered form open until the user acts on it.
+ *
+ * When a turn ends on a `render_a2ui` call, `A2UIMiddleware` answers the call itself with
+ * {@link RENDER_ACK_CONTENT} and runs the agent again, with no option to turn that off. The
+ * call is then settled before the user has seen the form, and what they submit is dropped as
+ * the result of a call nobody is waiting on. This ends that second run without a request.
+ *
+ * The exception is a form that could *not* be rendered. `retryFailedForms` lets the second run
+ * report it, so the agent can write the form again. Only the failures are sent: when another
+ * form of the turn did render, the backend stores them and resumes the agent once the user has
+ * answered that one. An agent that only watches a turn makes no second run, which would just read the
+ * same stream again: the server that runs the turn reports its failures itself.
+ *
+ * It must be added after `A2UIMiddleware`, to sit between it and the network, and holds
+ * state for a single `runAgent` call, which is all an agent here is ever used for. The state is
+ * needed because a first run can end on the same acknowledgement: when two forms are open and
+ * the user answers the earlier one, the later one is acknowledged after it.
+ */
+function createFormWaitMiddleware({
+  retryFailedForms,
+  onFormsFailed,
+}: {
+  retryFailedForms: boolean;
+  onFormsFailed?: FormsFailedHandler;
+}): MiddlewareFunction {
+  let hasRun = false;
+  return (input, next) => {
+    if (!hasRun) {
+      hasRun = true;
+      return next.run(input);
+    }
+    const { threadId, runId } = input;
+    const noRun = of<BaseEvent[]>(
+      { type: EventType.RUN_STARTED, threadId, runId } as BaseEvent,
+      { type: EventType.RUN_FINISHED, threadId, runId } as BaseEvent
+    );
+    if (!retryFailedForms) return noRun;
+    return from(keepFailedForms(input.messages)).pipe(
+      switchMap(({ messages, failedIds }) => {
+        if (failedIds.length === 0) return noRun;
+        return next.run({ ...input, messages }).pipe(
+          tap((event) => {
+            if (event.type === EventType.RUN_FINISHED) onFormsFailed?.(failedIds);
+          })
+        );
+      })
+    );
+  };
+}
+
 /**
  * Create an HttpAgent for the general chat endpoint, pre-configured with the A2UI middleware
  * so the agent can render interactive surfaces via the RENDER_A2UI tool.
+ *
+ * @param sessionId - The chat session to run in.
+ * @param onFormsFailed - Told which forms the agent has been informed it must write again;
+ *   their calls are answered, so the next run must not answer them a second time.
  */
-export function createChatAgent(sessionId: string): HttpAgent {
+export function createChatAgent(sessionId: string, onFormsFailed?: FormsFailedHandler): HttpAgent {
   const agent = new CredentialedHttpAgent({
     url: `${API_BASE}/api/v1/agent`,
     threadId: sessionId,
   });
-  agent.use(createA2UIMiddleware());
+  agent.use(
+    createA2UIMiddleware(),
+    createFormWaitMiddleware({ retryFailedForms: true, onFormsFailed })
+  );
   return agent;
 }
 
@@ -2625,10 +2735,10 @@ class SessionStreamAgent extends CredentialedHttpAgent {
   }
 }
 
-/** Create a {@link SessionStreamAgent} on `url`, with the A2UI middleware. */
+/** Create a {@link SessionStreamAgent} on `url`, with the A2UI and form-wait middleware. */
 function createStreamAgent(url: string, sessionId: string): HttpAgent {
   const agent = new SessionStreamAgent({ url, threadId: sessionId });
-  agent.use(createA2UIMiddleware());
+  agent.use(createA2UIMiddleware(), createFormWaitMiddleware({ retryFailedForms: false }));
   return agent;
 }
 

@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** fr messages by key. */
 export const fr = {
   "a2ui.filterOptions": "Filtrer les options...",
+  "a2ui.surfaceInvalid":
+    "Cette surface interactive n'a pas pu être affichée, car elle n'est pas valide. Demandez à l'agent de réessayer.",
   "a2ui.surfaceTooLarge":
     "Cette surface interactive était trop volumineuse pour être affichée ; elle n'a donc pas été affichée. Demandez à l'agent une surface plus petite.",
   "admin.aDesignAgentFollowsThisSkillTo":

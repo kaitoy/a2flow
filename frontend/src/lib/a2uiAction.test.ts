@@ -169,14 +169,14 @@ describe("buildRenderAckMessages", () => {
 describe("mergeRecoveredValuesIntoPayload", () => {
   it("merges values into an existing updateDataModel op for the surface", () => {
     const payload = [
-      { version: "v0.9", createSurface: { surfaceId: "s1" } },
-      { version: "v0.9", updateDataModel: { surfaceId: "s1", value: { existing: "kept" } } },
+      { version: "1.0", createSurface: { surfaceId: "s1" } },
+      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { existing: "kept" } } },
     ];
     const result = mergeRecoveredValuesIntoPayload(payload, { userName: "Alice" });
     expect(result).toEqual([
       payload[0],
       {
-        version: "v0.9",
+        version: "1.0",
         updateDataModel: { surfaceId: "s1", value: { existing: "kept", userName: "Alice" } },
       },
     ]);
@@ -184,8 +184,8 @@ describe("mergeRecoveredValuesIntoPayload", () => {
 
   it("overwrites a key already present in the data model", () => {
     const payload = [
-      { version: "v0.9", createSurface: { surfaceId: "s1" } },
-      { version: "v0.9", updateDataModel: { surfaceId: "s1", value: { userName: "old" } } },
+      { version: "1.0", createSurface: { surfaceId: "s1" } },
+      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { userName: "old" } } },
     ];
     const result = mergeRecoveredValuesIntoPayload(payload, { userName: "new" }) as Array<{
       updateDataModel?: { value: unknown };
@@ -195,18 +195,18 @@ describe("mergeRecoveredValuesIntoPayload", () => {
 
   it("appends an updateDataModel op when the surface has none yet", () => {
     const payload = [
-      { version: "v0.9", createSurface: { surfaceId: "s1" } },
-      { version: "v0.9", updateComponents: { surfaceId: "s1", components: [] } },
+      { version: "1.0", createSurface: { surfaceId: "s1" } },
+      { version: "1.0", updateComponents: { surfaceId: "s1", components: [] } },
     ];
     const result = mergeRecoveredValuesIntoPayload(payload, { userName: "Alice" });
     expect(result).toEqual([
       ...payload,
-      { version: "v0.9", updateDataModel: { surfaceId: "s1", value: { userName: "Alice" } } },
+      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { userName: "Alice" } } },
     ]);
   });
 
   it("returns the same reference when values is empty", () => {
-    const payload = [{ version: "v0.9", createSurface: { surfaceId: "s1" } }];
+    const payload = [{ version: "1.0", createSurface: { surfaceId: "s1" } }];
     expect(mergeRecoveredValuesIntoPayload(payload, {})).toBe(payload);
   });
 
@@ -219,16 +219,16 @@ describe("mergeRecoveredValuesIntoPayload", () => {
   });
 
   it("returns the same reference when there is no createSurface op", () => {
-    const payload = [{ version: "v0.9", updateComponents: { surfaceId: "s1", components: [] } }];
+    const payload = [{ version: "1.0", updateComponents: { surfaceId: "s1", components: [] } }];
     expect(mergeRecoveredValuesIntoPayload(payload, { a: 1 })).toBe(payload);
   });
 
   it("never mutates the input payload", () => {
-    const dataOp = { version: "v0.9", updateDataModel: { surfaceId: "s1", value: { a: 1 } } };
-    const payload = [{ version: "v0.9", createSurface: { surfaceId: "s1" } }, dataOp];
+    const dataOp = { version: "1.0", updateDataModel: { surfaceId: "s1", value: { a: 1 } } };
+    const payload = [{ version: "1.0", createSurface: { surfaceId: "s1" } }, dataOp];
     mergeRecoveredValuesIntoPayload(payload, { b: 2 });
     expect(dataOp).toEqual({
-      version: "v0.9",
+      version: "1.0",
       updateDataModel: { surfaceId: "s1", value: { a: 1 } },
     });
   });

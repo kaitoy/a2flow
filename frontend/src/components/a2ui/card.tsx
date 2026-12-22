@@ -1,5 +1,5 @@
-import { createComponentImplementation } from "@a2ui/react/v0_9";
-import { CardApi } from "@a2ui/web_core/v0_9/basic_catalog";
+import { createComponentImplementation } from "@a2ui/react";
+import { CardApi } from "@a2ui/web_core/catalogs/basic/v1";
 
 /** A2UI Card implementation rendered as a glass-panel-strong container. */
 export const customCard = createComponentImplementation(CardApi, ({ props, buildChild }) => (

@@ -40,6 +40,8 @@ Clicking a button sends the surface's **whole data model** back — every value 
 
 A surface too large to display safely is not drawn. In its place the chat shows an error banner — *This interactive surface was too large to display, so it was not shown.* — and everything around it stays usable, so you can ask the agent for a smaller one.
 
+A surface the agent wrote incorrectly is not drawn either: the banner reads *This interactive surface could not be displayed because it is not valid.* The agent is told and writes it again by itself, once any other surface it drew in the same turn has been answered. If no working surface follows, ask it to try again.
+
 ### A server's question, mid-call {#a-servers-question-mid-call}
 
 One surface is not drawn by the agent at all. An MCP server may stop partway through a tool call to ask a person something — an *elicitation* — and the call stays open while it waits. Only a tool the workflow's design marks as asking may do this, and a task that uses one does not start until the run's initiator is in the chat: the session pauses in **Waiting for initiator**, the initiator is notified, and the task starts on the turn their **Resume** begins. A2Flow then records the question and appends it to the running turn's stream as an activity of its own, so every viewer sees it at once. The answer goes through a dedicated route rather than the chat input, because the session is still mid-turn: it is the waiting tool call, not a new turn, that picks it up. See [Confirmations from an MCP server](../guides/workflow-executions.md#mcp-server-confirmations) for what the person sees.

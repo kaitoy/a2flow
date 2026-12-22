@@ -1,5 +1,5 @@
-import { createComponentImplementation } from "@a2ui/react/v0_9";
-import { RowApi } from "@a2ui/web_core/v0_9/basic_catalog";
+import { createComponentImplementation } from "@a2ui/react";
+import { RowApi } from "@a2ui/web_core/catalogs/basic/v1";
 
 const JUSTIFY: Record<string, string> = {
   center: "justify-center",

@@ -2,8 +2,8 @@
  * @module nodeBudget — Counts how many nodes an A2UI surface expands into when
  * rendered, so a payload that would freeze the tab can be refused before it is.
  */
-import type { ReactCatalogComponent } from "@a2ui/react/v0_9";
-import type { SurfaceModel } from "@a2ui/web_core/v0_9";
+import type { ReactCatalogComponent } from "@a2ui/react";
+import type { SurfaceModel } from "@a2ui/web_core";
 
 /**
  * Most nodes one surface may expand into. Everyday surfaces stay far below it:

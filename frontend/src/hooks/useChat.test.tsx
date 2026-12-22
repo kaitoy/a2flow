@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
-import { startRun } from "@/store/chatSlice";
+import { addPendingRenderCall, startRun } from "@/store/chatSlice";
 import { makeStore } from "@/test/test-utils";
 import { useChat } from "./useChat";
 
@@ -82,7 +82,7 @@ describe("useChat", () => {
     await waitFor(() => expect(store.getState().chat.isRunning).toBe(false));
     const messages = store.getState().chat.messages;
     expect(messages.some((m) => m.role === "user" && m.content === "hi")).toBe(true);
-    expect(api.createChatAgent).toHaveBeenCalledWith("sess-abc");
+    expect(api.createChatAgent).toHaveBeenCalledWith("sess-abc", expect.any(Function));
     expect(mockAgent.runAgent).toHaveBeenCalled();
   });
 
@@ -168,7 +168,10 @@ describe("useChat", () => {
     await result.current.sendMessage("hello");
     expect(replaceMock).toHaveBeenCalledWith("/sessions/00000000-0000-4000-8000-000000000001");
     expect(store.getState().chat.sessionId).toBe("00000000-0000-4000-8000-000000000001");
-    expect(api.createChatAgent).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000001");
+    expect(api.createChatAgent).toHaveBeenCalledWith(
+      "00000000-0000-4000-8000-000000000001",
+      expect.any(Function)
+    );
     expect(mockAgent.runAgent).toHaveBeenCalled();
     uuidSpy.mockRestore();
   });
@@ -252,5 +255,20 @@ describe("useChat", () => {
       values: { email: "a@b.c" },
     });
     expect(store.getState().chat.pendingRenderCalls).toEqual([]);
+  });
+
+  it("stops waiting on a form once the agent has been told it failed", async () => {
+    const store = makeStore();
+    const { result } = renderHook(() => useChat("sess-abc"), { wrapper: makeWrapper(store) });
+    await waitForInit(store);
+    mockAgent.runAgent.mockImplementationOnce(async () => {
+      store.dispatch(addPendingRenderCall({ toolCallId: "broken", surfaceId: "s1" }));
+      store.dispatch(addPendingRenderCall({ toolCallId: "open", surfaceId: "s2" }));
+      vi.mocked(api.createChatAgent).mock.lastCall?.[1]?.(["broken"]);
+    });
+    await act(() => result.current.sendMessage("hi"));
+    expect(store.getState().chat.pendingRenderCalls).toEqual([
+      { toolCallId: "open", surfaceId: "s2" },
+    ]);
   });
 });

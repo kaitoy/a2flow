@@ -13,6 +13,7 @@ import {
   addPendingRenderCall,
   addUserMessage,
   clearPendingRenderCalls,
+  dropPendingRenderCalls,
   finishRun,
   resumeSession,
   setError,
@@ -86,7 +87,9 @@ export function useChat(initialSessionId: string | null) {
       const msgId = crypto.randomUUID();
       dispatch(addUserMessage({ id: msgId, content: prompt }));
 
-      const agent = createChatAgent(activeSessionId);
+      const agent = createChatAgent(activeSessionId, (ids) =>
+        dispatch(dropPendingRenderCalls(ids))
+      );
 
       const pending = store.getState().chat.pendingRenderCalls;
       for (const ack of buildRenderAckMessages(pending)) {
@@ -121,7 +124,7 @@ export function useChat(initialSessionId: string | null) {
 
       dispatch(startRun());
 
-      const agent = createChatAgent(sessionId);
+      const agent = createChatAgent(sessionId, (ids) => dispatch(dropPendingRenderCalls(ids)));
 
       // The action rides as the tool result of the render call that produced
       // the acted-on surface, carrying `values` (the surface's data model) so

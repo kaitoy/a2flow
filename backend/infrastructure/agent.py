@@ -458,6 +458,10 @@ class A2UIInstructionProvider:
     user's input is read from the render call's ``values`` result, not from the
     action ``context``) + any context entries stored in session state.
 
+    The rules also spell out which component ids are valid: A2UI 1.0 rejects a
+    surface over a hyphenated id, which models like to write, and the usage
+    guide ``@ag-ui/a2ui-middleware`` adds to the context does not mention it.
+
     The rules make ``ChoicePicker`` mandatory over ``TextField`` whenever the
     acceptable answers are already enumerable (listed in the workflow
     description, the Skill, or a tool result, or a small closed set such as
@@ -479,7 +483,12 @@ class A2UIInstructionProvider:
             "- `TextField` for free-form values (use the `longText` variant for multi-line input),\n"
             "- `ChoicePicker` for selecting among known options (`mutuallyExclusive` for a single choice),\n"
             "- a `Button` that submits the action,\n"
-            "- short `Text` components inside the surface for labels and context only.\n\n"
+            "- short `Text` components inside the surface for labels and context only; "
+            "write a heading as Markdown (`## Title`).\n\n"
+            "Every component `id` MUST start with a letter and contain only letters, digits "
+            "and underscores: `server_name`, never `server-name`. One id with a hyphen, "
+            "space or dot makes the client reject the whole surface, and the user sees "
+            "nothing.\n\n"
             "Choosing between `TextField` and `ChoicePicker` — decide this before you emit "
             "any input component. Ask yourself: is the set of acceptable answers already "
             "fixed and knowable? The answer is YES when the values are enumerated in the "

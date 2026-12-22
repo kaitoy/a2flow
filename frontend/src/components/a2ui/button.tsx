@@ -1,5 +1,5 @@
-import { createComponentImplementation } from "@a2ui/react/v0_9";
-import { ButtonApi } from "@a2ui/web_core/v0_9/basic_catalog";
+import { createComponentImplementation } from "@a2ui/react";
+import { ButtonApi } from "@a2ui/web_core/catalogs/basic/v1";
 import { Button } from "../ui/button";
 import { useSurfaceResolved } from "./surfaceResolvedContext";
 

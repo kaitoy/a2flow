@@ -11,7 +11,7 @@ import { SurfaceResolvedContext } from "./surfaceResolvedContext";
 // (mirroring how the project already mocks `@a2ui/react`/`@a2ui/web_core` at the
 // `A2uiRenderer` boundary — see frontend-patterns.md) lets it be exercised
 // directly with hand-built props instead of the full binder machinery.
-vi.mock("@a2ui/react/v0_9", () => ({
+vi.mock("@a2ui/react", () => ({
   createComponentImplementation: (
     _api: unknown,
     RenderComponent: (p: {

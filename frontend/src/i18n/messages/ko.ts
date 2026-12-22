@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** ko messages by key. */
 export const ko = {
   "a2ui.filterOptions": "옵션 필터링...",
+  "a2ui.surfaceInvalid":
+    "이 대화형 화면 요소는 내용이 올바르지 않아 표시할 수 없습니다. 에이전트에게 다시 만들어 달라고 요청하세요.",
   "a2ui.surfaceTooLarge":
     "이 대화형 화면 요소는 너무 커서 표시하지 않았습니다. 에이전트에게 더 작게 만들어 달라고 요청하세요.",
   "admin.aDesignAgentFollowsThisSkillTo":

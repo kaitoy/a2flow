@@ -1,5 +1,5 @@
-import { createComponentImplementation } from "@a2ui/react/v0_9";
-import { ChoicePickerApi } from "@a2ui/web_core/v0_9/basic_catalog";
+import { createComponentImplementation } from "@a2ui/react";
+import { ChoicePickerApi } from "@a2ui/web_core/catalogs/basic/v1";
 import { useId, useState } from "react";
 import { useT } from "@/i18n/provider";
 import { Select } from "../ui/select";
@@ -7,7 +7,7 @@ import { useSurfaceResolved } from "./surfaceResolvedContext";
 
 /**
  * Option count at or above which a single-choice picker is collapsed into a
- * dropdown instead of a radio list. A2UI v0.9 has no dropdown component and its
+ * dropdown instead of a radio list. A2UI has no dropdown component and its
  * `displayStyle` enum is only `checkbox` | `chips`, so the presentation is
  * decided here from the option count rather than declared by the agent.
  */

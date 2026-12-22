@@ -26,6 +26,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
+from contextlib import aclosing
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -54,7 +55,6 @@ from infrastructure.locks import LockNotAcquiredError, advisory_lock, agent_run_
 from infrastructure.secret_cipher import get_secret_cipher
 from infrastructure.session_fork import fork_adk_session
 from infrastructure.skill_manager import SkillManager
-from infrastructure.streamed_text_dedup import drop_restreamed_text
 from models.execution_session import (
     ExecutionSession,
     ExecutionSessionKind,
@@ -93,6 +93,7 @@ from services.session_inputs import (
 from services.session_queue import wait_for_wake
 from services.session_settle import settle_turn
 from services.session_stream import StreamWriter
+from services.session_turn import run_turn_events
 from services.workflow import skill_agent
 from services.workflow_design import finish_workflow_generation
 from services.workflow_execution import WorkflowExecutionService
@@ -783,6 +784,9 @@ async def _stream_turn(
 ) -> None:
     """Run a turn's agent, streaming its events to the session's viewers.
 
+    A form the browser could not draw is written again within the turn
+    (:func:`services.session_turn.run_turn_events`).
+
     Marks the session's row with the turn's run while it streams, and clears
     the run and the input once it ends, however it ends. ``events`` collects
     what the turn produced; it is the caller's, so a turn cut off still leaves
@@ -805,9 +809,10 @@ async def _stream_turn(
     writer = StreamWriter(db, session_id, run_id)
     await writer.start()
     try:
-        async for event in drop_restreamed_text(agent.run(input_data)):
-            events.append(event)
-            await writer.write(event)
+        async with aclosing(run_turn_events(agent, input_data)) as stream:
+            async for event in stream:
+                events.append(event)
+                await writer.write(event)
     finally:
         with anyio.CancelScope(shield=True):
             await writer.flush()

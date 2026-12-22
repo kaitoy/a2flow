@@ -4,9 +4,9 @@
  * Since `@a2ui/react` 0.13 the base catalog lives in `@a2ui/web_core` and renders those
  * remaining components as custom elements.
  */
-import type { ReactCatalogComponent } from "@a2ui/react/v0_9";
-import { Catalog } from "@a2ui/web_core/v0_9";
-import { BASIC_FUNCTIONS, basicCatalog } from "@a2ui/web_core/v0_9/basic_catalog";
+import type { ReactCatalogComponent } from "@a2ui/react";
+import { Catalog } from "@a2ui/web_core";
+import { BASIC_FUNCTIONS, basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 import { A2UI_CATALOG_ID } from "@/lib/a2uiCatalogId";
 import { customButton } from "./a2ui/button";
 import { customCard } from "./a2ui/card";

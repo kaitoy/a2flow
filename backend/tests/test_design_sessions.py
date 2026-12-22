@@ -10,7 +10,6 @@ driven by calling :meth:`services.session_runner.SessionRunner.run_turn`
 directly, with a scripted stand-in for the ADK agent.
 """
 
-import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Any
 from unittest.mock import MagicMock
@@ -21,9 +20,6 @@ from ag_ui.core import (
     RunAgentInput,
     RunFinishedEvent,
     RunStartedEvent,
-    ToolCallArgsEvent,
-    ToolCallEndEvent,
-    ToolCallStartEvent,
     ToolMessage,
     UserMessage,
 )
@@ -46,6 +42,7 @@ from models.execution_session import (
 from repositories.tenant_bootstrap import resolve_workflow_execution_tenant
 from services.session_inputs import DESIGN_RECOVERY_PROMPT
 from services.session_runner import SessionRunner
+from tests._a2ui import form_call
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID
 from tests._workflow import create_skill, generate_workflow, seed_design_transcript
@@ -82,17 +79,7 @@ def _draws_a_form(call_id: str = "tc-1") -> list[Any]:
     """A turn that ends with an open ``render_a2ui`` call."""
     return [
         RunStartedEvent(type=EventType.RUN_STARTED, thread_id="t", run_id="r"),
-        ToolCallStartEvent(
-            type=EventType.TOOL_CALL_START,
-            tool_call_id=call_id,
-            tool_call_name="render_a2ui",
-        ),
-        ToolCallArgsEvent(
-            type=EventType.TOOL_CALL_ARGS,
-            tool_call_id=call_id,
-            delta=json.dumps({"surfaceId": "s-1"}),
-        ),
-        ToolCallEndEvent(type=EventType.TOOL_CALL_END, tool_call_id=call_id),
+        *form_call(call_id),
         RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id="t", run_id="r"),
     ]
 

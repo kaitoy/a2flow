@@ -4,6 +4,8 @@ import type { Messages } from "./en";
 /** ja messages by key. */
 export const ja = {
   "a2ui.filterOptions": "オプションを絞り込む...",
+  "a2ui.surfaceInvalid":
+    "この対話的なサーフェスは内容が正しくないため表示できませんでした。もう一度作るようエージェントに頼んでください。",
   "a2ui.surfaceTooLarge":
     "この対話的なサーフェスは大きすぎるため表示しませんでした。小さくするようエージェントに頼んでください。",
   "admin.aDesignAgentFollowsThisSkillTo":

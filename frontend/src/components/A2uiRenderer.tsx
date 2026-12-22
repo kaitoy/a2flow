@@ -1,8 +1,8 @@
 "use client";
 
-import { A2uiSurface, MarkdownContext, type ReactCatalogComponent } from "@a2ui/react/v0_9";
-import type { SurfaceModel } from "@a2ui/web_core/v0_9";
-import { MessageProcessor } from "@a2ui/web_core/v0_9";
+import { A2uiSurface, MarkdownContext, type ReactCatalogComponent } from "@a2ui/react";
+import type { SurfaceModel } from "@a2ui/web_core";
+import { MessageProcessor } from "@a2ui/web_core";
 import type { A2UIUserAction } from "@ag-ui/a2ui-middleware";
 import { useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -18,11 +18,11 @@ import { RenderGuard } from "./RenderGuard";
  * Surfaces are re-processed from scratch whenever the payload reference changes.
  * Nullish payloads (e.g. middleware lifecycle snapshots without operations) render nothing.
  *
- * A payload `MessageProcessor` rejects (invalid A2UI from the agent) renders nothing
- * and is logged, rather than throwing and taking the surrounding message history
- * down with it — the payload is LLM output, so it can be malformed at any time.
+ * A payload `MessageProcessor` rejects (invalid A2UI from the agent) is logged and
+ * replaced by an error banner, rather than throwing and taking the surrounding message
+ * history down with it — the payload is LLM output, so it can be malformed at any time.
  * A payload that processes but then throws while rendering (a label bound to an
- * object in the data model) is treated the same way: each surface sits in its
+ * object in the data model) is logged and renders nothing: each surface sits in its
  * own {@link RenderGuard}, so only that surface disappears.
  *
  * A surface that would expand past {@link MAX_SURFACE_NODES} nodes is not
@@ -67,6 +67,7 @@ export function A2uiRenderer({
   const [slots, setSlots] = useState<
     { id: string; surface: SurfaceModel<ReactCatalogComponent> | null }[]
   >([]);
+  const [rejected, setRejected] = useState(false);
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
 
@@ -120,17 +121,20 @@ export function A2uiRenderer({
       );
     } catch (err) {
       console.error("failed to process A2UI payload", { err });
+      setRejected(true);
     }
     sub.unsubscribe();
 
     return () => {
       setSlots([]);
+      setRejected(false);
       actionSubs.forEach((s) => {
         s.unsubscribe();
       });
     };
   }, [payload]);
 
+  if (rejected) return <ErrorBanner error={t("a2ui.surfaceInvalid")} />;
   if (slots.length === 0) return null;
 
   return (
