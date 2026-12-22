@@ -8,7 +8,12 @@ export type Message = string | (Partial<Record<Intl.LDMLPluralRule, string>> & {
 
 /** English messages by key. */
 export const en = {
+  "a2ui.checking": "Checking...",
+  "a2ui.couldNotCheck": "This could not be checked. You can still submit it.",
+  "a2ui.couldNotLoadOptions": "The options could not be loaded. Type the value instead.",
   "a2ui.filterOptions": "Filter options...",
+  "a2ui.loadingOptions": "Loading options...",
+  "a2ui.noOptions": "There is nothing to choose from.",
   "a2ui.surfaceInvalid":
     "This interactive surface could not be displayed because it is not valid. Ask the agent to try again.",
   "a2ui.surfaceTooLarge":
@@ -403,6 +408,7 @@ export const en = {
   "app.boundToolsCount": { one: "{count} bound tool", other: "{count} bound tools" },
   "app.branchValue": "Branch {value}",
   "app.byDecidername": "by {deciderName}",
+  "app.calledFromForms": "Forms may call it while being filled in",
   "app.cancelling": "Cancelling…",
   "app.chatActions": "Chat actions",
   "app.chatActionsMenu": "Chat actions menu",

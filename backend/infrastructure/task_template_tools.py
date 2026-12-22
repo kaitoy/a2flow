@@ -40,6 +40,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure import database
 from infrastructure.workflow_task_tools import (
+    _binding_to_dict,
     _invalid_tools_error,
     _parse_tool_bindings,
     _topo_sort,
@@ -190,15 +191,7 @@ def _template_to_dict(template: WorkflowTaskTemplateRead) -> dict[str, Any]:
         "title": template.title,
         "description": template.description,
         "depends_on_ids": list(template.depends_on_ids),
-        "tool_bindings": [
-            {
-                "server_id": b.mcp_server_id,
-                "tool_name": b.tool_name,
-                "requires_input_approval": b.requires_input_approval,
-                "elicits": b.elicits,
-            }
-            for b in template.tool_bindings
-        ],
+        "tool_bindings": [_binding_to_dict(b) for b in template.tool_bindings],
     }
 
 
@@ -226,7 +219,8 @@ async def register_task_templates(
           "tools": [                   # optional MCP tools this task will use
             {"server_id": "<registered MCP server id>", "tool_name": "<tool>",
              "requires_input_approval": true,   # optional, default true
-             "elicits": false}                  # optional, default false
+             "elicits": false,                  # optional, default false
+             "callable_from_forms": false}      # optional, default false
           ]
         }
 
@@ -260,6 +254,12 @@ async def register_task_templates(
     task waits, before it starts, for its initiator to resume the session from
     the chat, so they are there to answer. A tool not marked this way is not
     allowed to ask anything.
+
+    Set ``"callable_from_forms": true`` on a bound tool that only **reads**, when
+    the task asks a person for input that the tool can check or list: whether a
+    name is already taken, which networks a region has. The form then calls the
+    tool by itself while the person fills it in. Never set it on a tool that
+    writes, deletes, spends, or sends, nor together with ``elicits``.
 
     Moves a ``published`` parent workflow to ``modified``.
 
@@ -367,7 +367,7 @@ async def create_task_template(
     tool_context: ToolContext,
     description: str | None = None,
     depends_on_ids: list[str] | None = None,
-    tool_bindings: list[dict[str, str]] | None = None,
+    tool_bindings: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Create a single task template in the current workflow's task templates.
 
@@ -391,8 +391,9 @@ async def create_task_template(
         tool_bindings: Optional MCP tools to bind to the task, each
             ``{"server_id": <registered MCP server id>, "tool_name": <tool>}``,
             optionally with ``"requires_input_approval": false`` for a tool that
-            only reads, and ``"elicits": true`` for one that asks the initiator
-            questions mid-call -- see ``register_task_templates`` for both.
+            only reads, ``"elicits": true`` for one that asks the initiator
+            questions mid-call, and ``"callable_from_forms": true`` for one the
+            task's forms may call -- see ``register_task_templates`` for all.
 
     Returns:
         The created task dict, or ``{"error": <message>}`` on an unknown
@@ -435,8 +436,8 @@ async def list_task_templates(tool_context: ToolContext) -> dict[str, Any]:
     Returns:
         ``{"tasks": [{"id", "title", "description", "depends_on_ids",
         "tool_bindings"}, ...]}`` ordered by creation time -- each binding
-        carrying ``server_id``, ``tool_name``, ``requires_input_approval``
-        and ``elicits`` --
+        carrying ``server_id``, ``tool_name``, ``requires_input_approval``,
+        ``elicits`` and ``callable_from_forms`` --
         or
         ``{"error": <message>}`` if the session cannot be resolved.
     """
@@ -480,7 +481,7 @@ async def update_task_template(
     title: str | None = None,
     description: str | None = None,
     depends_on_ids: list[str] | None = None,
-    tool_bindings: list[dict[str, str]] | None = None,
+    tool_bindings: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Update fields of a task template in the current workflow's task templates.
 
@@ -506,8 +507,9 @@ async def update_task_template(
         tool_bindings: Replacement MCP tool bindings, each
             ``{"server_id": <registered MCP server id>, "tool_name": <tool>}``,
             optionally with ``"requires_input_approval": false`` for a tool that
-            only reads and ``"elicits": true`` for one that asks the initiator
-            questions mid-call, if changing.
+            only reads, ``"elicits": true`` for one that asks the initiator
+            questions mid-call, and ``"callable_from_forms": true`` for one the
+            task's forms may call, if changing.
 
     Returns:
         The updated task dict, or ``{"error": <message>}`` on an unknown

@@ -30,6 +30,8 @@ import type {
   ExecutionSession as ExecutionSessionModel,
   FailedExecutionEntry,
   FailedTaskEntry,
+  FormCallCreate,
+  FormCallResult,
   GenerateWorkflowRequest,
   ImpersonationEventRead,
   InputRequest as InputRequestModel,
@@ -278,6 +280,7 @@ function reportApiError(error: unknown): void {
 const FORBIDDEN_CODE = "FORBIDDEN";
 const APPROVAL_ALREADY_RESOLVED_CODE = "APPROVAL_ALREADY_RESOLVED";
 const ELICITATION_ALREADY_ANSWERED_CODE = "ELICITATION_ALREADY_ANSWERED";
+const SESSION_RUN_IN_PROGRESS_CODE = "SESSION_RUN_IN_PROGRESS";
 
 /**
  * True when `error` is the backend's `ForbiddenError` (HTTP 403, envelope
@@ -309,6 +312,14 @@ export function isApprovalAlreadyResolvedError(error: unknown): boolean {
  */
 export function isElicitationAlreadyAnsweredError(error: unknown): boolean {
   return error instanceof ApiClientError && error.code === ELICITATION_ALREADY_ANSWERED_CODE;
+}
+
+/**
+ * True when `error` is the backend's `SessionRunInProgressError` (HTTP 409) -- the
+ * session has a turn queued or running.
+ */
+export function isSessionRunInProgressError(error: unknown): boolean {
+  return error instanceof ApiClientError && error.code === SESSION_RUN_IN_PROGRESS_CODE;
 }
 
 /** Per-call options accepted by the API functions below. */
@@ -478,6 +489,8 @@ export type {
   DemoDataStatus,
   FailedExecutionEntry,
   FailedTaskEntry,
+  FormCallCreate,
+  FormCallResult,
   GenerateWorkflowRequest,
   ImpersonationEventRead,
   KnowledgeBaseCreate,
@@ -1929,6 +1942,27 @@ export async function sendSessionInput(
       body: input,
     }),
     options
+  );
+}
+
+/**
+ * Call a task's tool for a form the viewer is filling in, without running the agent.
+ *
+ * Silent: the form shows by itself that a value could not be checked. A tool that fails
+ * resolves to `available: false`; a refused call rejects, with 409
+ * `SESSION_RUN_IN_PROGRESS` until the turn that drew the form has ended.
+ */
+export async function callToolFromForm(
+  executionId: string,
+  sessionId: string,
+  call: FormCallCreate
+): Promise<FormCallResult> {
+  return unwrap(
+    sdk.callToolFromFormApiV1WorkflowExecutionsExecutionIdSessionsSessionIdFormCallsPost({
+      path: { execution_id: executionId, session_id: sessionId },
+      body: call,
+    }),
+    { silent: true }
   );
 }
 

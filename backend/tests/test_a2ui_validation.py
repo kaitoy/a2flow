@@ -34,6 +34,16 @@ def test_a_form_the_browser_cannot_draw_is_rejected(name: str) -> None:
     assert form_rejection(_arguments(_FORMS["invalid"][name]))
 
 
+def test_an_absolute_path_given_to_a_tool_is_no_binding() -> None:
+    """Not among the shared forms: the general chat's middleware refuses it.
+
+    Forms call tools only in a workflow session, which has no such middleware.
+    """
+    form = json.loads(json.dumps(_FORMS["valid"]["options from a tool"]))
+    form[1]["optionsFrom"]["args"]["arguments"] = {"path": "/data"}
+    assert form_rejection(_arguments(form)) is None
+
+
 @pytest.mark.parametrize("arguments", ["", '{"surfaceId": "s"', "[]", "{}"])
 def test_arguments_that_describe_no_surface_are_rejected(arguments: str) -> None:
     assert form_rejection(arguments)
@@ -47,5 +57,5 @@ def test_a_fault_in_the_validator_does_not_reject_the_form(
     def broken() -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(a2ui_validation, "_catalogs", broken)
+    monkeypatch.setattr(a2ui_validation, "_catalog", broken)
     assert form_rejection(_arguments(_FORMS["valid"]["text"])) is None

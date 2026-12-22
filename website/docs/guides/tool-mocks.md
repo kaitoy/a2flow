@@ -42,6 +42,8 @@ Not every tool says what it returns. When one doesn't, the panel says so and lea
 
 The first response answers the run's first call to that tool, the second its second, and so on. Once the list runs out, the last response repeats — so a single response behaves as a constant. That is what lets one mock express a *scenario* rather than a fixed value: approve the first request, reject the second, and see how the workflow handles both.
 
+The lookups a [form makes by itself](./workflow-executions.md#forms-that-check-what-you-enter) use up no response. Each one gets the response the agent's next call would.
+
 | Kind | Meaning |
 |---|---|
 | `structured` | A JSON object placed in the result's structured content — for a tool whose caller reads fields off the result |

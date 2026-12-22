@@ -626,6 +626,7 @@ async def test_task_tool_bindings_round_trip(
             "toolName": "search",
             "requiresInputApproval": True,
             "elicits": False,
+            "callableFromForms": False,
         }
     ]
     assert body["toolBindings"] == expected

@@ -3,7 +3,12 @@ import type { Messages } from "./en";
 
 /** es messages by key. */
 export const es = {
+  "a2ui.checking": "Comprobando...",
+  "a2ui.couldNotCheck": "No se pudo comprobar. Aun así, puedes enviarlo.",
+  "a2ui.couldNotLoadOptions": "No se pudieron cargar las opciones. Escribe el valor.",
   "a2ui.filterOptions": "Filtrar opciones...",
+  "a2ui.loadingOptions": "Cargando opciones...",
+  "a2ui.noOptions": "No hay nada que elegir.",
   "a2ui.surfaceInvalid":
     "Esta superficie interactiva no se pudo mostrar porque no es válida. Pide al agente que lo intente de nuevo.",
   "a2ui.surfaceTooLarge":
@@ -411,6 +416,7 @@ export const es = {
   },
   "app.branchValue": "Rama {value}",
   "app.byDecidername": "por {deciderName}",
+  "app.calledFromForms": "Los formularios pueden llamarla mientras se rellenan",
   "app.cancelling": "Cancelando…",
   "app.chatActions": "Acciones del chat",
   "app.chatActionsMenu": "Menú de acciones del chat",

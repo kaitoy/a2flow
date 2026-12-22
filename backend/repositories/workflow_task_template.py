@@ -232,11 +232,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         for binding in bindings:
             self._db.add(
                 WorkflowTaskTemplateToolBinding(
-                    template_id=template.id,
-                    mcp_server_id=binding.mcp_server_id,
-                    tool_name=binding.tool_name,
-                    requires_input_approval=binding.requires_input_approval,
-                    elicits=binding.elicits,
+                    template_id=template.id, **binding.model_dump()
                 )
             )
         await commit_or_translate_user_fk(self._db, user_id=user_id)
@@ -375,11 +371,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
             for binding in bindings_by_template[snapshot.id]:
                 self._db.add(
                     WorkflowTaskTemplateToolBinding(
-                        template_id=snapshot.id,
-                        mcp_server_id=binding.mcp_server_id,
-                        tool_name=binding.tool_name,
-                        requires_input_approval=binding.requires_input_approval,
-                        elicits=binding.elicits,
+                        template_id=snapshot.id, **binding.model_dump()
                     )
                 )
         await commit_or_translate_user_fk(self._db, user_id=user_id)
@@ -394,12 +386,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         result = await self._db.exec(stmt)
         return _sorted_bindings(
             [
-                ToolBinding(
-                    mcp_server_id=row.mcp_server_id,
-                    tool_name=row.tool_name,
-                    requires_input_approval=row.requires_input_approval,
-                    elicits=row.elicits,
-                )
+                ToolBinding.model_validate(row, from_attributes=True)
                 for row in result.all()
             ]
         )
@@ -417,12 +404,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         result = await self._db.exec(stmt)
         for row in result.all():
             out.setdefault(row.template_id, []).append(
-                ToolBinding(
-                    mcp_server_id=row.mcp_server_id,
-                    tool_name=row.tool_name,
-                    requires_input_approval=row.requires_input_approval,
-                    elicits=row.elicits,
-                )
+                ToolBinding.model_validate(row, from_attributes=True)
             )
         return {tid: _sorted_bindings(bindings) for tid, bindings in out.items()}
 
@@ -438,11 +420,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         for binding in bindings:
             self._db.add(
                 WorkflowTaskTemplateToolBinding(
-                    template_id=template_id,
-                    mcp_server_id=binding.mcp_server_id,
-                    tool_name=binding.tool_name,
-                    requires_input_approval=binding.requires_input_approval,
-                    elicits=binding.elicits,
+                    template_id=template_id, **binding.model_dump()
                 )
             )
 

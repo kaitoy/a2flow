@@ -55,7 +55,7 @@ from repositories.session_stream import SessionStreamRepository
 from services.session_inputs import EXECUTION_KICKOFF_PROMPT, RECOVERY_PROMPT
 from services.session_runner import SessionRunner
 from services.session_turn import MAX_FORM_REWRITES
-from tests._a2ui import form_call
+from tests._a2ui import form_call, form_turn
 from tests._envelope import assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, set_llm_mode
 from tests._workflow import (
@@ -531,12 +531,6 @@ async def test_a_form_answer_resumes_its_call_and_skips_the_no_op_acks(
     }
 
 
-def _draws(*calls: list[Any]) -> list[Any]:
-    """A turn that ends with the given ``render_a2ui`` calls open."""
-    start, end = _finished()
-    return [start, *(event for call in calls for event in call), end]
-
-
 async def test_a_broken_form_is_written_again_within_the_turn(
     runner_env: tuple[AsyncClient, AsyncEngine, SessionRunner, MagicMock],
 ) -> None:
@@ -545,7 +539,7 @@ async def test_a_broken_form_is_written_again_within_the_turn(
     execution = await _execute(client)
     cursor = assert_ok(await client.get(f"{_base(execution)}/messages"))["streamCursor"]
     agent = ScriptedAgent(
-        _draws(form_call("bad", broken=True)), _draws(form_call("good"))
+        form_turn(form_call("bad", broken=True)), form_turn(form_call("good"))
     )
     registry.get.return_value = agent
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
@@ -575,7 +569,7 @@ async def test_only_the_broken_form_of_a_turn_is_reported(
 ) -> None:
     client, engine, runner, registry = runner_env
     execution = await _execute(client)
-    agent = ScriptedAgent(_draws(form_call("bad", broken=True), form_call("good")))
+    agent = ScriptedAgent(form_turn(form_call("bad", broken=True), form_call("good")))
     registry.get.return_value = agent
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
 
@@ -594,7 +588,7 @@ async def test_an_agent_that_keeps_breaking_its_form_is_stopped(
     client, engine, runner, registry = runner_env
     execution = await _execute(client)
     agent = ScriptedAgent(
-        *(_draws(form_call(f"bad-{n}", broken=True)) for n in range(10))
+        *(form_turn(form_call(f"bad-{n}", broken=True)) for n in range(10))
     )
     registry.get.return_value = agent
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
@@ -613,7 +607,7 @@ async def test_a_failed_turn_is_not_retried_for_its_broken_form(
     client, engine, runner, registry = runner_env
     execution = await _execute(client)
     boom = RunErrorEvent(type=EventType.RUN_ERROR, message="boom")
-    agent = ScriptedAgent([*_draws(form_call("bad", broken=True))[:-1], boom])
+    agent = ScriptedAgent([*form_turn(form_call("bad", broken=True))[:-1], boom])
     registry.get.return_value = agent
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
 

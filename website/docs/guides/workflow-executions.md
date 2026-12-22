@@ -153,6 +153,19 @@ The forms the agent shows are the initiator's to fill in. When a task needs some
 
 The answer stays in the chat. There is no separate list of input requests, unlike [approvals](./approvals.md#browsing-approvals).
 
+### Forms that check what you enter {#forms-that-check-what-you-enter}
+
+A form can check a value before you submit it, and can look things up while you fill it in, without a message to the agent.
+
+| | |
+|---|---|
+| **A value breaks a rule** | A message under the field says what is wrong |
+| **A tool checks the value** | Once you pause or leave the field, the form shows **Checking...**, and its buttons wait for the result |
+| **A choice depends on another field** | The options are loaded again when that field changes. A choice that is no longer among them is cleared |
+| **The tool gives no answer** | The form says so and lets you go on. Where options cannot be loaded, you can type the value; where several may be chosen, press Enter after each one |
+
+Only a tool the workflow's design [opens to forms](./workflows.md#adjusting-the-task-templates) can be used this way, and only by whoever may submit the form. Each lookup is a real tool call: it is held to the task's approval and is listed in [Tool Invocations](./audit-logs.md).
+
 ### Confirmations from an MCP server {#mcp-server-confirmations}
 
 Some MCP servers stop in the middle of a tool call to ask a person something before they go on — the Azure MCP Server, for one, asks for consent before every operation on a Key Vault secret. A tool like that is marked as **asking the initiator** in the workflow's design: tell the design agent which task's tool asks, when you generate the workflow or in its design session. A tool that is not marked is not allowed to ask, and its call fails instead of waiting.

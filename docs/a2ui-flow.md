@@ -16,10 +16,14 @@ Before `pnpm dev` or `pnpm build` starts, a prebuild script writes the A2UI Basi
 pnpm dev / pnpm build
   └─ scripts/generate-a2ui-catalog.mjs (predev / prebuild hook)
        └─ basicCatalog.toJson()  (installed @a2ui/web_core)
+            + the tool functions (src/lib/formCatalog.ts)
             → src/generated/basic_catalog.json  (gitignored)
 ```
 
 It is generated from the renderer rather than downloaded from a2ui.org because the renderer rejects any component property its own schemas do not declare: the published document can be ahead of the installed renderer, and an agent following it would send surfaces that fail to render.
+
+The script does not write the Basic Catalog as it is, but `formCatalogDocument()` from
+`src/lib/formCatalog.ts`, which adds the functions of §8. It keeps the Basic Catalog's id.
 
 The schema is used by `A2UIMiddleware` as context for the backend agent.
 
@@ -370,3 +374,45 @@ Skipping tool result batch for thread <id> - no matching pending tool calls
 and silently discards the user action.
 
 Sending the action as the tool result for `render_a2ui` (the real, LLM-issued call) sidesteps this entirely: the ID is already in `pending_tool_calls`, the match succeeds, and the LLM receives the action context as part of normal tool-call resolution.
+
+---
+
+## 8. A form that calls tools
+
+While a person fills in a form, the form can call an MCP tool of the task in progress and use the
+answer at once. No agent run is involved. A2UI 1.0 has a message pair for this,
+`callAgentFunction` and `agentFunctionResponse`; A2Flow answers it over HTTP:
+
+```
+TextField "/host" changes
+  └─ @checks: checkWithTool({ serverId, toolName, arguments: { name: {"@path": "/host"} }, ... })
+       └─ MessageProcessor resolves the bindings → outboundListener(callAgentFunction)
+            └─ A2uiRenderer → answerFormCall (src/lib/formCalls.ts)
+                 └─ POST /workflow-executions/{id}/sessions/{sid}/form-calls
+                      └─ McpGateway.call_tool → { available, valid | options }
+            └─ processMessages(agentFunctionResponse) → the check settles
+```
+
+| Function | Used as | Evaluates to |
+|---|---|---|
+| `checkWithTool` | The condition of a check | A validation result |
+| `optionsFromTool` | `optionsFrom` of a `ChoicePicker`, a property only A2Flow's catalog has | `{ options }`, null when the tool gave no answer |
+
+What the renderer leaves to the app:
+
+- **A check in progress counts as passed**, so `FormCallingContext` disables every button while a call
+  is under way.
+- **It calls on every change of the data model**, so a text input writes to it once the user pauses for
+  400 ms or leaves the field (`useDeferredText`). The stock `Slider` does not wait.
+- **A failed call would make the check fail.** A tool that gives no answer yields a result of severity
+  `warning` instead, which is shown but does not block submitting. The agent handles a wrong value as
+  it would without the check.
+- **A form is drawn moments before its turn settles**, when the backend still answers `409`;
+  `createFormToolCaller` retries.
+- **Only an interactive form calls.** One that is answered, or someone else's, holds its calls back.
+  The general chat and the design session provide no caller, since no task is in progress there; a
+  call then counts as unanswered.
+
+The backend's `form_rejection` checks every form against the offered catalog, closed to properties it
+does not define as the browser's is. A function or property added to `formCatalog.ts` therefore needs
+nothing more there than a regenerated `client_contract.json`.

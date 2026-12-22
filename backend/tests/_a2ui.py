@@ -5,6 +5,8 @@ from typing import Any
 
 from ag_ui.core import (
     EventType,
+    RunFinishedEvent,
+    RunStartedEvent,
     ToolCallArgsEvent,
     ToolCallEndEvent,
     ToolCallStartEvent,
@@ -34,4 +36,13 @@ def form_call(call_id: str, *, broken: bool = False) -> list[Any]:
             delta=json.dumps({"surfaceId": call_id, "components": components}),
         ),
         ToolCallEndEvent(type=EventType.TOOL_CALL_END, tool_call_id=call_id),
+    ]
+
+
+def form_turn(*calls: list[Any]) -> list[Any]:
+    """Return the events of a turn that ends with the given calls open."""
+    return [
+        RunStartedEvent(type=EventType.RUN_STARTED, thread_id="t", run_id="r"),
+        *(event for call in calls for event in call),
+        RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id="t", run_id="r"),
     ]

@@ -120,6 +120,22 @@ class WaitingCall(BaseModel):
     approval_id: str | None = None
 
 
+def waits_on_form(waiting_on: Iterable[WaitingCall], tool_call_id: str) -> bool:
+    """Whether a session waits on the form the call ``tool_call_id`` drew.
+
+    Args:
+        waiting_on: The calls the session's last turn left unanswered.
+        tool_call_id: The ``render_a2ui`` call.
+
+    Returns:
+        ``True`` while that form is open.
+    """
+    return any(
+        c.tool_call_id == tool_call_id and c.name == RENDER_A2UI_TOOL_NAME
+        for c in waiting_on
+    )
+
+
 def input_from_request(
     data: SessionInputCreate, waiting_on: Sequence[WaitingCall], sender_id: str
 ) -> SessionInput:
@@ -142,11 +158,7 @@ def input_from_request(
             for a form the session is not waiting on or declines one.
     """
     if data.a2ui_action is not None:
-        if not any(
-            c.tool_call_id == data.a2ui_action.tool_call_id
-            and c.name == RENDER_A2UI_TOOL_NAME
-            for c in waiting_on
-        ):
+        if not waits_on_form(waiting_on, data.a2ui_action.tool_call_id):
             raise SessionInputValidationError("the session is not waiting on that form")
         if data.a2ui_action.declined:
             raise SessionInputValidationError(

@@ -42,7 +42,7 @@ from models.execution_session import (
 from repositories.tenant_bootstrap import resolve_workflow_execution_tenant
 from services.session_inputs import DESIGN_RECOVERY_PROMPT
 from services.session_runner import SessionRunner
-from tests._a2ui import form_call
+from tests._a2ui import form_call, form_turn
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID
 from tests._workflow import create_skill, generate_workflow, seed_design_transcript
@@ -71,15 +71,6 @@ class ScriptedAgent:
 def _finished() -> list[Any]:
     return [
         RunStartedEvent(type=EventType.RUN_STARTED, thread_id="t", run_id="r"),
-        RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id="t", run_id="r"),
-    ]
-
-
-def _draws_a_form(call_id: str = "tc-1") -> list[Any]:
-    """A turn that ends with an open ``render_a2ui`` call."""
-    return [
-        RunStartedEvent(type=EventType.RUN_STARTED, thread_id="t", run_id="r"),
-        *form_call(call_id),
         RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id="t", run_id="r"),
     ]
 
@@ -467,7 +458,7 @@ async def test_a_form_waits_for_its_answer(
     client, engine, runner, registry = runner_env
     _skill, wf = await _design_session(client)
     url = f"/api/v1/workflows/{wf['id']}/input"
-    registry.get.return_value = ScriptedAgent(_draws_a_form("tc-1"))
+    registry.get.return_value = ScriptedAgent(form_turn(form_call("tc-1")))
     assert_ok(await client.post(url, json={"message": "ask me"}), status=202)
     await runner.run_turn(wf["sessionId"], DEFAULT_TEST_TENANT_ID)
     row = await _row(engine, wf["sessionId"])
@@ -499,7 +490,7 @@ async def test_a_turn_cut_off_resumes_as_its_sender_with_its_answer(
     client, engine, runner, registry = runner_env
     _skill, wf = await _design_session(client)
     url = f"/api/v1/workflows/{wf['id']}/input"
-    registry.get.return_value = ScriptedAgent(_draws_a_form("tc-1"))
+    registry.get.return_value = ScriptedAgent(form_turn(form_call("tc-1")))
     assert_ok(await client.post(url, json={"message": "ask me"}), status=202)
     await runner.run_turn(wf["sessionId"], DEFAULT_TEST_TENANT_ID)
     assert_ok(

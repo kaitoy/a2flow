@@ -1,10 +1,10 @@
 import { expect } from "e2e";
 import { Api, uniq } from "./api.ts";
-import { createEchoServer, createGroup, createUser, type SeededUser } from "./seed.ts";
+import { createEchoServer, createGroup, createUser, HOSTS_SCRIPT, type SeededUser } from "./seed.ts";
 
 /**
  * Everything a workflow scenario needs in the Default tenant: one user per
- * role, a script MCP server exposing `echo`, a user group of approvers, and a
+ * role, a script MCP server exposing `echo` and `find_hosts`, a user group of approvers, and a
  * cloned agent skill.
  */
 export interface Cast {
@@ -40,7 +40,7 @@ export async function createCast(): Promise<Cast> {
     createUser(admin, { roles: ["approver"], prefix: "e2e-appr" }),
   ]);
   const approvers = await createGroup(admin, { memberIds: [approver.id], prefix: "e2e-approvers" });
-  const server = await createEchoServer(developer.api);
+  const server = await createEchoServer(developer.api, HOSTS_SCRIPT);
   const skillName = uniq("e2e-skill");
   const skill = await developer.api.call<{ id: string }>("POST", "/agent-skills", {
     name: skillName,
@@ -73,6 +73,8 @@ export interface ScenarioOptions {
   fail?: boolean;
   /** Id of a user group the run asks for a note before it asks for approval. */
   ask?: string;
+  /** Have the run ask its initiator for a host name that a tool checks. */
+  check?: boolean;
 }
 
 /**

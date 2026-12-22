@@ -136,18 +136,30 @@ export const ECHO_SCRIPT = `def echo(text: str) -> str:
     return text
 `;
 
+/** {@link ECHO_SCRIPT} plus `find_hosts`, which knows one host, `web-1`. */
+export const HOSTS_SCRIPT = `${ECHO_SCRIPT}
+
+def find_hosts(name: str) -> list[str]:
+    """Return the hosts of this name."""
+    return [name] if name == "web-1" else []
+`;
+
 /**
- * Registers {@link ECHO_SCRIPT} as a Python script MCP server.
+ * Registers a Python script MCP server.
  *
  * @param api - A client with the Developer (or Admin) role.
+ * @param source - Its script.
  */
-export async function createEchoServer(api: Api): Promise<{ id: string; name: string }> {
+export async function createEchoServer(
+  api: Api,
+  source: string = ECHO_SCRIPT
+): Promise<{ id: string; name: string }> {
   const name = uniq("e2e-echo");
   const server = await api.call<{ id: string }>("POST", "/mcp-servers", {
     name,
     transport: "script",
     language: "python",
-    source: ECHO_SCRIPT,
+    source,
   });
   return { id: server.id, name };
 }

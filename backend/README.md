@@ -420,6 +420,16 @@ Only a tool a task binds with `elicits` (`ToolBinding.elicits`, set by the desig
 
 The answer is not chat input: `/input` refuses a `running` session, and the turn that is waiting is what picks the answer up. Holding the call open costs one session-runner slot and one database connection per waiting turn — for as long as the initiator, already in the chat, takes to answer.
 
+#### Tool calls from a form
+
+A `render_a2ui` form may call a tool itself while a person fills it in, to check a value (`checkWithTool`) or to list a `ChoicePicker`'s options (`optionsFromTool`); see [docs/a2ui-flow.md](../docs/a2ui-flow.md#8-a-form-that-calls-tools) for the browser's side. No turn runs and the form stays open. `POST /api/v1/workflow-executions/{id}/sessions/{sid}/form-calls` takes the call:
+
+| Piece | Role |
+|---|---|
+| `ToolBinding.callable_from_forms` | Opens a tool to forms. Set by the design agent on a task template, copied to the run's task, never combined with `elicits`. Without it the call is refused (`422 INVALID_SESSION_INPUT`): the arguments are the person's, with no agent in between |
+| `WorkflowExecutionService.authorize_form_call` | Admits whoever may submit the form -- the initiator, or only the recipient of an addressed one -- while the session waits on it. `409 SESSION_RUN_IN_PROGRESS` until the turn that drew it has settled |
+| `infrastructure/form_calls.py` | Calls the tool through the gateway with the task's certificate, exactly as `call_mcp_tool` does, so approvals, the audit and tool mocks apply; a mocked call uses up none of the run's responses. A form holds numbers and booleans as text, so text that spells one is converted to the type in the tool's input schema, fetched with an extra `tools/list` and reused for five minutes in each process. Allows 15 seconds. A failed, refused or unusable answer is `available: false`, not an error, and the form lets the person go on |
+
 #### MCP proxy
 
 A registered MCP server is third-party code: a stdio one is launched as a child process, a remote one is reached over the network. Doing either in the backend process puts that code beside `DB_URL`, the secret encryption key, the Vault credentials and the LLM API keys. `compose.yml` therefore runs it in a container of its own, which holds none of them.

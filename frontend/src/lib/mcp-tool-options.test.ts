@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  askingValues,
   bindingLabel,
   bindingToValue,
   exemptValues,
@@ -40,20 +39,36 @@ describe("bindingLabel", () => {
 describe("toBindings / exemptValues", () => {
   it("bounds a tool's input unless it was checked as exempt", () => {
     expect(toBindings(["mcp-1::search", "mcp-1::launch"], ["mcp-1::search"])).toEqual([
-      { mcpServerId: "mcp-1", toolName: "search", requiresInputApproval: false, elicits: false },
-      { mcpServerId: "mcp-1", toolName: "launch", requiresInputApproval: true, elicits: false },
+      {
+        mcpServerId: "mcp-1",
+        toolName: "search",
+        requiresInputApproval: false,
+      },
+      {
+        mcpServerId: "mcp-1",
+        toolName: "launch",
+        requiresInputApproval: true,
+      },
     ]);
   });
 
   it("bounds everything when nothing is checked", () => {
     expect(toBindings(["mcp-1::search"], [])).toEqual([
-      { mcpServerId: "mcp-1", toolName: "search", requiresInputApproval: true, elicits: false },
+      {
+        mcpServerId: "mcp-1",
+        toolName: "search",
+        requiresInputApproval: true,
+      },
     ]);
   });
 
   it("ignores an exemption for a tool that is no longer bound", () => {
     expect(toBindings(["mcp-1::search"], ["mcp-1::gone"])).toEqual([
-      { mcpServerId: "mcp-1", toolName: "search", requiresInputApproval: true, elicits: false },
+      {
+        mcpServerId: "mcp-1",
+        toolName: "search",
+        requiresInputApproval: true,
+      },
     ]);
   });
 
@@ -70,17 +85,20 @@ describe("toBindings / exemptValues", () => {
     // What an older record looks like: absence is not an exemption.
     expect(exemptValues([{ mcpServerId: "mcp-1", toolName: "search" }])).toEqual([]);
   });
-  it("carries the asking flag through a save untouched", () => {
-    const bindings = [
-      { mcpServerId: "mcp-1", toolName: "set", elicits: true },
-      { mcpServerId: "mcp-1", toolName: "get" },
-    ];
-    const asking = askingValues(bindings);
 
-    expect(asking).toEqual(["mcp-1::set"]);
-    expect(toBindings(["mcp-1::set", "mcp-1::get"], [], asking).map((b) => b.elicits)).toEqual([
-      true,
-      false,
+  it("keeps the flags the form does not edit, but not those of an unbound tool", () => {
+    const loaded = [
+      { mcpServerId: "mcp-1", toolName: "set", elicits: true },
+      { mcpServerId: "mcp-1", toolName: "find", callableFromForms: true },
+    ];
+    expect(toBindings(["mcp-1::find", "mcp-1::get"], [], loaded)).toEqual([
+      {
+        mcpServerId: "mcp-1",
+        toolName: "find",
+        requiresInputApproval: true,
+        callableFromForms: true,
+      },
+      { mcpServerId: "mcp-1", toolName: "get", requiresInputApproval: true },
     ]);
   });
 });

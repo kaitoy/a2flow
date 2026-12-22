@@ -1,6 +1,7 @@
 import type { ReactCatalogComponent } from "@a2ui/react";
 import { MessageProcessor, type SurfaceModel } from "@a2ui/web_core";
 import { describe, expect, it } from "vitest";
+import { buildSurfaceOperations } from "@/lib/a2uiAction";
 import { tailwindCatalog } from "../a2uiCatalog";
 import { expandedNodeCount, MAX_SURFACE_NODES } from "./nodeBudget";
 
@@ -14,12 +15,7 @@ function surfaceOf(
   processor.onSurfaceCreated((s) => {
     surface = s;
   });
-  const ops: Record<string, unknown>[] = [
-    { version: "1.0", createSurface: { surfaceId: "s1", catalogId: tailwindCatalog.id } },
-    { version: "1.0", updateComponents: { surfaceId: "s1", components } },
-  ];
-  if (data !== undefined)
-    ops.push({ version: "1.0", updateDataModel: { surfaceId: "s1", value: data } });
+  const ops = buildSurfaceOperations({ surfaceId: "s1", components, data });
   processor.processMessages(ops as Parameters<typeof processor.processMessages>[0]);
   if (!surface) throw new Error("no surface created");
   return surface;

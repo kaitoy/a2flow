@@ -111,6 +111,10 @@ class PrincipalKind(StrEnum):
     """How the caller identified itself to the gateway."""
 
     agent_run = "agent_run"
+    """The agent, during a turn."""
+
+    form = "form"
+    """A form the agent drew, while a person fills it in."""
 
 
 class McpOperation(StrEnum):
@@ -529,8 +533,8 @@ class McpToolStub(Protocol):
         """Return the recorded response standing in for this call.
 
         Called only when :meth:`stubs` returned ``True`` and the policy chain
-        allowed the call. May advance per-run state, since exactly one response
-        is consumed per invocation.
+        allowed the call. May advance per-run state, since each call the agent
+        makes consumes exactly one response.
 
         Args:
             ctx: The operation being attempted.
@@ -735,6 +739,59 @@ class McpGateway:
         # spawn child processes.
         return list(await asyncio.gather(*(self._query(*p) for p in prepared)))
 
+    async def input_schema(
+        self, principal: McpPrincipal, server_id: str, tool_name: str
+    ) -> dict[str, Any] | None:
+        """Return the input schema of one tool, asking only its own server.
+
+        Args:
+            principal: The caller's claimed identity.
+            server_id: Id of the registered MCP server.
+            tool_name: Name of the tool on that server.
+
+        Returns:
+            The JSON Schema, or ``None`` when the run stubs the tool, whose
+            server must then not be contacted, or when no such tool is found.
+
+        Raises:
+            McpGatewayError: If the caller is refused or the server cannot be
+                queried.
+        """
+        async with self._session_factory() as db:
+            identity = await self._authenticate(db, principal, NO_SESSION)
+            ctx = McpCallContext(
+                operation=McpOperation.list_tools,
+                principal=principal,
+                identity=identity,
+                server_id=server_id,
+                tool_name=tool_name,
+            )
+            await self._authorize(ctx, db)
+            if self._stub is not None and await self._stub.stubs(ctx, db):
+                return None
+            server = await SqlMCPServerRepository(db, tenant_id=identity.tenant_id).get(
+                server_id
+            )
+            if server is None:
+                return None
+            base = ServerToolListing(server_id=server.id, server_name=server.name)
+            connection = None
+            if server.transport is McpTransport.builtin:
+                base = replace(base, tools=list(builtin_mcp.TOOLS))
+            else:
+                connection = await self._resolve_connection(
+                    server,
+                    self._build_resolver(db, identity.tenant_id),
+                    operation=McpOperation.list_tools,
+                )
+        # The session is closed: this reaches the network.
+        listing = await self._query(base, connection)
+        if listing.error is not None:
+            raise McpUpstreamError(listing.error)
+        return next(
+            (t.input_schema for t in listing.tools if t.name == tool_name), None
+        )
+
     async def call_tool(self, request: CallToolRequest) -> types.CallToolResult:
         """Invoke one tool on one registered server.
 
@@ -879,23 +936,19 @@ class McpGateway:
             ``True`` when an ``in_progress`` task of the calling session binds
             the tool with ``elicits`` set.
         """
-        from infrastructure.mcp_policies import _in_progress_tasks
+        from infrastructure.mcp_policies import in_progress_bindings
 
         if self._elicitor is None or identity.execution_id is None:
             return False
-        tasks = await _in_progress_tasks(
+        bindings = await in_progress_bindings(
             db,
             identity.execution_id,
             identity.tenant_id,
             request.principal.session_id,
+            request.server_id,
+            request.tool_name,
         )
-        return any(
-            b.elicits
-            and b.mcp_server_id == request.server_id
-            and b.tool_name == request.tool_name
-            for t in tasks
-            for b in t.tool_bindings
-        )
+        return any(b.elicits for b in bindings)
 
     def _elicit_handler(
         self, identity: McpIdentity, request: CallToolRequest, server_name: str

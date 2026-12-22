@@ -24,13 +24,9 @@ from pathlib import Path
 from typing import Any
 
 from ag_ui.core import (
-    AssistantMessage,
     EventType,
-    FunctionCall,
     RunAgentInput,
-    ToolCall,
     ToolCallStartEvent,
-    ToolMessage,
     UserMessage,
 )
 from ag_ui_adk import ADKAgent
@@ -43,7 +39,12 @@ from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from google.genai import types
 
 from infrastructure.client_tools import client_tools
-from services.session_inputs import SessionInput, build_messages, waiting_on_from_events
+from services.session_inputs import (
+    SessionInput,
+    answer_messages,
+    build_messages,
+    waiting_on_from_events,
+)
 from services.session_turn import run_turn_events
 from tests._a2ui import BROKEN_COMPONENTS, VALID_COMPONENTS
 
@@ -193,21 +194,6 @@ async def test_a_failed_form_waits_for_its_sibling_to_be_answered(
 ) -> None:
     db_file = tmp_path / "sessions.db"
 
-    def answer(call_id: str, content: dict[str, str]) -> list[Any]:
-        """The carrier and tool result the browser sends for one form."""
-        call = ToolCall(
-            id=call_id, function=FunctionCall(name="render_a2ui", arguments="{}")
-        )
-        return [
-            AssistantMessage(id=f"a-{call_id}", role="assistant", tool_calls=[call]),
-            ToolMessage(
-                id=f"t-{call_id}",
-                role="tool",
-                tool_call_id=call_id,
-                content=json.dumps(content),
-            ),
-        ]
-
     first = await _run(
         _agent(db_file, _TwoFormsLlm()),
         [UserMessage(id="u1", role="user", content="go")],
@@ -218,12 +204,14 @@ async def test_a_failed_form_waits_for_its_sibling_to_be_answered(
     )
 
     # The report of the failure alone is accepted without resuming the model.
-    report = answer(broken, {"status": "failed", "code": "a2ui_render_failed"})
+    failed = json.dumps({"status": "failed", "code": "a2ui_render_failed"})
+    report = answer_messages([(broken, "render_a2ui", failed)])
     second = await _run(_agent(db_file, _TwoFormsLlm()), report, "r2")
     assert [e.type for e in second] == [EventType.RUN_STARTED, EventType.RUN_FINISHED]
 
     # The user's answer resumes it with both results.
-    submitted = answer(still_open, {"status": "action", "name": "submit"})
+    action = json.dumps({"status": "action", "name": "submit"})
+    submitted = answer_messages([(still_open, "render_a2ui", action)])
     third = await _run(_agent(db_file, _TwoFormsLlm()), submitted, "r3")
     assert not [e for e in third if e.type == EventType.RUN_ERROR]
     text = "".join(e.delta for e in third if e.type == EventType.TEXT_MESSAGE_CONTENT)

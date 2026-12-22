@@ -22,6 +22,7 @@ must bound the arguments this tool is called with -- see :class:`ToolBinding`.
 
 from enum import StrEnum
 
+from pydantic import model_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index
 from sqlmodel import Field, SQLModel
@@ -105,8 +106,15 @@ class ToolBinding(SQLModel):
     calls to such a tool may ask at all
     (:meth:`infrastructure.mcp_gateway.McpGateway.call_tool`).
 
-    Both flags are set on the workflow's task templates and copied onto a run's
-    tasks at execute time. A run cannot set it: the execution agent may change
+    ``callable_from_forms`` lets a form the agent draws while the task is in
+    progress call the tool by itself, as the person fills the form in, to check a
+    value or to list what may be chosen (:mod:`infrastructure.form_calls`). The
+    arguments then come from whoever is typing, with no agent in between, so it
+    is meant for a tool that only reads. It cannot be combined with ``elicits``:
+    a form cannot wait on a question.
+
+    All three flags are set on the workflow's task templates and copied onto a
+    run's tasks at execute time. A run cannot set them: the execution agent may change
     only a task's ``status`` (:func:`infrastructure.workflow_task_tools.update_workflow_task`),
     and :meth:`services.workflow_task.WorkflowTaskService._assert_tool_bindings_change_allowed`
     refuses to change the bindings of a task an approval covers.
@@ -122,6 +130,17 @@ class ToolBinding(SQLModel):
     #: MCP elicitation). A task binding such a tool starts only on a turn the
     #: initiator drove from the chat, so they are there to answer at once.
     elicits: bool = False
+    #: Whether a form may call the tool while the person fills it in.
+    callable_from_forms: bool = False
+
+    @model_validator(mode="after")
+    def _forms_cannot_be_asked(self) -> "ToolBinding":
+        """Reject a tool that both asks questions and is called from forms."""
+        if self.elicits and self.callable_from_forms:
+            raise ValueError(
+                "a tool that asks questions mid-call cannot be called from forms"
+            )
+        return self
 
 
 class WorkflowTaskUpdate(SQLModel):
@@ -308,3 +327,4 @@ class WorkflowTaskToolBinding(SQLModel, table=True):
     tool_name: str = Field(primary_key=True)
     requires_input_approval: bool = Field(default=True)
     elicits: bool = Field(default=False)
+    callable_from_forms: bool = Field(default=False)

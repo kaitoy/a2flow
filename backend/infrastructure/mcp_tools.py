@@ -251,22 +251,44 @@ async def call_mcp_tool(
     args = _coerce_arguments(arguments)
     if args is None:
         return {"error": "arguments must be an object matching the tool's input schema"}
-    principal = _principal(tool_context)
     try:
-        credential = await get_approval_credential_provider().credential_for(
-            session_id=principal.session_id,
-            mcp_server_id=server_id,
-            tool_name=tool_name,
-            arguments=args,
-        )
-        result = await get_mcp_gateway().call_tool(
-            CallToolRequest(
-                principal=replace(principal, credential=credential),
-                server_id=server_id,
-                tool_name=tool_name,
-                arguments=args,
-            )
-        )
+        result = await invoke_tool(_principal(tool_context), server_id, tool_name, args)
     except McpGatewayError as exc:
         return {"error": exc.message}
     return _result_to_dict(result)
+
+
+async def invoke_tool(
+    principal: McpPrincipal,
+    server_id: str,
+    tool_name: str,
+    arguments: dict[str, Any],
+) -> types.CallToolResult:
+    """Call a tool through the gateway, presenting the task's certificate.
+
+    Args:
+        principal: Who is calling; its credential is attached here.
+        server_id: Id of the registered MCP server.
+        tool_name: Name of the tool on that server.
+        arguments: The tool's arguments.
+
+    Returns:
+        The tool's result, which may itself report an error.
+
+    Raises:
+        McpGatewayError: If the gateway refuses the call or cannot make it.
+    """
+    credential = await get_approval_credential_provider().credential_for(
+        session_id=principal.session_id,
+        mcp_server_id=server_id,
+        tool_name=tool_name,
+        arguments=arguments,
+    )
+    return await get_mcp_gateway().call_tool(
+        CallToolRequest(
+            principal=replace(principal, credential=credential),
+            server_id=server_id,
+            tool_name=tool_name,
+            arguments=arguments,
+        )
+    )

@@ -42,6 +42,8 @@ No todas las herramientas indican lo que devuelven. Cuando una no lo hace, el pa
 
 La primera respuesta contesta a la primera llamada de la ejecución a esa herramienta, la segunda a la segunda, y así sucesivamente. Cuando la lista se agota, se repite la última respuesta, de modo que una sola respuesta se comporta como una constante. Eso es lo que permite que un mock exprese un *escenario* en lugar de un valor fijo: aprobar la primera solicitud, rechazar la segunda y ver cómo gestiona ambas el flujo de trabajo.
 
+Las consultas que un [formulario hace por sí mismo](./workflow-executions.md#forms-that-check-what-you-enter) no consumen ninguna respuesta. Cada una recibe la que recibiría la siguiente llamada del agente.
+
 | Clase | Significado |
 |---|---|
 | Estructurado (objeto JSON) | Un objeto JSON que se coloca en el contenido estructurado del resultado; para una herramienta cuyo llamante lee campos del resultado |

@@ -22,8 +22,8 @@ import {
  *   who may decide, a decision being final, and the chat being closed to the
  *   approver once they have decided.
  * - website/docs/guides/workflow-executions.md — run statuses, the task
- *   timeline, and input requests: who may answer, what being asked opens, and
- *   declining.
+ *   timeline, input requests: who may answer, what being asked opens, and
+ *   declining, and a form that checks a value with a tool.
  * - website/docs/guides/notifications.md — the bell's draft-ready, approval,
  *   input-request and completion notifications.
  * - website/docs/guides/audit-logs.md — Tool Invocations and Certificates.
@@ -357,6 +357,47 @@ describe("a run that asks a group for input", () => {
           .getByTestId("chat-message-assistant")
           .filter({ hasText: "Nobody could answer: Not my area" })
       ).toBeVisible({ timeout: 60_000 });
+    }
+  );
+});
+
+describe("a form that checks what is entered", () => {
+  test(
+    "refuses a value its tool rejects, and takes one it accepts",
+    { timeout: 420_000 },
+    async ({ app, screen, browser }) => {
+      const c = await cast();
+      const executionId = await run(c, await publishedWorkflow(c, { check: true }));
+      await expect
+        .poll(async () => (await mainSession(c.requester.api, executionId))?.status, {
+          timeout: 120_000,
+          interval: 1_000,
+        })
+        .toBe("waiting_for_input");
+
+      await c.requester.api.signIn(browser);
+      await app.open(`/workflow-executions/${executionId}/session`);
+      const host = screen.getByTestId("a2ui-text-field");
+      const submit = screen.getByTestId("a2ui-button");
+      await host.fill("web-1", { timeout: 60_000 });
+      await expect(screen.getByText("This host name is taken")).toBeVisible({ timeout: 30_000 });
+      await expect(submit).toBeDisabled();
+
+      // Digits, so the server is also asked which type the tool takes.
+      await host.fill("42");
+      await expect(screen.getByText("This host name is taken")).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await expect(submit).toBeEnabled({ timeout: 30_000 });
+      await expect(screen.getByText(/could not be checked/)).toHaveCount(0);
+      await submit.click();
+
+      // The run goes on with the answer.
+      await waitForApproval(c.approver.api, executionId);
+      await app.open(`/workflow-executions/${executionId}/session`);
+      await expect(screen.getByTestId("a2ui-text-field")).toHaveValue("42", {
+        timeout: 30_000,
+      });
     }
   );
 });

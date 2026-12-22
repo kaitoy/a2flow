@@ -582,6 +582,108 @@
         "component": "Text",
         "text": "a"
       }
+    ],
+    "check with a tool": [
+      {
+        "id": "root",
+        "component": "Column",
+        "children": [
+          "c"
+        ]
+      },
+      {
+        "id": "c",
+        "component": "TextField",
+        "label": "n",
+        "value": {
+          "@path": "/x"
+        },
+        "@checks": [
+          {
+            "condition": {
+              "@call": "checkWithTool",
+              "args": {
+                "serverId": "s",
+                "toolName": "t",
+                "arguments": {
+                  "q": {
+                    "@path": "/x"
+                  }
+                },
+                "select": "/items",
+                "validWhen": "falsy"
+              }
+            },
+            "message": "m"
+          }
+        ]
+      }
+    ],
+    "options from a tool": [
+      {
+        "id": "root",
+        "component": "Column",
+        "children": [
+          "c"
+        ]
+      },
+      {
+        "id": "c",
+        "component": "ChoicePicker",
+        "label": "n",
+        "value": {
+          "@path": "/l"
+        },
+        "options": [],
+        "optionsFrom": {
+          "@call": "optionsFromTool",
+          "args": {
+            "serverId": "s",
+            "toolName": "t",
+            "arguments": {
+              "q": {
+                "@path": "/x"
+              }
+            },
+            "valueKey": "id",
+            "labelKey": "name"
+          }
+        }
+      }
+    ],
+    "options from a tool that takes a path": [
+      {
+        "id": "root",
+        "component": "ChoicePicker",
+        "label": "n",
+        "value": {
+          "@path": "/l"
+        },
+        "options": [],
+        "optionsFrom": {
+          "@call": "optionsFromTool",
+          "args": {
+            "serverId": "s",
+            "toolName": "t",
+            "arguments": {
+              "path": "data"
+            }
+          }
+        }
+      }
+    ],
+    "accessibility label under its 1.0 name": [
+      {
+        "id": "root",
+        "component": "TextField",
+        "label": "n",
+        "value": {
+          "@path": "/x"
+        },
+        "@accessibility": {
+          "label": "x"
+        }
+      }
     ]
   },
   "invalid": {
@@ -750,6 +852,70 @@
       }
     ],
     "no components": [],
-    "components not a list": "x"
+    "components not a list": "x",
+    "check with a tool under an unknown setting": [
+      {
+        "id": "root",
+        "component": "Column",
+        "children": [
+          "c"
+        ]
+      },
+      {
+        "id": "c",
+        "component": "TextField",
+        "label": "n",
+        "value": {
+          "@path": "/x"
+        },
+        "@checks": [
+          {
+            "condition": {
+              "@call": "checkWithTool",
+              "args": {
+                "serverId": "s",
+                "toolName": "t",
+                "arguments": {
+                  "q": {
+                    "@path": "/x"
+                  }
+                },
+                "expect": "empty"
+              }
+            },
+            "message": "m"
+          }
+        ]
+      }
+    ],
+    "check with a tool that is not named": [
+      {
+        "id": "root",
+        "component": "Column",
+        "children": [
+          "c"
+        ]
+      },
+      {
+        "id": "c",
+        "component": "TextField",
+        "label": "n",
+        "value": {
+          "@path": "/x"
+        },
+        "@checks": [
+          {
+            "condition": {
+              "@call": "checkWithTool",
+              "args": {
+                "serverId": "s",
+                "arguments": {}
+              }
+            },
+            "message": "m"
+          }
+        ]
+      }
+    ]
   }
 }

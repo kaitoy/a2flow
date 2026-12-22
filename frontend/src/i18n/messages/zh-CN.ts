@@ -3,7 +3,12 @@ import type { Messages } from "./en";
 
 /** zh-CN messages by key. */
 export const zhCN = {
+  "a2ui.checking": "正在检查...",
+  "a2ui.couldNotCheck": "无法检查此值。您仍可以提交。",
+  "a2ui.couldNotLoadOptions": "无法加载选项。请直接输入值。",
   "a2ui.filterOptions": "筛选选项...",
+  "a2ui.loadingOptions": "正在加载选项...",
+  "a2ui.noOptions": "没有可选项。",
   "a2ui.surfaceInvalid": "此交互式界面的内容无效，因此无法显示。请让代理重新生成。",
   "a2ui.surfaceTooLarge": "此交互式界面过大，因此未显示。请让代理生成一个更小的界面。",
   "admin.aDesignAgentFollowsThisSkillTo":
@@ -374,6 +379,7 @@ export const zhCN = {
   "app.boundToolsCount": { other: "{count} 个已绑定工具" },
   "app.branchValue": "分支 {value}",
   "app.byDecidername": "由 {deciderName}",
+  "app.calledFromForms": "填写表单时可调用",
   "app.cancelling": "正在取消…",
   "app.chatActions": "聊天操作",
   "app.chatActionsMenu": "聊天操作菜单",

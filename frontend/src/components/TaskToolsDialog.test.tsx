@@ -117,7 +117,7 @@ describe("TaskToolsDialog", () => {
           title: "Gather sources",
           toolBindings: [
             { mcpServerId: "mcp-1", toolName: "list_files", requiresInputApproval: false },
-            { mcpServerId: "mcp-2", toolName: "ocr_scan" },
+            { mcpServerId: "mcp-2", toolName: "ocr_scan", callableFromForms: true },
           ],
         }}
         serverNames={SERVER_NAMES}
@@ -127,6 +127,7 @@ describe("TaskToolsDialog", () => {
     );
 
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByText("Forms may call it while being filled in")).toHaveLength(1);
     // Only the exempt one is labelled; the flag is the one thing about a
     // binding a reader cannot infer from the tool's name.
     expect(within(dialog).getAllByText("Input needs no approval")).toHaveLength(1);

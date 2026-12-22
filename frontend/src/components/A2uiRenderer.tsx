@@ -7,7 +7,10 @@ import type { A2UIUserAction } from "@ag-ui/a2ui-middleware";
 import { useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useT } from "@/i18n/provider";
+import { A2UI_PROTOCOL_VERSION } from "@/lib/a2uiCatalogId";
+import { answerFormCall, type FormToolCaller } from "@/lib/formCalls";
 import { renderMarkdown } from "@/lib/markdown";
+import { FormCallingContext } from "./a2ui/formCallingContext";
 import { expandedNodeCount, MAX_SURFACE_NODES } from "./a2ui/nodeBudget";
 import { SurfaceResolvedContext } from "./a2ui/surfaceResolvedContext";
 import { tailwindCatalog } from "./a2uiCatalog";
@@ -51,6 +54,11 @@ import { RenderGuard } from "./RenderGuard";
  * what the user entered; the data model is both, and is what the agent reads and
  * what a resumed session is redisplayed from.
  *
+ * `onToolCall` lets the form call a tool while it is filled in (see `lib/formCalls.ts`).
+ * Buttons are disabled until the calls under way are answered. A form that is not the
+ * viewer's to submit has neither `onAction` nor `onToolCall`; its calls are held back, and
+ * made should it become theirs.
+ *
  * Text components render Markdown via `@a2ui/markdown-it`'s `renderMarkdown`
  * (supplied through {@link MarkdownContext}), which sanitizes with DOMPurify —
  * A2UI payloads originate from the agent and must be treated as untrusted HTML.
@@ -58,11 +66,13 @@ import { RenderGuard } from "./RenderGuard";
 export function A2uiRenderer({
   payload,
   onAction,
+  onToolCall,
   resolved = false,
   superseded = false,
 }: {
   payload: unknown;
   onAction?: (action: A2UIUserAction, values: Record<string, unknown>) => void;
+  onToolCall?: FormToolCaller;
   resolved?: boolean;
   superseded?: boolean;
 }) {
@@ -75,10 +85,33 @@ export function A2uiRenderer({
   const [rejected, setRejected] = useState(false);
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
+  const onToolCallRef = useRef(onToolCall);
+  onToolCallRef.current = onToolCall;
+  const heldCalls = useRef<(() => void)[]>([]);
+  const [callsUnderWay, setCallsUnderWay] = useState(0);
 
   useEffect(() => {
     if (payload == null) return;
-    const processor = new MessageProcessor<ReactCatalogComponent>([tailwindCatalog]);
+    let disposed = false;
+    const processor = new MessageProcessor<ReactCatalogComponent>([tailwindCatalog], undefined, {
+      // A held call waits for as long as it takes; the backend bounds the others.
+      defaultTimeoutMs: 0,
+      outboundListener: (message) => {
+        if (!("callAgentFunction" in message)) return;
+        const { functionCallId, callFunction } = message.callAgentFunction;
+        const call = async () => {
+          setCallsUnderWay((count) => count + 1);
+          const value = await answerFormCall(callFunction, onToolCallRef.current);
+          if (disposed) return;
+          processor.processMessages([
+            { version: A2UI_PROTOCOL_VERSION, agentFunctionResponse: { functionCallId, value } },
+          ] as Parameters<typeof processor.processMessages>[0]);
+          setCallsUnderWay((count) => count - 1);
+        };
+        if (onActionRef.current) void call();
+        else heldCalls.current.push(call);
+      },
+    });
     const actionSubs: { unsubscribe: () => void }[] = [];
     const created: SurfaceModel<ReactCatalogComponent>[] = [];
 
@@ -131,6 +164,9 @@ export function A2uiRenderer({
     sub.unsubscribe();
 
     return () => {
+      disposed = true;
+      heldCalls.current = [];
+      setCallsUnderWay(0);
       setSlots([]);
       setRejected(false);
       actionSubs.forEach((s) => {
@@ -139,23 +175,36 @@ export function A2uiRenderer({
     };
   }, [payload]);
 
+  const interactive = onAction !== undefined;
+  useEffect(() => {
+    if (!interactive) return;
+    for (const call of heldCalls.current.splice(0)) call();
+  }, [interactive]);
+
   if (rejected) return superseded ? null : <ErrorBanner error={t("a2ui.surfaceInvalid")} />;
   if (slots.length === 0) return null;
 
   return (
     <MarkdownContext.Provider value={renderMarkdown}>
       <SurfaceResolvedContext.Provider value={resolved}>
-        <div className="mt-1 space-y-2">
-          {slots.map(({ id, surface }) =>
-            surface ? (
-              <RenderGuard key={id} label="failed to render A2UI surface">
-                <A2uiSurface surface={surface} />
-              </RenderGuard>
-            ) : (
-              <ErrorBanner key={id} error={t("a2ui.surfaceTooLarge")} />
-            )
-          )}
-        </div>
+        <FormCallingContext.Provider value={callsUnderWay > 0}>
+          <div className="mt-1 space-y-2">
+            {slots.map(({ id, surface }) =>
+              surface ? (
+                <RenderGuard key={id} label="failed to render A2UI surface">
+                  <A2uiSurface surface={surface} />
+                </RenderGuard>
+              ) : (
+                <ErrorBanner key={id} error={t("a2ui.surfaceTooLarge")} />
+              )
+            )}
+            {callsUnderWay > 0 && (
+              <p role="status" className="text-xs text-on-surface-variant">
+                {t("a2ui.checking")}
+              </p>
+            )}
+          </div>
+        </FormCallingContext.Provider>
       </SurfaceResolvedContext.Provider>
     </MarkdownContext.Provider>
   );

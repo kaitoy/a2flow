@@ -222,6 +222,8 @@ A tool not marked this way is not allowed to ask. The admin form has no control 
 mark; it keeps whatever the design agent set. In a run's task timeline, the **Bound
 tools** dialog labels such a tool **Asks the initiator mid-call**.
 
+**Tools that forms may call.** A form can check a value or list the choices with a tool while a person fills it in ([Forms that check what you enter](./workflow-executions.md#forms-that-check-what-you-enter)). The arguments are whatever that person types, so open only tools that read. Tell the design agent, in the prompt when you generate the workflow or in its design session, what a form should look up; it marks the tool. A tool that asks the initiator questions cannot be marked. The admin form has no control for the mark; it keeps whatever the design agent set. The **Bound tools** dialog labels such a tool **Forms may call it while being filled in**.
+
 **Task titles.** Both of those lists show every record instead of paginating, which lets the **Depends on** column work as a cross-reference: each dependency is named by its title, and hovering that chip highlights the row it points at. The design agent is held to terse imperative titles — 2 to 4 words, 50 characters — so they read cleanly as chips; a longer one is refused with a note telling it to move the detail into the description. The limit binds the agent, not people: a title edited through the admin form may run to 200 characters, and one that overflows its chip is clipped and revealed on hover.
 
 ## Knowledge bases {#knowledge-bases}

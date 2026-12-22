@@ -43,7 +43,7 @@ from models.workflow_execution import WorkflowExecution
 from repositories.execution_session import SqlExecutionSessionRepository
 from repositories.input_request import SqlInputRequestRepository
 from services.session_runner import SessionRunner
-from tests._a2ui import form_call
+from tests._a2ui import form_call, form_turn
 from tests._engine import pg_url
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
@@ -65,16 +65,6 @@ DAN = {"X-User-Id": "dan", "X-User-Roles": ""}
 ERIN = {"X-User-Id": "erin", "X-User-Roles": ""}
 
 ANSWER = '{"status": "action", "values": {"code": "B-42"}}'
-
-
-def _form(call_id: str = "form-1", *, broken: bool = False) -> list[Any]:
-    """A turn that ends paused on a ``render_a2ui`` form."""
-    start, end = _finished()
-    return [
-        start,
-        *form_call(call_id, broken=broken),
-        end,
-    ]
 
 
 def _ctx(session_id: str, user_id: str = "owner", acting: str | None = None) -> Any:
@@ -148,7 +138,12 @@ async def _asked(env: Env, *scripts: list[Any], **ask: Any) -> dict[str, Any]:
     client, engine, runner, registry = env
     await _seed_people(engine)
     execution = await _execute(client)
-    agent = AskingAgent(execution, _form(), *scripts, **(ask or {"assignee": "dan"}))
+    agent = AskingAgent(
+        execution,
+        form_turn(form_call("form-1")),
+        *scripts,
+        **(ask or {"assignee": "dan"}),
+    )
     registry.get.return_value = agent
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
     assert "error" not in agent.result, agent.result
@@ -253,7 +248,7 @@ async def test_declining_tells_the_agent_why(runner_env: Env) -> None:
 async def test_an_ordinary_form_cannot_be_declined(runner_env: Env) -> None:
     client, _engine, runner, registry = runner_env
     execution = await _execute(client)
-    registry.get.return_value = ScriptedAgent(_form())
+    registry.get.return_value = ScriptedAgent(form_turn(form_call("form-1")))
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
 
     response = await client.post(
@@ -506,7 +501,10 @@ async def test_a_rewritten_form_is_the_one_paired_with_the_request(
     await _seed_people(engine)
     execution = await _execute(_client)
     registry.get.return_value = AskingAgent(
-        execution, _form("broken", broken=True), _form("form-2"), assignee="dan"
+        execution,
+        form_turn(form_call("broken", broken=True)),
+        form_turn(form_call("form-2")),
+        assignee="dan",
     )
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
 
@@ -523,7 +521,9 @@ async def test_a_request_without_a_form_is_cancelled(runner_env: Env) -> None:
     client, engine, runner, registry = runner_env
     await _seed_people(engine)
     execution = await _execute(client)
-    agent = AskingAgent(execution, _finished(), _form("form-2"), assignee="dan")
+    agent = AskingAgent(
+        execution, _finished(), form_turn(form_call("form-2")), assignee="dan"
+    )
     registry.get.return_value = agent
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
 
@@ -556,7 +556,10 @@ async def test_a_failed_turn_cancels_its_request(runner_env: Env) -> None:
     client, engine, runner, registry = runner_env
     await _seed_people(engine)
     execution = await _execute(client)
-    failing = [*_form()[:-1], RunErrorEvent(type=EventType.RUN_ERROR, message="boom")]
+    failing = [
+        *form_turn(form_call("form-1"))[:-1],
+        RunErrorEvent(type=EventType.RUN_ERROR, message="boom"),
+    ]
     registry.get.return_value = AskingAgent(execution, failing, assignee="dan")
     await runner.run_turn(execution["sessionId"], DEFAULT_TEST_TENANT_ID)
 

@@ -415,8 +415,29 @@ async def test_register_with_tools_binds_them(engine: AsyncEngine) -> None:
             "tool_name": "search",
             "requires_input_approval": True,
             "elicits": False,
+            "callable_from_forms": False,
         }
     ]
+
+
+async def test_a_tool_can_be_opened_to_forms_unless_it_asks_questions(
+    engine: AsyncEngine,
+) -> None:
+    await _seed_design_session(engine)
+    server_id = await _seed_mcp_server(engine)
+    binding: dict[str, Any] = {
+        "server_id": server_id,
+        "tool_name": "find",
+        "callable_from_forms": True,
+    }
+
+    created = await create_task_template("Ask", _ctx(), tool_bindings=[binding])
+    refused = await create_task_template(
+        "Ask", _ctx(), tool_bindings=[{**binding, "elicits": True}]
+    )
+
+    assert created["tool_bindings"][0]["callable_from_forms"] is True
+    assert "error" in refused
 
 
 async def test_register_with_malformed_tools_errors(engine: AsyncEngine) -> None:
@@ -463,6 +484,7 @@ async def test_update_replaces_tool_bindings(engine: AsyncEngine) -> None:
             "tool_name": "fetch",
             "requires_input_approval": True,
             "elicits": False,
+            "callable_from_forms": False,
         }
     ]
 
@@ -797,12 +819,14 @@ async def test_register_can_exempt_a_tool_from_input_approval(
             "tool_name": "launch",
             "requires_input_approval": True,
             "elicits": True,
+            "callable_from_forms": False,
         },
         {
             "server_id": server_id,
             "tool_name": "list_instances",
             "requires_input_approval": False,
             "elicits": False,
+            "callable_from_forms": False,
         },
     ]
 

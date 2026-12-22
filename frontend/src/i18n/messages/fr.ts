@@ -3,7 +3,12 @@ import type { Messages } from "./en";
 
 /** fr messages by key. */
 export const fr = {
+  "a2ui.checking": "Vérification...",
+  "a2ui.couldNotCheck": "La vérification n'a pas pu être faite. Vous pouvez tout de même envoyer.",
+  "a2ui.couldNotLoadOptions": "Les options n'ont pas pu être chargées. Saisissez la valeur.",
   "a2ui.filterOptions": "Filtrer les options...",
+  "a2ui.loadingOptions": "Chargement des options...",
+  "a2ui.noOptions": "Il n'y a rien à choisir.",
   "a2ui.surfaceInvalid":
     "Cette surface interactive n'a pas pu être affichée, car elle n'est pas valide. Demandez à l'agent de réessayer.",
   "a2ui.surfaceTooLarge":
@@ -412,6 +417,7 @@ export const fr = {
   "app.boundToolsCount": { one: "{count} outil lié", other: "{count} outils liés" },
   "app.branchValue": "Branche {value}",
   "app.byDecidername": "par {deciderName}",
+  "app.calledFromForms": "Les formulaires peuvent l'appeler pendant la saisie",
   "app.cancelling": "Annulation…",
   "app.chatActions": "Actions de discussion",
   "app.chatActionsMenu": "Menu des actions de discussion",

@@ -177,13 +177,7 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
             self._db.add(WorkflowTaskDependency(task_id=task.id, depends_on_id=dep_id))
         for binding in bindings:
             self._db.add(
-                WorkflowTaskToolBinding(
-                    task_id=task.id,
-                    mcp_server_id=binding.mcp_server_id,
-                    tool_name=binding.tool_name,
-                    requires_input_approval=binding.requires_input_approval,
-                    elicits=binding.elicits,
-                )
+                WorkflowTaskToolBinding(task_id=task.id, **binding.model_dump())
             )
         await commit_or_translate_user_fk(self._db, user_id=user_id)
         await self._db.refresh(task)
@@ -267,12 +261,7 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
         result = await self._db.exec(stmt)
         return _sorted_bindings(
             [
-                ToolBinding(
-                    mcp_server_id=row.mcp_server_id,
-                    tool_name=row.tool_name,
-                    requires_input_approval=row.requires_input_approval,
-                    elicits=row.elicits,
-                )
+                ToolBinding.model_validate(row, from_attributes=True)
                 for row in result.all()
             ]
         )
@@ -290,12 +279,7 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
         result = await self._db.exec(stmt)
         for row in result.all():
             out.setdefault(row.task_id, []).append(
-                ToolBinding(
-                    mcp_server_id=row.mcp_server_id,
-                    tool_name=row.tool_name,
-                    requires_input_approval=row.requires_input_approval,
-                    elicits=row.elicits,
-                )
+                ToolBinding.model_validate(row, from_attributes=True)
             )
         return {tid: _sorted_bindings(bindings) for tid, bindings in out.items()}
 
@@ -426,7 +410,7 @@ def _dedupe_bindings(bindings: Iterable[ToolBinding]) -> list[ToolBinding]:
     resolving it towards the stricter reading is what keeps the mistake from
     quietly widening what a run may call without an approver's say. ``elicits``
     likewise survives if either copy sets it, so the task still waits for its
-    initiator.
+    initiator, and ``callable_from_forms`` only if both do.
 
     Args:
         bindings: The bindings to deduplicate.
@@ -443,6 +427,8 @@ def _dedupe_bindings(bindings: Iterable[ToolBinding]) -> list[ToolBinding]:
                 "requires_input_approval": kept.requires_input_approval
                 or binding.requires_input_approval,
                 "elicits": kept.elicits or binding.elicits,
+                "callable_from_forms": kept.callable_from_forms
+                and binding.callable_from_forms,
             }
         )
     return list(seen.values())

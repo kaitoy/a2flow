@@ -153,6 +153,19 @@ Les formulaires affichés par l'agent sont à remplir par l'initiateur. Lorsqu'u
 
 La réponse reste dans la discussion. Contrairement aux [approbations](./approvals.md#browsing-approvals), les demandes de saisie n'ont pas de liste à part.
 
+### Formulaires qui vérifient votre saisie {#forms-that-check-what-you-enter}
+
+Un formulaire peut vérifier une valeur avant l'envoi et rechercher des informations pendant que vous le remplissez, sans message à l'agent.
+
+| | |
+|---|---|
+| **Une valeur enfreint une règle** | Un message sous le champ indique ce qui ne va pas |
+| **Un outil vérifie la valeur** | Dès que vous marquez une pause ou quittez le champ, le formulaire affiche **Vérification...** et ses boutons attendent le résultat |
+| **Un choix dépend d'un autre champ** | Les options sont rechargées quand ce champ change. Un choix qui n'y figure plus est effacé |
+| **L'outil ne répond pas** | Le formulaire le signale et vous laisse continuer. Si les options ne peuvent pas être chargées, vous pouvez saisir la valeur ; si plusieurs choix sont possibles, appuyez sur Entrée après chacune |
+
+Seul un outil que la conception du workflow [ouvre aux formulaires](./workflows.md#adjusting-the-task-templates) peut servir ainsi, et seulement à la personne qui peut envoyer le formulaire. Chaque recherche est un véritable appel d'outil : elle est soumise à l'approbation de la tâche et figure dans [Appels d'outils](./audit-logs.md).
+
 ### Confirmations d'un serveur MCP {#mcp-server-confirmations}
 
 Certains serveurs MCP s'arrêtent au milieu d'un appel d'outil pour demander quelque chose à une personne avant de continuer : Azure MCP Server, par exemple, demande un consentement avant chaque opération sur un secret Key Vault. Un tel outil est marqué comme **interrogeant l'initiateur** dans la conception du workflow : indiquez à l'agent de conception quel outil de quelle tâche pose des questions, lors de la génération du workflow ou dans sa session de conception. Un outil non marqué n'est pas autorisé à poser des questions, et son appel échoue au lieu d'attendre.

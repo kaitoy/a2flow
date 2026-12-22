@@ -5,22 +5,22 @@
  * not load the A2UI renderer stack.
  */
 import { MessageProcessor } from "@a2ui/web_core";
-import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 import { buildSurfaceOperations } from "./a2uiAction";
+import { formCatalog } from "./formCatalog";
 
 /**
  * Find out why the renderer would reject the form a `render_a2ui` call describes.
  *
  * `A2UIMiddleware` validates a form more loosely than the processor that draws it: it
- * checks neither the syntax of component ids nor most property values. The basic catalog
- * stands in for the app's `tailwindCatalog`, whose components reuse its schemas.
+ * checks neither the syntax of component ids nor most property values. The catalog
+ * the agent is offered stands in for the app's `tailwindCatalog`, whose components reuse its schemas.
  *
  * @param toolArguments - The call's arguments, as the JSON the agent wrote.
  * @returns The processor's error message, or `null` when it accepts the form.
  */
 export function getFormRejection(toolArguments: string): string | null {
   try {
-    const processor = new MessageProcessor([basicCatalog]);
+    const processor = new MessageProcessor([formCatalog]);
     const operations = buildSurfaceOperations(JSON.parse(toolArguments));
     processor.processMessages(operations as Parameters<typeof processor.processMessages>[0]);
     return null;

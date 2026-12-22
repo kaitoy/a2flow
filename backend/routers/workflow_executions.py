@@ -46,12 +46,14 @@ from dependencies.service import (
     WorkflowExecutionServiceDep,
 )
 from infrastructure import database
+from infrastructure.form_calls import call_tool_for_form
 from models.execution_session import (
     ConsultationCreate,
     ExecutionSession,
     SessionHistory,
     SessionInputCreate,
 )
+from models.form_call import FormCallCreate, FormCallResult
 from models.input_request import InputRequest
 from models.mcp_elicitation import MCPElicitation, MCPElicitationAnswer
 from models.mcp_tool_invocation import MCPToolInvocation
@@ -477,6 +479,46 @@ async def send_workflow_session_input(
     """
     session = await service.send_input(execution_id, session_id, data, caller=caller)
     return ApiResponse(meta=meta, data=session)
+
+
+@router.post(
+    "/{execution_id}/sessions/{session_id}/form-calls",
+    response_model=ApiResponse[FormCallResult],
+)
+async def call_tool_from_form(
+    execution_id: str,
+    session_id: str,
+    data: FormCallCreate,
+    service: WorkflowExecutionServiceDep,
+    caller: CurrentUserDep,
+    db: DBSessionDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[FormCallResult]:
+    """Call a task's MCP tool for a form the caller is filling in.
+
+    Checks a value or lists the choices without running the agent. Open only to
+    whoever may submit the form, while the session waits on it, and only for a
+    tool a task in progress binds with ``callableFromForms``. A tool that fails
+    or takes too long is not an error: the result says ``available: false``.
+
+    403 when the form is not the caller's, 409 ``SESSION_RUN_IN_PROGRESS`` until
+    the turn that drew it has ended, and 422 ``INVALID_SESSION_INPUT`` for a form
+    that is no longer open or a tool forms may not call.
+    """
+    caller_id = caller.id
+    tenant_id = await service.authorize_form_call(
+        execution_id, session_id, data.tool_call_id, caller=caller
+    )
+    # The tool may take seconds, which must not pin a pooled connection.
+    await db.close()
+    result = await call_tool_for_form(
+        data,
+        execution_id=execution_id,
+        tenant_id=tenant_id,
+        session_id=session_id,
+        user_id=caller_id,
+    )
+    return ApiResponse(meta=meta, data=result)
 
 
 @router.post(

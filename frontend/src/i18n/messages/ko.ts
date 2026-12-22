@@ -3,7 +3,12 @@ import type { Messages } from "./en";
 
 /** ko messages by key. */
 export const ko = {
+  "a2ui.checking": "확인하는 중...",
+  "a2ui.couldNotCheck": "확인할 수 없었습니다. 그대로 제출할 수 있습니다.",
+  "a2ui.couldNotLoadOptions": "옵션을 불러올 수 없습니다. 값을 직접 입력하세요.",
   "a2ui.filterOptions": "옵션 필터링...",
+  "a2ui.loadingOptions": "옵션을 불러오는 중...",
+  "a2ui.noOptions": "선택할 항목이 없습니다.",
   "a2ui.surfaceInvalid":
     "이 대화형 화면 요소는 내용이 올바르지 않아 표시할 수 없습니다. 에이전트에게 다시 만들어 달라고 요청하세요.",
   "a2ui.surfaceTooLarge":
@@ -397,6 +402,7 @@ export const ko = {
   "app.boundToolsCount": { other: "연결된 도구 {count}개" },
   "app.branchValue": "분기 {value}",
   "app.byDecidername": "{deciderName} 님이",
+  "app.calledFromForms": "양식을 작성하는 동안 호출됩니다",
   "app.cancelling": "취소하는 중…",
   "app.chatActions": "채팅 작업",
   "app.chatActionsMenu": "채팅 작업 메뉴",

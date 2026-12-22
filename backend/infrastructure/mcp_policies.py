@@ -34,7 +34,7 @@ from infrastructure.mcp_gateway import (
 )
 from models.approval import Approval, ApprovalStatus, ApprovedCall
 from models.workflow_execution import WorkflowExecution
-from models.workflow_task import WorkflowTaskRead, WorkflowTaskStatus
+from models.workflow_task import ToolBinding, WorkflowTaskRead, WorkflowTaskStatus
 from repositories.mcp_server import SqlMCPServerRepository
 from repositories.mcp_tool_certificate import SqlMcpToolCertificateRepository
 from repositories.query import FilterSpec
@@ -111,6 +111,36 @@ async def _in_progress_tasks(
         filters=[FilterSpec("status", "eq", WorkflowTaskStatus.in_progress)],
     )
     return [t for t in tasks if (t.session_id or main_session_id) == session_id]
+
+
+async def in_progress_bindings(
+    db: AsyncSession,
+    execution_id: str,
+    tenant_id: str,
+    session_id: str,
+    server_id: str,
+    tool_name: str,
+) -> list[ToolBinding]:
+    """Return how the calling session's current work binds one tool.
+
+    Args:
+        db: An open database session.
+        execution_id: The WorkflowExecution driving the run.
+        tenant_id: Tenant the run belongs to.
+        session_id: The ADK session making the call.
+        server_id: The registered MCP server.
+        tool_name: The tool on that server.
+
+    Returns:
+        The tool's binding on each of the session's ``in_progress`` tasks that
+        has one (see :func:`_in_progress_tasks`).
+    """
+    return [
+        binding
+        for task in await _in_progress_tasks(db, execution_id, tenant_id, session_id)
+        for binding in task.tool_bindings
+        if binding.mcp_server_id == server_id and binding.tool_name == tool_name
+    ]
 
 
 class InProgressToolBindingPolicy:

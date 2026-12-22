@@ -14,15 +14,18 @@ from functools import lru_cache
 from typing import Any
 
 from a2ui.core import A2uiError
-from a2ui.core.basic_catalog import BasicCatalog
 from a2ui.core.catalog import Catalog, CatalogApi
 from a2ui.core.processing import MessageProcessor
 from a2ui.core.processing.message_processor import MessageProcessorOptions
 from a2ui.core.validation import ValidationConfig
 
 from infrastructure.client_tools import a2ui_context
+from models.form_call import FormFunction
 
 logger = logging.getLogger(__name__)
+
+#: The functions whose ``arguments`` go to an MCP tool.
+_TOOL_FUNCTIONS = [f.value for f in FormFunction]
 
 #: ``code`` of the tool result that tells the agent its form could not be drawn,
 #: as ``@ag-ui/a2ui-middleware`` and ``frontend/src/lib/api.ts`` write it.
@@ -32,6 +35,9 @@ RENDER_FAILED_CODE = "a2ui_render_failed"
 #: in ``frontend/src/lib/a2uiCatalogId.ts``.
 _PROTOCOL_VERSION = "1.0"
 
+#: Component properties the browser takes with an ``@``, a2ui-core only without.
+_BARE_NAMES = {"@checks": "checks", "@accessibility": "accessibility"}
+
 #: Strict, except that a component nothing refers to is simply not drawn.
 _OPTIONS = MessageProcessorOptions(
     validation_config=ValidationConfig(allow_orphan_components=True)
@@ -39,16 +45,21 @@ _OPTIONS = MessageProcessorOptions(
 
 
 @lru_cache(maxsize=1)
-def _catalogs() -> tuple[CatalogApi, ...]:
-    """Return the catalogs a form must satisfy, built once per process.
+def _catalog() -> CatalogApi:
+    """Return the catalog a form must satisfy, built once per process.
 
-    Neither catches everything the browser does. The document offered to the
-    agent knows which properties are required, but tolerates unknown ones; the
-    library's own catalog is the other way round.
+    It is the one offered to the agent, made as strict as the browser: that
+    document tolerates properties it does not define. Closing a component takes
+    naming the properties every component has, which it otherwise leaves out.
     """
     # The catalog comes first in the contract, and the usage guide after it.
     offered = json.loads(a2ui_context()[0].value)
-    return Catalog.from_json(offered), BasicCatalog(_PROTOCOL_VERSION)
+    for component in offered["components"].values():
+        component["unevaluatedProperties"] = False
+        component.setdefault("allOf", []).append(
+            {"$ref": "common_types.json#/$defs/ComponentCommon"}
+        )
+    return Catalog.from_json(offered)
 
 
 def form_rejection(arguments: str) -> str | None:
@@ -75,10 +86,10 @@ def form_rejection(arguments: str) -> str | None:
             '{"path": "/name"} is not a binding.'
         )
     try:
-        for catalog in _catalogs():
-            MessageProcessor([catalog], options=_OPTIONS).process_messages(
-                _operations(surface_id, catalog.id, components, args.get("data"))
-            )
+        catalog = _catalog()
+        MessageProcessor([catalog], options=_OPTIONS).process_messages(
+            _operations(surface_id, catalog.id, components, args.get("data"))
+        )
     except A2uiError as exc:
         return str(exc)
     except Exception:
@@ -91,10 +102,8 @@ def _operations(
 ) -> list[dict[str, Any]]:
     """Build the operations the browser builds from the call's arguments."""
     if isinstance(components, list):
-        # The browser takes an input's checks as ``@checks``, a2ui-core only as
-        # ``checks``.
         components = [
-            {("checks" if k == "@checks" else k): v for k, v in c.items()}
+            {_BARE_NAMES.get(k, k): v for k, v in c.items()}
             if isinstance(c, dict)
             else c
             for c in components
@@ -112,7 +121,8 @@ def _has_legacy_binding(components: Any) -> bool:
     """Whether any value is an A2UI v0.9 data binding, ``{"path": "/name"}``.
 
     The browser's middleware refuses those, while a2ui-core reads one inside a
-    button's ``context`` as a plain object.
+    button's ``context`` as a plain object. The arguments of a tool a form calls
+    are the tool's own, so a ``path`` there is a plain value.
     """
     stack = [components]
     while stack:
@@ -120,6 +130,10 @@ def _has_legacy_binding(components: Any) -> bool:
         if isinstance(value, dict):
             if value.keys() == {"path"} and isinstance(value["path"], str):
                 return True
+            args = value.get("args")
+            if value.get("@call") in _TOOL_FUNCTIONS and isinstance(args, dict):
+                stack.extend(v for k, v in args.items() if k != "arguments")
+                continue
             stack.extend(value.values())
         elif isinstance(value, list):
             stack.extend(value)

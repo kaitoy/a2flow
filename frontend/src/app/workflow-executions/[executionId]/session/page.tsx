@@ -46,6 +46,7 @@ import {
   type WorkflowExecution,
 } from "@/lib/api";
 import { isApproverOf } from "@/lib/approval";
+import { createFormToolCaller, FormToolContext } from "@/lib/formCalls";
 import { isAddressedTo } from "@/lib/input-request";
 import { hasRole, Role } from "@/lib/roles";
 import { clearError } from "@/store/chatSlice";
@@ -179,6 +180,10 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
     tasks,
     forbidden: chatForbidden,
   } = useExecutionSessionChat(execution.id, selected, execution.initiatorId);
+  const callTool = useMemo(
+    () => createFormToolCaller(execution.id, selected),
+    [execution.id, selected]
+  );
   // A turn starting or ending changes what the sessions wait on: read it then,
   // rather than on the next poll, so a form is never offered to the wrong person.
   useEffect(() => {
@@ -388,23 +393,25 @@ function WorkflowSessionView({ execution }: { execution: WorkflowExecution }) {
           </div>
         )}
 
-        <MessageList
-          messages={messages}
-          isStreaming={isStreaming}
-          isRunning={isRunning}
-          renderAvatar={renderAvatar}
-          isOwnMessage={isOwnMessage}
-          messageTasks={messageTasks}
-          tasksById={tasksById}
-          taskIndexById={taskIndexById}
-          highlightedTaskId={highlightedTaskId}
-          onVisibleTaskChange={setScrolledTaskId}
-          onHoverTask={setHoveredTaskId}
-          onAction={sendA2uiAction}
-          pendingRenderCalls={pendingRenderCalls}
-          surfaceLockedNote={canActOnSurfaces ? undefined : waitingNote}
-          canEditFiles={canDrive}
-        />
+        <FormToolContext.Provider value={callTool}>
+          <MessageList
+            messages={messages}
+            isStreaming={isStreaming}
+            isRunning={isRunning}
+            renderAvatar={renderAvatar}
+            isOwnMessage={isOwnMessage}
+            messageTasks={messageTasks}
+            tasksById={tasksById}
+            taskIndexById={taskIndexById}
+            highlightedTaskId={highlightedTaskId}
+            onVisibleTaskChange={setScrolledTaskId}
+            onHoverTask={setHoveredTaskId}
+            onAction={sendA2uiAction}
+            pendingRenderCalls={pendingRenderCalls}
+            surfaceLockedNote={canActOnSurfaces ? undefined : waitingNote}
+            canEditFiles={canDrive}
+          />
+        </FormToolContext.Provider>
         {waitingForInitiator && !isRunning && (
           <InitiatorResumeNotice
             taskTitle={tasksById.get(waitingForInitiator.initiatorTaskId ?? "")?.title ?? null}

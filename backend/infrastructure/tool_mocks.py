@@ -35,6 +35,10 @@ called that tool: the counter lives on the run
 (:meth:`repositories.workflow_execution.SqlWorkflowExecutionRepository.next_tool_mock_ordinal`)
 so it survives the many HTTP requests and possible replicas one agent run spans.
 Past the end of the list the last response repeats.
+
+**A form's own calls do not count.** A form repeats its checks as a person types
+and for every component that carries one, so each gets the response the agent's
+next call would, and leaves it for that call.
 """
 
 import logging
@@ -43,7 +47,7 @@ from typing import Any
 from mcp import types
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from infrastructure.mcp_gateway import MOCKED_META_KEY, McpCallContext
+from infrastructure.mcp_gateway import MOCKED_META_KEY, McpCallContext, PrincipalKind
 from models.mcp_tool_mock import MCPToolMock, MockResponse, MockResponseKind
 from repositories.workflow_execution import SqlWorkflowExecutionRepository
 
@@ -117,11 +121,13 @@ async def resolve_mock(
     tenant_id: str,
     server_id: str | None,
     tool_name: str,
+    advance: bool = True,
 ) -> MockResponse | None:
     """Return the mocked response for this call, or ``None`` to call for real.
 
     Advances the run's call counter for the tool as a side effect, so two calls
-    to the same mocked tool receive successive responses.
+    to the same mocked tool receive successive responses, unless ``advance`` is
+    off.
 
     An unusable snapshot -- no responses, or an entry that no longer parses --
     yields an ``error`` response rather than ``None``. Returning ``None`` would
@@ -134,6 +140,7 @@ async def resolve_mock(
         tenant_id: Tenant the run belongs to.
         server_id: The registered MCP server, or ``None`` for a built-in tool.
         tool_name: The tool being called.
+        advance: Whether this call uses its response up.
 
     Returns:
         The response to return in place of calling the tool, or ``None`` when
@@ -160,8 +167,11 @@ async def resolve_mock(
             kind=MockResponseKind.error,
             value="this tool is mocked for the current run, but the mock defines no response",
         )
-    ordinal = await repo.next_tool_mock_ordinal(
-        execution_id, mock_key(server_id, tool_name)
+    key = mock_key(server_id, tool_name)
+    ordinal = (
+        await repo.next_tool_mock_ordinal(execution_id, key)
+        if advance
+        else execution.tool_mock_calls.get(key, 0) + 1
     )
     entry = raw[min(ordinal, len(raw)) - 1]
     try:
@@ -265,6 +275,7 @@ class WorkflowExecutionToolStub:
             tenant_id=ctx.identity.tenant_id,
             server_id=ctx.server_id,
             tool_name=ctx.tool_name or "",
+            advance=ctx.principal.kind is not PrincipalKind.form,
         )
         if response is None:
             logger.warning(

@@ -24,7 +24,9 @@ approval, then a task that calls one MCP tool:
   writes, so the run's agent finds it too. With ``"fail": true`` the design
   turn ends without registering anything, so the generation fails. With
   ``"ask"``, a user group, the first task asks that group for a note
-  before it asks for approval; a refusal ends the run with the reason.
+  before it asks for approval; a refusal ends the run with the reason. With
+  ``"check": true`` it asks the initiator for a host name instead, on a form
+  that checks it with the server's ``find_hosts`` tool.
 
 The script is stateless: each call reads which agent is asking from the tools
 it was given, and how far it has got from the function responses already in the
@@ -71,6 +73,7 @@ class Plan:
         summary: What the summarizer answers with.
         fail: Whether the design turn should end without registering templates.
         ask: The user group asked for input first, or empty to ask nobody.
+        check: Whether the initiator is asked for a host name a tool checks.
         declare_arguments: Whether the approval names the tool's arguments. The
             demo's mocked approval is recorded nowhere, so it declares none.
     """
@@ -84,6 +87,7 @@ class Plan:
     summary: str
     fail: bool = False
     ask: str = ""
+    check: bool = False
     declare_arguments: bool = True
 
 
@@ -118,6 +122,7 @@ def _scenario_plan(marker: str) -> Plan:
         summary=f"Request approval, then echo the text. [e2e:{marker}]",
         fail=bool(scenario.get("fail")),
         ask=scenario.get("ask", ""),
+        check=bool(scenario.get("check")),
     )
 
 
@@ -166,7 +171,20 @@ def _design_step(responses: list[tuple[str, dict[str, Any]]], plan: Plan) -> typ
             "register_task_templates",
             {
                 "tasks": [
-                    {"key": "approve", "title": APPROVE_TITLE},
+                    {
+                        "key": "approve",
+                        "title": APPROVE_TITLE,
+                        "tools": [
+                            {
+                                "server_id": plan.server_id,
+                                "tool_name": "find_hosts",
+                                "requires_input_approval": False,
+                                "callable_from_forms": True,
+                            }
+                        ]
+                        if plan.check
+                        else [],
+                    },
                     {
                         "key": "tool",
                         "title": plan.tool_title,
@@ -181,43 +199,78 @@ def _design_step(responses: list[tuple[str, dict[str, Any]]], plan: Plan) -> typ
     return _text("Registered the task templates.")
 
 
+def _form(
+    surface_id: str,
+    field: str,
+    label: str,
+    submit_label: str,
+    **checked: Any,
+) -> types.Part:
+    """Draw a form of one text field and a submit button.
+
+    Args:
+        surface_id: The form's surface.
+        field: The field's id, and its key in the answer.
+        label: The field's label.
+        submit_label: The button's text.
+        **checked: Properties added to both, such as ``@checks``.
+
+    Returns:
+        The ``render_a2ui`` call.
+    """
+    return _call(
+        "render_a2ui",
+        {
+            "surfaceId": surface_id,
+            "components": [
+                {"id": "root", "component": "Column", "children": [field, "submit"]},
+                {
+                    "id": field,
+                    "component": "TextField",
+                    "label": label,
+                    "value": {"@path": f"/{field}"},
+                    **checked,
+                },
+                {
+                    "id": "submit",
+                    "component": "Button",
+                    "child": "submit_label",
+                    "variant": "primary",
+                    "action": {"event": {"name": "submit", "context": {}}},
+                    **checked,
+                },
+                {"id": "submit_label", "component": "Text", "text": submit_label},
+            ],
+            "data": {field: ""},
+        },
+    )
+
+
 def _ask_steps(group_id: str) -> list[types.Part]:
     """Ask a user group for a note: the request, then the form it is answered on."""
     return [
         _call("request_input", {"title": ASK_TITLE, "assignee_group_id": group_id}),
-        _call(
-            "render_a2ui",
-            {
-                "surfaceId": "ask",
-                "components": [
-                    {
-                        "id": "root",
-                        "component": "Column",
-                        "children": ["note", "submit"],
-                    },
-                    {
-                        "id": "note",
-                        "component": "TextField",
-                        "label": "Note",
-                        "value": {"@path": "/note"},
-                    },
-                    {
-                        "id": "submit",
-                        "component": "Button",
-                        "child": "submit_label",
-                        "variant": "primary",
-                        "action": {"event": {"name": "submit", "context": {}}},
-                    },
-                    {
-                        "id": "submit_label",
-                        "component": "Text",
-                        "text": "Submit note",
-                    },
-                ],
-                "data": {"note": ""},
-            },
-        ),
+        _form("ask", "note", "Note", "Submit note"),
     ]
+
+
+def _check_step(server_id: str) -> types.Part:
+    """Ask the initiator for a host name that ``find_hosts`` must not know."""
+    checks = [
+        {
+            "condition": {
+                "@call": "checkWithTool",
+                "args": {
+                    "serverId": server_id,
+                    "toolName": "find_hosts",
+                    "arguments": {"name": {"@path": "/host"}},
+                    "validWhen": "falsy",
+                },
+            },
+            "message": "This host name is taken",
+        }
+    ]
+    return _form("check", "host", "Host name", "Submit", **{"@checks": checks})
 
 
 def _execution_step(
@@ -249,6 +302,7 @@ def _execution_step(
     script = [
         _call("update_workflow_task", {"task_id": approve, "status": "in_progress"}),
         *(_ask_steps(plan.ask) if plan.ask else []),
+        *([_check_step(plan.server_id)] if plan.check else []),
         _call(
             "request_approval",
             {

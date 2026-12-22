@@ -42,6 +42,8 @@ Tous les outils n'indiquent pas ce qu'ils renvoient. Lorsque c'est le cas, le pa
 
 La première réponse répond au premier appel de l'exécution à cet outil, la deuxième au deuxième, et ainsi de suite. Une fois la liste épuisée, la dernière réponse se répète : une seule réponse se comporte donc comme une constante. C'est ce qui permet à un même simulacre d'exprimer un *scénario* plutôt qu'une valeur fixe : approuver la première demande, rejeter la deuxième et voir comment le workflow gère les deux.
 
+Les recherches qu'un [formulaire effectue de lui-même](./workflow-executions.md#forms-that-check-what-you-enter) ne consomment aucune réponse. Chacune reçoit celle que recevrait le prochain appel de l'agent.
+
 | Type | Signification |
 |---|---|
 | Structuré (objet JSON) | Un objet JSON placé dans le contenu structuré du résultat — pour un outil dont l'appelant lit des champs du résultat |

@@ -2,7 +2,7 @@
 
 import { A2UI_OPERATIONS_KEY, A2UIActivityType, type A2UIUserAction } from "@ag-ui/a2ui-middleware";
 import type { ActivityMessage } from "@ag-ui/core";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useContext, useMemo } from "react";
 import { useT } from "@/i18n/provider";
 import {
   mergeRecoveredValuesIntoPayload,
@@ -18,6 +18,7 @@ import {
   type ToolCallActivityContent,
 } from "@/lib/agentActivity";
 import { APPROVAL_ACTIVITY_TYPE } from "@/lib/approvalTool";
+import { FormToolContext } from "@/lib/formCalls";
 import { parseSessionFileResult, SESSION_FILE_ACTIVITY_TYPE } from "@/lib/sessionFileTool";
 import { A2uiRenderer } from "./A2uiRenderer";
 import { ApprovalControls } from "./ApprovalControls";
@@ -101,6 +102,7 @@ export function ActivityMessageBubble({
   canEditFiles?: boolean;
 }) {
   const t = useT();
+  const callTool = useContext(FormToolContext);
   // A2UI branch data, computed unconditionally (hooks can't follow the early
   // returns below) but only meaningful when activityType === A2UIActivityType.
   const payload = message.content[A2UI_OPERATIONS_KEY];
@@ -160,6 +162,11 @@ export function ActivityMessageBubble({
           <A2uiRenderer
             payload={displayPayload}
             onAction={interactive ? onAction : undefined}
+            onToolCall={
+              interactive && callTool && typeof sourceToolCallId === "string"
+                ? (call) => callTool(sourceToolCallId, call)
+                : undefined
+            }
             resolved={!interactive}
             superseded={
               typeof sourceToolCallId === "string" && supersededCallIds?.has(sourceToolCallId)

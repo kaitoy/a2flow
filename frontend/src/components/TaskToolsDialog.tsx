@@ -29,7 +29,7 @@ export interface TaskToolsDialogProps {
  * such: it is one of the things about a binding that a reader cannot infer from
  * the tool's name, and it changes what an approval covering the task bounds.
  * So is a tool that asks the run's initiator questions mid-call, which makes
- * its task wait for the initiator to resume it.
+ * its task wait for the initiator to resume it, and a tool the task's forms may call.
  */
 export function TaskToolsDialog({
   task,
@@ -113,6 +113,11 @@ export function TaskToolsDialog({
                       {binding.elicits && (
                         <p className="mt-0.5 text-xs text-on-surface-variant">
                           {t("app.asksTheInitiatorMidCall")}
+                        </p>
+                      )}
+                      {binding.callableFromForms && (
+                        <p className="mt-0.5 text-xs text-on-surface-variant">
+                          {t("app.calledFromForms")}
                         </p>
                       )}
                     </li>

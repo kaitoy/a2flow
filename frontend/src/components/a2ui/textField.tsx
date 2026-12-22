@@ -3,7 +3,9 @@ import { TextFieldApi } from "@a2ui/web_core/catalogs/basic/v1";
 import { useId } from "react";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
+import { FieldMessages } from "./fieldMessages";
 import { useSurfaceResolved } from "./surfaceResolvedContext";
+import { useDeferredText } from "./useDeferredText";
 
 /** A bound value as display text: strings and numbers as-is, anything else as empty. */
 function asText(v: unknown): string {
@@ -14,6 +16,8 @@ function asText(v: unknown): string {
  * A2UI TextField implementation that renders a single-line Input or multi-line Textarea
  * based on variant. Disabled when the surface is already resolved (see
  * {@link useSurfaceResolved}), so an already-answered surface can never be edited or resubmitted.
+ *
+ * What the user types reaches the data model as {@link useDeferredText} describes.
  */
 export const customTextField = createComponentImplementation(TextFieldApi, ({ props }) => {
   const id = useId();
@@ -21,11 +25,10 @@ export const customTextField = createComponentImplementation(TextFieldApi, ({ pr
   const isLong = props.variant === "longText";
   const type =
     props.variant === "number" ? "number" : props.variant === "obscured" ? "password" : "text";
-  const hasError = props.validationErrors && props.validationErrors.length > 0;
   // All three can be bound to an arbitrary data-model value the agent wrote, and an
   // object here would throw while rendering, so only strings and numbers survive.
   const label = asText(props.label);
-  const value = asText(props.value);
+  const text = useDeferredText(asText(props.value), (value) => props.setValue?.(value));
   const placeholder = asText(props.placeholder) || undefined;
 
   return (
@@ -40,23 +43,21 @@ export const customTextField = createComponentImplementation(TextFieldApi, ({ pr
           data-testid="a2ui-text-field"
           id={id}
           rows={4}
-          value={value}
+          {...text}
           placeholder={placeholder}
           disabled={resolved}
-          onChange={(e) => props.setValue?.(e.target.value)}
         />
       ) : (
         <Input
           data-testid="a2ui-text-field"
           id={id}
           type={type}
-          value={value}
+          {...text}
           placeholder={placeholder}
           disabled={resolved}
-          onChange={(e) => props.setValue?.(e.target.value)}
         />
       )}
-      {hasError && <span className="text-xs text-error">{props.validationErrors?.[0]}</span>}
+      <FieldMessages errors={props.validationErrors} results={props.validationResults} />
     </div>
   );
 });

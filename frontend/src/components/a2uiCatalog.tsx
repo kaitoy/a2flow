@@ -5,9 +5,10 @@
  * remaining components as custom elements.
  */
 import type { ReactCatalogComponent } from "@a2ui/react";
-import { Catalog } from "@a2ui/web_core";
-import { BASIC_FUNCTIONS, basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
+import { Catalog, type FunctionApi } from "@a2ui/web_core";
+import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 import { A2UI_CATALOG_ID } from "@/lib/a2uiCatalogId";
+import { FORM_CATALOG_FUNCTIONS } from "@/lib/formCatalog";
 import { customButton } from "./a2ui/button";
 import { customCard } from "./a2ui/card";
 import { customChoicePicker } from "./a2ui/choicePicker";
@@ -30,7 +31,7 @@ const remainingComponents = Array.from(basicCatalog.components.values()).filter(
   (c) => !OVERRIDDEN.has(c.name)
 );
 
-export const tailwindCatalog = new Catalog<ReactCatalogComponent>(
+export const tailwindCatalog = new Catalog<ReactCatalogComponent, FunctionApi>(
   A2UI_CATALOG_ID,
   basicCatalog.protocolVersion,
   [
@@ -43,5 +44,5 @@ export const tailwindCatalog = new Catalog<ReactCatalogComponent>(
     customChoicePicker,
     ...remainingComponents,
   ],
-  BASIC_FUNCTIONS
+  FORM_CATALOG_FUNCTIONS
 );

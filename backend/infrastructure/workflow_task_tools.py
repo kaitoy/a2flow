@@ -47,6 +47,7 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from google.adk.tools.tool_context import ToolContext
+from pydantic import ValidationError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
@@ -435,15 +436,15 @@ def _task_to_dict(
         "error_kind": task.error_kind.value if task.error_kind else None,
         "error_message": task.error_message,
         "depends_on_ids": list(task.depends_on_ids),
-        "tool_bindings": [
-            {
-                "server_id": b.mcp_server_id,
-                "tool_name": b.tool_name,
-                "requires_input_approval": b.requires_input_approval,
-                "elicits": b.elicits,
-            }
-            for b in task.tool_bindings
-        ],
+        "tool_bindings": [_binding_to_dict(b) for b in task.tool_bindings],
+    }
+
+
+def _binding_to_dict(binding: ToolBinding) -> dict[str, Any]:
+    """Convert a ToolBinding into the dict :func:`_parse_tool_bindings` reads."""
+    return {
+        "server_id": binding.mcp_server_id,
+        **binding.model_dump(exclude={"mcp_server_id"}),
     }
 
 
@@ -452,7 +453,8 @@ def _parse_tool_bindings(raw: object) -> list[ToolBinding] | None:
 
     ``requires_input_approval`` is optional and defaults to ``True``, the safe
     reading: a binding written without an opinion is one whose arguments an
-    approver still bounds. ``elicits`` is optional and defaults to ``False``.
+    approver still bounds. ``elicits`` and ``callable_from_forms`` are optional
+    and default to ``False``; a tool cannot have both.
 
     Args:
         raw: The model-supplied tool list to validate.
@@ -460,7 +462,8 @@ def _parse_tool_bindings(raw: object) -> list[ToolBinding] | None:
     Returns:
         The parsed bindings, or ``None`` when ``raw`` is not a list of objects
         with non-empty string ``server_id`` and ``tool_name`` fields and, where
-        present, booleans ``requires_input_approval`` and ``elicits``.
+        present, booleans ``requires_input_approval``, ``elicits`` and
+        ``callable_from_forms``, the last two not both true.
     """
     if not isinstance(raw, list):
         return None
@@ -469,26 +472,17 @@ def _parse_tool_bindings(raw: object) -> list[ToolBinding] | None:
         if not isinstance(entry, dict):
             return None
         server_id = entry.get("server_id")
-        tool_name = entry.get("tool_name")
-        requires_input_approval = entry.get("requires_input_approval", True)
-        elicits = entry.get("elicits", False)
-        if (
-            not isinstance(server_id, str)
-            or not server_id
-            or not isinstance(tool_name, str)
-            or not tool_name
-            or not isinstance(requires_input_approval, bool)
-            or not isinstance(elicits, bool)
-        ):
+        if not isinstance(server_id, str) or not server_id:
             return None
-        bindings.append(
-            ToolBinding(
-                mcp_server_id=server_id,
-                tool_name=tool_name,
-                requires_input_approval=requires_input_approval,
-                elicits=elicits,
+        try:
+            # Strict: a flag written as a string is a mistake, not a boolean.
+            bindings.append(
+                ToolBinding.model_validate(
+                    {**entry, "mcp_server_id": server_id}, strict=True
+                )
             )
-        )
+        except ValidationError:
+            return None
     return bindings
 
 
@@ -498,7 +492,9 @@ def _invalid_tools_error(label: str) -> dict[str, Any]:
         "error": f"{label} must be a list of "
         '{"server_id": <registered MCP server id>, "tool_name": <tool name>, '
         '"requires_input_approval": <true|false, optional, default true>, '
-        '"elicits": <true|false, optional, default false>} objects'
+        '"elicits": <true|false, optional, default false>, '
+        '"callable_from_forms": <true|false, optional, default false, never '
+        "together with elicits>} objects"
     }
 
 

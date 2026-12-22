@@ -153,6 +153,19 @@ Los formularios que muestra el agente los rellena el iniciador. Cuando una tarea
 
 La respuesta queda en el chat. A diferencia de las [aprobaciones](./approvals.md#browsing-approvals), no hay una lista de solicitudes de entrada.
 
+### Formularios que comprueban lo que escribes {#forms-that-check-what-you-enter}
+
+Un formulario puede comprobar un valor antes de que lo envíes y consultar datos mientras lo rellenas, sin ningún mensaje al agente.
+
+| | |
+|---|---|
+| **Un valor incumple una regla** | Un mensaje debajo del campo indica qué falla |
+| **Una herramienta comprueba el valor** | Cuando haces una pausa o sales del campo, el formulario muestra **Comprobando...** y sus botones esperan el resultado |
+| **Una opción depende de otro campo** | Las opciones se vuelven a cargar cuando ese campo cambia. Si lo elegido ya no está entre ellas, se borra |
+| **La herramienta no responde** | El formulario lo indica y te deja continuar. Si no se pueden cargar las opciones, puedes escribir el valor; si se pueden elegir varias, pulsa Intro después de cada una |
+
+Solo se puede usar así una herramienta que el diseño del flujo de trabajo [abra a los formularios](./workflows.md#adjusting-the-task-templates), y solo puede hacerlo quien puede enviar el formulario. Cada consulta es una llamada real: está sujeta a la aprobación de la tarea y aparece en [Invocaciones de herramientas](./audit-logs.md).
+
 ### Confirmaciones de un servidor MCP {#mcp-server-confirmations}
 
 Algunos servidores MCP se detienen en mitad de una llamada a una herramienta para preguntar algo a una persona antes de continuar; Azure MCP Server, por ejemplo, pide consentimiento antes de cada operación sobre un secreto de Key Vault. Una herramienta así se marca como **que pregunta al iniciador** en el diseño del flujo de trabajo: indica al agente de diseño qué herramienta de qué tarea pregunta, al generar el flujo de trabajo o en su sesión de diseño. Una herramienta sin marcar no puede preguntar, y su llamada falla en lugar de esperar.

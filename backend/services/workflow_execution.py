@@ -51,7 +51,12 @@ from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
 from services import session_attribution
 from services.session_history import read_session_history
-from services.session_inputs import SessionInput, WaitingCall, input_from_request
+from services.session_inputs import (
+    SessionInput,
+    WaitingCall,
+    input_from_request,
+    waits_on_form,
+)
 from services.session_queue import queue_input, resume_waiting
 from services.workflow import prompt_hidden_from, skill_agent
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
@@ -602,6 +607,75 @@ class WorkflowExecutionService:
             raise SessionRunInProgressError(session_id)
         return await self._session_of(execution_id, session_id)
 
+    async def authorize_form_call(
+        self, execution_id: str, session_id: str, tool_call_id: str, *, caller: User
+    ) -> str:
+        """Check that the caller may have a form call a tool, before it does.
+
+        Open to exactly whoever may submit the form, while it is open: the
+        run's initiator, or, for a form addressed to someone, only them.
+
+        Args:
+            execution_id: Identifier of the WorkflowExecution.
+            session_id: The session that drew the form.
+            tool_call_id: The ``render_a2ui`` call that drew it.
+            caller: The authenticated user filling in the form.
+
+        Returns:
+            The run's tenant.
+
+        Raises:
+            NotFoundError: If the execution or the session does not exist.
+            ForbiddenError: If the form is not the caller's to submit.
+            SessionRunInProgressError: If the session's turn has not ended.
+            SessionInputValidationError: If the session is not waiting on the
+                form.
+        """
+        execution = await self._get(execution_id)
+        row = await self._session_of(execution_id, session_id)
+        if row.status in (
+            ExecutionSessionStatus.queued,
+            ExecutionSessionStatus.running,
+        ):
+            raise SessionRunInProgressError(session_id)
+        if row.status is ExecutionSessionStatus.waiting_for_answer:
+            await self._addressed_request(session_id, tool_call_id, caller.id)
+            return execution.tenant_id
+        if caller.id != execution.initiator_id:
+            raise ForbiddenError("only the run's initiator can use its forms")
+        if not waits_on_form(
+            map(WaitingCall.model_validate, row.waiting_on), tool_call_id
+        ):
+            raise SessionInputValidationError("the session is not waiting on that form")
+        return execution.tenant_id
+
+    async def _addressed_request(
+        self, session_id: str, tool_call_id: str, caller_id: str
+    ) -> InputRequest:
+        """Return the request a session waits on, if the caller may use its form.
+
+        Args:
+            session_id: The session waiting for the answer.
+            tool_call_id: The ``render_a2ui`` call that drew the form.
+            caller_id: The authenticated user.
+
+        Returns:
+            The pending request.
+
+        Raises:
+            ForbiddenError: If the request is not addressed to the caller.
+            SessionInputValidationError: If it has just been answered, or the
+                session waits on another form.
+        """
+        request = await self._input_requests.pending_for_session(session_id)
+        if request is None:
+            raise SessionInputValidationError("this form has already been answered")
+        if not await self._input_requests.may_answer(request.id, caller_id):
+            raise ForbiddenError("only the person this form is addressed to can answer")
+        if tool_call_id != request.tool_call_id:
+            raise SessionInputValidationError("the session is not waiting on that form")
+        return request
+
     async def _answer_request(
         self,
         execution: WorkflowExecution,
@@ -634,13 +708,9 @@ class WorkflowExecutionService:
         """
         # Plain values: queueing the answer commits, which expires the rows.
         execution_id, caller_id = execution.id, caller.id
-        request = await self._input_requests.pending_for_session(session_id)
-        if request is None:
-            raise SessionInputValidationError("this form has already been answered")
-        if not await self._input_requests.may_answer(request.id, caller_id):
-            raise ForbiddenError("only the person this form is addressed to can answer")
-        if action.tool_call_id != request.tool_call_id:
-            raise SessionInputValidationError("the session is not waiting on that form")
+        request = await self._addressed_request(
+            session_id, action.tool_call_id, caller_id
+        )
         content, status = action.content, InputRequestStatus.answered
         if action.declined:
             status = InputRequestStatus.declined

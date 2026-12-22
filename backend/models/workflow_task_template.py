@@ -141,9 +141,10 @@ class WorkflowTaskTemplateToolBinding(SQLModel, table=True):
     server side is ``RESTRICT`` so a registered server cannot be deleted while
     templates still bind its tools.
 
-    ``requires_input_approval`` and ``elicits`` are copied onto the run's task
-    alongside the pair they qualify. This is the only place it can be set -- a run cannot -- which
-    is what makes it a property of the *design*. See
+    ``requires_input_approval``, ``elicits`` and ``callable_from_forms`` are
+    copied onto the run's task alongside the pair they qualify. This is the only
+    place they can be set -- a run cannot -- which is what makes them properties
+    of the *design*. See
     :class:`models.workflow_task.ToolBinding`.
     """
 
@@ -167,3 +168,4 @@ class WorkflowTaskTemplateToolBinding(SQLModel, table=True):
     tool_name: str = Field(primary_key=True)
     requires_input_approval: bool = Field(default=True)
     elicits: bool = Field(default=False)
+    callable_from_forms: bool = Field(default=False)

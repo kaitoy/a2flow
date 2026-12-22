@@ -3,7 +3,12 @@ import type { Messages } from "./en";
 
 /** ja messages by key. */
 export const ja = {
+  "a2ui.checking": "確認中...",
+  "a2ui.couldNotCheck": "確認できませんでした。このまま送信できます。",
+  "a2ui.couldNotLoadOptions": "選択肢を読み込めませんでした。値を直接入力してください。",
   "a2ui.filterOptions": "オプションを絞り込む...",
+  "a2ui.loadingOptions": "選択肢を読み込み中...",
+  "a2ui.noOptions": "選べるものがありません。",
   "a2ui.surfaceInvalid":
     "この対話的なサーフェスは内容が正しくないため表示できませんでした。もう一度作るようエージェントに頼んでください。",
   "a2ui.surfaceTooLarge":
@@ -403,6 +408,7 @@ export const ja = {
   "app.boundToolsCount": { other: "バインド済みツール {count} 個" },
   "app.branchValue": "ブランチ {value}",
   "app.byDecidername": "{deciderName} による",
+  "app.calledFromForms": "フォームの入力中に呼び出されます",
   "app.cancelling": "キャンセル中…",
   "app.chatActions": "チャットの操作",
   "app.chatActionsMenu": "チャットの操作メニュー",
