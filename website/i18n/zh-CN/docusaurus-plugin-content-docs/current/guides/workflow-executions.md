@@ -153,6 +153,8 @@ sidebar_position: 4
 
 回答保留在聊天中。与[审批](./approvals.md#browsing-approvals)不同，输入请求没有单独的列表。
 
+有些表单收集的数据会在聊天之外继续保存。通过它们提交的内容也会列在[已收集的数据](./collected-data.md)中；不符合要求的值会被拒绝，表单保持打开以便更正。
+
 ### 会检查输入内容的表单 {#forms-that-check-what-you-enter}
 
 表单可以在提交前检查所填的值，也可以在填写过程中查询信息，无需向代理发送消息。

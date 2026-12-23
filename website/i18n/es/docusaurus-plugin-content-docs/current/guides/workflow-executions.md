@@ -153,6 +153,8 @@ Los formularios que muestra el agente los rellena el iniciador. Cuando una tarea
 
 La respuesta queda en el chat. A diferencia de las [aprobaciones](./approvals.md#browsing-approvals), no hay una lista de solicitudes de entrada.
 
+Algunos formularios recopilan datos que se conservan más allá del chat. Lo que se envía en ellos también aparece en [Datos recopilados](./collected-data.md), y un valor que no encaja se rechaza y deja el formulario abierto para corregirlo.
+
 ### Formularios que comprueban lo que escribes {#forms-that-check-what-you-enter}
 
 Un formulario puede comprobar un valor antes de que lo envíes y consultar datos mientras lo rellenas, sin ningún mensaje al agente.

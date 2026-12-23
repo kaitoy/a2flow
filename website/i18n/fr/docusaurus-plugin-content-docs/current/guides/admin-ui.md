@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Interface d'administration
 
-C'est dans l'espace d'administration que tout enregistrement d'A2Flow se crée, se consulte et se modifie. Il tient dans un cadre unique, avec une barre d'application en haut et une barre latérale de sections à gauche, et toutes ses sections fonctionnent de la même façon : une fois que vous savez utiliser une liste, vous savez utiliser les seize.
+C'est dans l'espace d'administration que tout enregistrement d'A2Flow se crée, se consulte et se modifie. Il tient dans un cadre unique, avec une barre d'application en haut et une barre latérale de sections à gauche, et toutes ses sections fonctionnent de la même façon : une fois que vous savez utiliser une liste, vous savez utiliser les dix-huit.
 
 ## Page de bienvenue {#welcome-page}
 
@@ -26,10 +26,12 @@ La barre latérale et la page d'accueil rangent les sections sous quatre intitul
 | Workflows | **Workflows** | Les flux en plusieurs étapes et leurs modèles de tâches | Développeur, Relecteur, Demandeur, Administrateur |
 | Workflows | **Exécutions de workflows** | Les exécutions de workflows et leur historique | Administrateur, Développeur, Demandeur, Approbateur |
 | Workflows | **Approbations** | Les demandes d'approbation et leurs décisions | Administrateur, Développeur, Demandeur, Approbateur |
+| Workflows | **Données collectées** | [Les données que les exécutions ont collectées](./collected-data.md), d'une exécution à l'autre | Administrateur, Développeur, Demandeur, Approbateur |
 | Conception | **Compétences d'agent** | Les capacités des agents, clonées depuis des dépôts Git | Développeur, Administrateur, Relecteur |
 | Conception | **Serveurs MCP** | Les serveurs d'outils que l'agent peut appeler | Développeur, Administrateur |
 | Conception | **Simulacres d'outils** | Des substituts qui simulent des outils pour les exécutions de workflows en brouillon | Développeur, Administrateur |
 | Conception | **Bases de connaissances** | Des wikis que le LLM rédige à partir de vos documents, et que les workflows consultent | Développeur, Administrateur, Relecteur |
+| Conception | **Schémas de données** | La forme des [données que collectent les workflows](./collected-data.md) | Développeur, Administrateur |
 | Conception | **Secrets** | Les identifiants des outils et des dépôts | Administrateur, Développeur |
 | Accès | **Utilisateurs** | Les comptes et leurs rôles | Administrateur, Développeur, Relecteur |
 | Accès | **Groupes d'utilisateurs** | Des ensembles nommés qui accordent des rôles à plusieurs comptes à la fois | Administrateur, Développeur, Relecteur |

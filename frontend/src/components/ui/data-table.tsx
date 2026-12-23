@@ -6,6 +6,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MessageKey } from "@/i18n/messages/en";
 import { useT } from "@/i18n/provider";
+import type { Translator } from "@/i18n/translate";
 import type { FilterSpec, SortSpec } from "@/lib/api";
 import type { CheckboxOption } from "./checkbox-group";
 import { EmptyState } from "./empty-state";
@@ -20,7 +21,12 @@ export interface ColumnDef<T> {
    * in every language is what lets it double as the column's stable key: stored
    * column preferences survive a language change.
    */
-  header: MessageKey | "" | "#";
+  header: MessageKey | "" | "#" | `data.${string}`;
+  /**
+   * Heading to show as it is, for a column named by a record rather than by the
+   * catalog. `header` is then only the column's key, `data.<something>`.
+   */
+  label?: string;
   /** Render the cell content for a row. */
   cell: (row: T) => React.ReactNode;
   /** Extra class names applied to each body `<td>`. */
@@ -84,6 +90,11 @@ export interface ColumnDef<T> {
    * - `"optional"` — offered in the picker but hidden until the viewer turns it on.
    */
   visibility?: "always" | "default" | "optional";
+}
+
+/** The heading painted for a column: its own `label`, or its translated `header`. */
+export function columnLabel<T>(column: ColumnDef<T>, t: Translator): string {
+  return column.label ?? t.maybe(column.header);
 }
 
 /**
@@ -633,7 +644,7 @@ export function DataTable<T>({
                 >
                   {interactive ? (
                     <TableHeaderMenu
-                      label={t.maybe(col.header)}
+                      label={columnLabel(col, t)}
                       testId={`data-table-header-${col.filterField ?? col.sortField}`}
                       sortDirection={sortable ? direction : undefined}
                       onSortChange={
@@ -674,7 +685,7 @@ export function DataTable<T>({
                       }
                     />
                   ) : (
-                    <span className="block truncate">{t.maybe(col.header)}</span>
+                    <span className="block truncate">{columnLabel(col, t)}</span>
                   )}
                   {/* The label is painted via ::before so it exists for width
                       measurement without duplicating the header text in the
@@ -682,7 +693,7 @@ export function DataTable<T>({
                   <span
                     aria-hidden="true"
                     data-header-sizer="true"
-                    data-label={t.maybe(col.header)}
+                    data-label={columnLabel(col, t)}
                     ref={(el) => {
                       if (el) sizerRefs.current.set(col.header, el);
                       else sizerRefs.current.delete(col.header);

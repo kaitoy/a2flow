@@ -26,6 +26,7 @@ gives every test a loop of its own.
 
 import os
 import uuid
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import event as sa_event
@@ -33,6 +34,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel
+
+from infrastructure.database import _set_sqlite_pragmas
 
 #: Environment variable naming a PostgreSQL server to run the suite against.
 #: Unset -- the default -- keeps every fixture on in-memory SQLite.
@@ -172,6 +175,25 @@ async def make_sqlite_engine() -> AsyncEngine:
     """
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
     sa_event.listen(engine.sync_engine, "connect", _set_sqlite_fk)
+    async with engine.begin() as conn:
+        await conn.run_sync(SQLModel.metadata.create_all)
+    return engine
+
+
+async def make_sqlite_file_engine(path: Path) -> AsyncEngine:
+    """Return an engine over a new SQLite file, with a connection per session.
+
+    For tests that run transactions at once, which the single connection of
+    :func:`make_sqlite_engine` cannot. Set up as the app does it, in WAL mode.
+
+    Args:
+        path: The file to create.
+
+    Returns:
+        An :class:`AsyncEngine` with every table created and empty.
+    """
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    sa_event.listen(engine.sync_engine, "connect", _set_sqlite_pragmas)
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
     return engine

@@ -75,6 +75,10 @@ export interface ScenarioOptions {
   ask?: string;
   /** Have the run ask its initiator for a host name that a tool checks. */
   check?: boolean;
+  /** Id of a data schema the run's three tasks collect data for, instead of approving and echoing. */
+  collect?: string;
+  /** With `collect`, id of the user group that enters the last field. */
+  worker?: string;
 }
 
 /**

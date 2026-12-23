@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Admin UI
 
-The admin area is where every record in A2Flow is created, inspected and edited. It is a single shell — an app bar across the top, a section sidebar down the left — and every section inside it works the same way, so learning one list teaches you all sixteen.
+The admin area is where every record in A2Flow is created, inspected and edited. It is a single shell — an app bar across the top, a section sidebar down the left — and every section inside it works the same way, so learning one list teaches you all eighteen.
 
 ## Welcome page {#welcome-page}
 
@@ -26,10 +26,12 @@ The sidebar and the welcome page list the sections under four headings, **Workfl
 | Workflows | **Workflows** | Multi-step flows and their task templates | Developer, Reviewer, Requester, Admin |
 | Workflows | **Workflow Executions** | Workflow runs and their history | Admin, Developer, Requester, Approver |
 | Workflows | **Approvals** | Approval requests and their decisions | Admin, Developer, Requester, Approver |
+| Workflows | **Collected Data** | [The data runs collected](./collected-data.md), listed across runs | Admin, Developer, Requester, Approver |
 | Build | **Agent Skills** | Agent capabilities, cloned from Git repositories | Developer, Admin, Reviewer |
 | Build | **MCP Servers** | Tool servers the agent can call | Developer, Admin |
 | Build | **Tool Mocks** | Stand-ins that stub tools for draft workflow runs | Developer, Admin |
 | Build | **Knowledge Bases** | Wikis the LLM writes from your documents, for workflows to read | Developer, Admin, Reviewer |
+| Build | **Data Schemas** | The shape of the [data workflows collect](./collected-data.md) | Developer, Admin |
 | Build | **Secrets** | Credentials for tools and repositories | Admin, Developer |
 | Access | **Users** | Accounts and their roles | Admin, Developer, Reviewer |
 | Access | **User Groups** | Named bundles that grant roles to several accounts at once | Admin, Developer, Reviewer |

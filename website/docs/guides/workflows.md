@@ -85,6 +85,8 @@ A draft's task templates can be refined in two ways, in any mix.
 
 Templates mirror a run's tasks structurally — title, description, dependency edges, and tool bindings — but carry **no status**: the lifecycle belongs to a run, not to the design. Dependencies must point at templates of the same workflow, and an edge that would close a cycle is refused.
 
+**Collecting data.** A template's **Data to collect** names the [data schema](./collected-data.md#having-a-task-collect-data) whose fields its task collects, from a person or from a tool's result. They are kept as a record you can look up across runs.
+
 ## Publishing
 
 **Publish**, on the workflow detail page, is what makes a workflow executable. It is a **Reviewer** action — a Developer builds and edits a workflow but no longer publishes it, so the person promoting a design is not the same person who wrote it. It needs at least one template, and no generation in flight.

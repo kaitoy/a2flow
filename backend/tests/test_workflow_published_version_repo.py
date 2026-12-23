@@ -31,6 +31,10 @@ from models.workflow_published_version import (
     parse_templates,
 )
 from models.workflow_task import ToolBinding
+from models.workflow_task_template import (
+    WorkflowTaskTemplate,
+    WorkflowTaskTemplateRead,
+)
 from repositories.exceptions import QueryValidationError
 from repositories.query import FilterSpec, SortSpec
 from repositories.workflow_published_version import (
@@ -64,6 +68,7 @@ def _template(
         updated_at=stamp,
         created_by="alice",
         updated_by="alice",
+        data_schema_id="schema-1" if title == "alpha" else None,
     )
 
 
@@ -206,7 +211,47 @@ async def test_list_templates_sorts_ascending_too(
     ) == ["alpha", "Bravo", "Charlie"]
 
 
+@pytest.mark.parametrize(
+    "field",
+    sorted(
+        WorkflowTaskTemplate.model_fields.keys()
+        & WorkflowTaskTemplateRead.model_fields.keys()
+    ),
+)
+async def test_list_templates_reads_every_field_from_the_snapshot(
+    repo: SqlWorkflowPublishedVersionRepository, field: str
+) -> None:
+    """A field left out of the overrides would join the live table's rows in."""
+    async with repo._db.begin_nested():
+        for index in range(2):
+            repo._db.add(
+                WorkflowTaskTemplate(
+                    workflow_id=OTHER_WORKFLOW_ID,
+                    title=f"live {index}",
+                    tenant_id=OTHER_TENANT_ID,
+                    created_by=SYSTEM_USER_ID,
+                    updated_by=SYSTEM_USER_ID,
+                )
+            )
+    titles = await _titles(
+        repo, limit=10, offset=0, sort=[SortSpec(field=field, descending=False)]
+    )
+    assert sorted(titles) == ["Bravo", "Charlie", "alpha"]
+
+
 # ---------- list_templates: filtering ----------
+
+
+async def test_list_templates_filters_by_the_data_schema(
+    repo: SqlWorkflowPublishedVersionRepository,
+) -> None:
+    """The snapshot's own schema decides, not that of any live template."""
+    assert await _titles(
+        repo,
+        limit=10,
+        offset=0,
+        filters=[FilterSpec(field="dataSchemaId", op="eq", value="schema-1")],
+    ) == ["alpha"]
 
 
 async def test_list_templates_filters_by_substring(

@@ -326,6 +326,7 @@ Repository (and service) exceptions all subclass `HttpMappedError` (`backend/rep
 |---|---|---|---|
 | `NotFoundError` | 404 | `NOT_FOUND` | `details` carries `entity` and `id` |
 | `ReferencedError` | 409 | `CONFLICT_REFERENCED` | Cannot delete a referenced resource |
+| `DataSchemaInUseError` | 409 | `DATA_SCHEMA_IN_USE` | `PATCH /data-schemas/{id}` would change the `fields` of a schema that a task template, a workflow's latest published version or an unfinished run uses, in a way `models/data_schema.py::is_safe_change` does not allow (`SqlDataSchemaRepository.update`); `details` carries `schemaId` |
 | `UniqueViolationError` | 409 | `CONFLICT_UNIQUE` | Unique constraint violated; `details` carries `field` and `value` |
 | `ForeignKeyViolationError` | 422 | `FOREIGN_KEY_VIOLATION` | Referenced entity not found; `details` carries `entity` and `id` |
 | `ForbiddenError` | 403 | `FORBIDDEN` | Authenticated user lacks permission: missing role (`require_roles`) or failing an ownership check (see Authorization below) |
@@ -344,6 +345,7 @@ Repository (and service) exceptions all subclass `HttpMappedError` (`backend/rep
 | `AgentSkillValidationError` | 422 | `INVALID_AGENT_SKILL` | An AgentSkill create/update would send `repoAuthPassword` to an `http://` `repoUrl` (merged-result check in `AgentSkillService`), or an update, pull or delete targets the tenant's built-in skill (`builtin`); `details` carries `reason` |
 | `AvatarValidationError` | 422 | `INVALID_AVATAR` | Uploaded avatar has an unsupported type or exceeds the size limit; `details` carries `reason` |
 | `SessionInputValidationError` | 422 | `INVALID_SESSION_INPUT` | Input a workflow session cannot run — an empty message, a form answer for a call the session is not waiting on, or input for a finished branch session; `details` carries `reason` |
+| `DataRecordValidationError` | 422 | `INVALID_DATA_RECORD` | A form's values do not fit the data schema its task collects for (`services/data_record.py::DataCollector`; the form stays open), or `PATCH /workflow-tasks/{id}` completes a task whose data was not submitted; `details` carries `reason` |
 | `SessionFileValidationError` | 422 | `INVALID_SESSION_FILE` | A file cannot be attached to a workflow session — empty, unusably named, over `SESSION_FILE_MAX_BYTES`, or the session is at `SESSION_FILES_MAX_TOTAL_BYTES`; `details` carries `reason` |
 | `KnowledgeSourceValidationError` | 422 | `INVALID_KNOWLEDGE_SOURCE` | A document or URL cannot be registered as a knowledge source — unnamed, of an unsupported type, empty, over `KNOWLEDGE_SOURCE_MAX_BYTES`, or a re-ingest of a source being removed; `details` carries `reason` |
 | `SecretValidationError` | 422 | `INVALID_SECRET` | A Secret PATCH would leave an invalid per-type shape (merged-result check in `SecretService`); `details` carries `reason` |

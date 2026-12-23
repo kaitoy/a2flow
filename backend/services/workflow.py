@@ -1025,6 +1025,8 @@ class WorkflowService:
                         if dep_id in template_to_task
                     ],
                     tool_bindings=template.tool_bindings,
+                    data_schema_id=template.data_schema_id,
+                    data_field_keys=template.data_field_keys,
                 ),
                 user_id=user,
             )

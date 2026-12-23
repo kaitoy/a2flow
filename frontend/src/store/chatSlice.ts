@@ -642,6 +642,10 @@ const chatSlice = createSlice({
     clearPendingRenderCalls(state) {
       state.pendingRenderCalls = [];
     },
+    /** Reopen the forms whose answer the backend refused, so it can be corrected. */
+    restorePendingRenderCalls(state, action: PayloadAction<PendingRenderCall[]>) {
+      state.pendingRenderCalls = action.payload;
+    },
     /**
      * Record the replies a `suggest_replies` call named during the live run.
      * The composer only shows them once the run ends, and the post-run resync
@@ -672,6 +676,7 @@ export const {
   addPendingRenderCall,
   clearPendingRenderCalls,
   dropPendingRenderCalls,
+  restorePendingRenderCalls,
   setSuggestions,
 } = chatSlice.actions;
 

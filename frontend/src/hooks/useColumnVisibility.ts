@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CheckboxOption } from "@/components/ui/checkbox-group";
-import type { ColumnDef } from "@/components/ui/data-table";
+import { type ColumnDef, columnLabel } from "@/components/ui/data-table";
 import { useT } from "@/i18n/provider";
 
 /** Prefix of the localStorage key holding one table's column choices. */
@@ -113,7 +113,9 @@ export function useColumnVisibility<T>(
 
   // Pages rebuild their column array inline every render, so derive from the
   // headers and their declared visibility instead of the array identity.
-  const columnsKey = columns.map((col) => `${col.header}:${col.visibility ?? "default"}`).join("");
+  const columnsKey = columns
+    .map((col) => `${col.header}:${col.label ?? ""}:${col.visibility ?? "default"}`)
+    .join("");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: columnsKey captures the relevant change
   const toggleable = useMemo(() => columns.filter(isToggleable), [columnsKey]);
@@ -128,7 +130,7 @@ export function useColumnVisibility<T>(
   const selected = toggleable.filter(isVisible).map((col) => col.header);
 
   const options = useMemo<CheckboxOption[]>(
-    () => toggleable.map((col) => ({ value: col.header, label: t.maybe(col.header) })),
+    () => toggleable.map((col) => ({ value: col.header, label: columnLabel(col, t) })),
     [toggleable, t]
   );
 

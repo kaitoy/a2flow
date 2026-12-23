@@ -416,3 +416,49 @@ What the renderer leaves to the app:
 The backend's `form_rejection` checks every form against the offered catalog, closed to properties it
 does not define as the browser's is. A function or property added to `formCatalog.ts` therefore needs
 nothing more there than a regenerated `client_contract.json`.
+
+---
+
+## 9. A form that collects a task's data
+
+A task may bind a data schema (`dataSchemaId`) and the fields of it that it collects
+(`dataFieldKeys`). What a person submits on the task's form is then stored in the run's
+`DataRecord` for that schema. The form holds the fields whose `filledBy` is `form`. Two conventions tie a form to its task, both in the agent's
+instruction: its `surfaceId` is `record_<task id>`, and each input binds to `/record/<key>`.
+
+```
+agent: render_a2ui({ surfaceId: "record_<task id>", ... })
+  └─ run_turn_events → check_collection_form (services/session_runner.py)
+       └─ collection_form_error: the task is in progress and this session's, exactly its
+          form fields are bound, a choice offers exactly the schema's options,
+          a boolean is a CheckBox
+            └─ an error is answered like a broken form (§7): the agent draws it again
+  └─ settle_turn records the task id on the session's waiting call (WaitingCall.task_id)
+person submits → POST …/input
+  └─ DataCollector.store (services/data_record.py): only for a task in progress in
+       │  this session; otherwise the answer just goes to the agent
+       ├─ collected_values: convert text to the fields' types, read an untouched
+       │    CheckBox as false, validate with jsonschema
+       │    └─ a misfit → 422 INVALID_DATA_RECORD; the session still waits on the form
+       └─ SqlDataRecordRepository.merge + data_submitted_at,
+          committed together with the queued answer
+```
+
+- **The browser is not asked which task a form is for.** `WaitingCall.task_id` was read from the
+  call the agent made, so a submission cannot name another task or another surface.
+- **A record is merged, not replaced.** Several tasks may fill in one record, also from parallel
+  branches, so the row is created if absent and then locked, and only the task's own fields change.
+- **`completed` needs the data.** `update_workflow_task` and `PATCH /workflow-tasks/{id}` refuse it
+  while a form is still to be submitted (`dataSubmittedAt` is null), except in a test run that mocks
+  `request_input`, and while a required `tool` field has no value.
+- **A refused submission reopens the form.** `useServerSessionChat` clears the open calls when it
+  sends an answer, and restores them if the backend refuses it.
+
+The other fields need no form. A `submission_time` is set by the server as the task's data is stored,
+or as the task is completed when nothing else set it.
+For a `tool` field the agent calls `record_tool_result` with a JSON Pointer per field, and
+`tool_values` (`infrastructure/data_collection.py`) copies the value from the response to the
+last `call_mcp_tool` of that tool in the ADK session's events, which must have succeeded and come
+after the task's `startedAt`. The agent never passes the value,
+so it cannot alter one. The pointer goes on through text that holds JSON, since many servers answer
+with JSON as text.

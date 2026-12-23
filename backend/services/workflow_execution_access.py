@@ -105,26 +105,16 @@ class WorkflowExecutionAccessPolicy:
         self._approver_groups = approver_groups
         self._input_requests = input_requests
 
-    async def approver_group_ids(
-        self, caller: User, caller_roles: Collection[str] | None = None
-    ) -> tuple[str, ...]:
-        """Return the groups whose approvals ``caller`` may act on.
+    async def list_scope(
+        self, caller: User, caller_roles: Collection[str]
+    ) -> tuple[str | None, tuple[str, ...]]:
+        """Return whose runs to restrict a list to, for ``caller``.
 
-        Exposed so the collection endpoints can apply the same rule as the
-        single-record checks: ``WorkflowExecutionService.list`` needs the ids to
-        build its visibility filter, and duplicating the resolver there would
-        let the two drift apart.
-
-        Args:
-            caller: The authenticated user being authorized.
-            caller_roles: The caller's already-resolved effective roles, when
-                available; omitting them costs one extra query.
-
-        Returns:
-            The caller's eligible approver group ids, empty when they hold no
-            ``approver`` role.
+        Exposed so the collection endpoints apply the same rule as the
+        single-record checks; see
+        :meth:`services.approver_groups.ApproverGroupResolver.list_scope`.
         """
-        return await self._approver_groups.group_ids_for(caller, caller_roles)
+        return await self._approver_groups.list_scope(caller, caller_roles)
 
     async def _is_approver(
         self,

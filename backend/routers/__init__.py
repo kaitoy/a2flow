@@ -11,6 +11,8 @@ from routers import (
     agent_skills,
     approvals,
     auth,
+    data_records,
+    data_schemas,
     demo_data,
     health,
     impersonation_events,
@@ -66,6 +68,8 @@ api_router.include_router(agent.router, dependencies=_protected)
 api_router.include_router(agent_skills.router, dependencies=_protected)
 api_router.include_router(mcp_tool_certificates.router, dependencies=_protected)
 api_router.include_router(approvals.router, dependencies=_protected)
+api_router.include_router(data_records.router, dependencies=_protected)
+api_router.include_router(data_schemas.router, dependencies=_protected)
 api_router.include_router(impersonation_events.router, dependencies=_protected)
 api_router.include_router(knowledge_bases.router, dependencies=_protected)
 api_router.include_router(mcp_registry.router, dependencies=_protected)

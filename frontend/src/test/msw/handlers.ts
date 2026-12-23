@@ -800,6 +800,8 @@ export const handlers = [
 
   http.delete(`${BASE}/api/v1/personal-access-tokens/:tokenId`, () => envelope(null)),
 
+  http.get(`${BASE}/api/v1/data-schemas`, () => envelope([])),
+
   http.get(`${BASE}/api/v1/tags`, () => envelope([TAG_2, TAG_1])),
 
   http.get(`${BASE}/api/v1/tags/:tagId`, () => envelope(TAG_1)),

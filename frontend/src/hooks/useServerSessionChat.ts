@@ -21,6 +21,7 @@ import {
   addUserMessage,
   clearPendingRenderCalls,
   finishRun,
+  restorePendingRenderCalls,
   resumeSession,
   setSession,
   startRun,
@@ -207,6 +208,7 @@ export function useServerSessionChat(session: ServerSession) {
   /** Queue what becomes of a form's `render_a2ui` call, and show the agent working. */
   const answerForm = useCallback(
     async (toolCallId: string, content: string, declined?: boolean) => {
+      const open = store.getState().chat.pendingRenderCalls;
       dispatch(clearPendingRenderCalls());
       dispatch(startRun());
       try {
@@ -214,9 +216,11 @@ export function useServerSessionChat(session: ServerSession) {
       } catch (err) {
         console.error("failed to submit the form", err);
         dispatch(finishRun());
+        // A value may not have been accepted: leave the form open to correct it.
+        dispatch(restorePendingRenderCalls(open));
       }
     },
-    [sendInput, dispatch]
+    [sendInput, dispatch, store]
   );
 
   /**

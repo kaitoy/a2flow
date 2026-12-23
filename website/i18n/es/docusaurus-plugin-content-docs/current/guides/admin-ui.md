@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Interfaz de administración
 
-El área de administración es donde se crea, consulta y edita cada registro de A2Flow. Es un único marco, con una barra de aplicación en la parte superior y una barra lateral de secciones a la izquierda, y todas sus secciones funcionan igual: cuando aprendes a usar una lista, ya sabes usar las dieciséis.
+El área de administración es donde se crea, consulta y edita cada registro de A2Flow. Es un único marco, con una barra de aplicación en la parte superior y una barra lateral de secciones a la izquierda, y todas sus secciones funcionan igual: cuando aprendes a usar una lista, ya sabes usar las dieciocho.
 
 ## Página de bienvenida {#welcome-page}
 
@@ -26,10 +26,12 @@ La barra lateral y la página de bienvenida agrupan las secciones bajo cuatro en
 | Flujos de trabajo | **Flujos de trabajo** | Flujos de varios pasos y sus plantillas de tareas | Desarrollador, Revisor, Solicitante, Administrador |
 | Flujos de trabajo | **Ejecuciones de flujos de trabajo** | Las ejecuciones de los flujos de trabajo y su historial | Administrador, Desarrollador, Solicitante, Aprobador |
 | Flujos de trabajo | **Aprobaciones** | Solicitudes de aprobación y sus decisiones | Administrador, Desarrollador, Solicitante, Aprobador |
+| Flujos de trabajo | **Datos recopilados** | [Los datos que recopilaron las ejecuciones](./collected-data.md), en una sola lista | Administrador, Desarrollador, Solicitante, Aprobador |
 | Construcción | **Skills de agente** | Capacidades de los agentes, clonadas desde repositorios Git | Desarrollador, Administrador, Revisor |
 | Construcción | **Servidores MCP** | Servidores de herramientas a los que el agente puede llamar | Desarrollador, Administrador |
 | Construcción | **Mocks de herramientas** | Sustitutos que simulan herramientas en las ejecuciones de flujos de trabajo en borrador | Desarrollador, Administrador |
 | Construcción | **Bases de conocimiento** | Wikis que el LLM escribe a partir de tus documentos para que los consulten los flujos de trabajo | Desarrollador, Administrador, Revisor |
+| Construcción | **Esquemas de datos** | La forma de los [datos que recopilan los flujos de trabajo](./collected-data.md) | Desarrollador, Administrador |
 | Construcción | **Secretos** | Credenciales para herramientas y repositorios | Administrador, Desarrollador |
 | Acceso | **Usuarios** | Cuentas y sus roles | Administrador, Desarrollador, Revisor |
 | Acceso | **Grupos de usuarios** | Conjuntos con nombre que conceden roles a varias cuentas a la vez | Administrador, Desarrollador, Revisor |

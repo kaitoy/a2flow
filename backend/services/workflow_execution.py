@@ -30,7 +30,7 @@ from models.execution_session import (
 from models.input_request import InputRequest, InputRequestStatus
 from models.mcp_tool_invocation import MCPToolInvocation
 from models.message_meta import MessageScope
-from models.user import Role, User, has_any_role
+from models.user import User
 from models.workflow_execution import WorkflowExecution, WorkflowExecutionRead
 from models.workflow_task import WorkflowTaskRead
 from repositories.agent_skill import AgentSkillRepository
@@ -50,6 +50,7 @@ from repositories.session_stream import SessionStreamRepository
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
 from services import session_attribution
+from services.data_record import DataCollector
 from services.session_history import read_session_history
 from services.session_inputs import (
     SessionInput,
@@ -83,6 +84,7 @@ class WorkflowExecutionService:
         input_requests: InputRequestRepository,
         sessions: ExecutionSessionRepository,
         stream: SessionStreamRepository,
+        collector: DataCollector,
     ) -> None:
         """Initialize the service.
 
@@ -120,6 +122,8 @@ class WorkflowExecutionService:
                 is queued on.
             stream: The sessions' streamed events, read for the cursor a
                 history comes with.
+            collector: Stores what a form collecting a task's data was
+                submitted with.
         """
         self._execution_repo = execution_repo
         self._tasks = tasks
@@ -135,6 +139,7 @@ class WorkflowExecutionService:
         self._input_requests = input_requests
         self._sessions = sessions
         self._stream = stream
+        self._collector = collector
 
     async def _get(self, execution_id: str) -> WorkflowExecution:
         """Return the WorkflowExecution with the given ID, without authorization.
@@ -261,14 +266,9 @@ class WorkflowExecutionService:
             access-control tag the caller's groups do not hold -- see
             :attr:`_execution_repo`.
         """
-        if has_any_role(caller_roles, Role.super_admin, Role.admin):
-            visible_to_user_id: str | None = None
-            visible_to_group_ids: tuple[str, ...] = ()
-        else:
-            visible_to_user_id = caller.id
-            visible_to_group_ids = await self._access.approver_group_ids(
-                caller, caller_roles
-            )
+        visible_to_user_id, visible_to_group_ids = await self._access.list_scope(
+            caller, caller_roles
+        )
         hide_prompt = prompt_hidden_from(caller_roles)
         executions = await self._execution_repo.list(
             limit=limit,
@@ -568,13 +568,15 @@ class WorkflowExecutionService:
             SessionRunInProgressError: If the session already has a turn queued
                 or running.
             LlmNotConfiguredError: If the tenant has no LLM to run the turn on.
+            DataRecordValidationError: If the form collects a task's data and
+                a value does not fit its schema. The form stays open.
         """
         execution = await self._get(execution_id)
         row = await self._session_of(execution_id, session_id)
         waiting_for_answer = row.status is ExecutionSessionStatus.waiting_for_answer
         if waiting_for_answer and data.a2ui_action is not None:
             return await self._answer_request(
-                execution, session_id, data.a2ui_action, caller=caller
+                execution, row, data.a2ui_action, caller=caller
             )
         if row.kind is ExecutionSessionKind.consultation and row.parent_id:
             await self._access.assert_may_consult(
@@ -601,11 +603,41 @@ class WorkflowExecutionService:
             and row.status is ExecutionSessionStatus.waiting_for_approval
         ):
             raise SessionAwaitingApprovalError(session_id)
+        caller_id = caller.id
+        if data.a2ui_action is not None:
+            await self._store_data(row, data.a2ui_action, caller_id)
+        # Commits the stored data too, or drops it when the session is busy.
         if not await queue_input(
-            self._sessions, session_id, session_input, user_id=caller.id
+            self._sessions, session_id, session_input, user_id=caller_id
         ):
             raise SessionRunInProgressError(session_id)
         return await self._session_of(execution_id, session_id)
+
+    async def _store_data(
+        self,
+        row: ExecutionSession,
+        action: A2uiActionInput,
+        user_id: str,
+    ) -> None:
+        """Store what a form was submitted with, if it collects a task's data.
+
+        Which task that is comes from the call recorded when the form was drawn,
+        not from the submission. Leaves the commit to the caller.
+
+        Args:
+            row: The session waiting on the form.
+            action: The form's answer.
+            user_id: Who submitted it.
+
+        Raises:
+            DataRecordValidationError: If a value does not fit the schema.
+        """
+        for raw in list(row.waiting_on):
+            call = WaitingCall.model_validate(raw)
+            if call.tool_call_id == action.tool_call_id and call.task_id is not None:
+                await self._collector.store(
+                    row.id, call.task_id, action.content, user_id=user_id
+                )
 
     async def authorize_form_call(
         self, execution_id: str, session_id: str, tool_call_id: str, *, caller: User
@@ -679,7 +711,7 @@ class WorkflowExecutionService:
     async def _answer_request(
         self,
         execution: WorkflowExecution,
-        session_id: str,
+        row: ExecutionSession,
         action: A2uiActionInput,
         *,
         caller: User,
@@ -693,7 +725,7 @@ class WorkflowExecutionService:
 
         Args:
             execution: The run.
-            session_id: The session waiting for the answer.
+            row: The session waiting for the answer.
             action: The form's answer, or the reason there is none.
             caller: The authenticated user answering.
 
@@ -704,10 +736,14 @@ class WorkflowExecutionService:
             ForbiddenError: If the request is not addressed to the caller.
             SessionInputValidationError: If it has just been answered, the
                 answer is for another form, or a refusal gives no reason.
+            SessionRunInProgressError: If the session was resumed meanwhile. The
+                request stays open and nothing of the answer is stored.
             LlmNotConfiguredError: If the tenant has no LLM to run the turn on.
+            DataRecordValidationError: If a value does not fit the schema the
+                form collects data for.
         """
         # Plain values: queueing the answer commits, which expires the rows.
-        execution_id, caller_id = execution.id, caller.id
+        execution_id, session_id, caller_id = execution.id, row.id, caller.id
         request = await self._addressed_request(
             session_id, action.tool_call_id, caller_id
         )
@@ -721,13 +757,15 @@ class WorkflowExecutionService:
                 {"status": status.value, "reason": reason}, ensure_ascii=False
             )
         await self._llms.ensure_configured(execution.tenant_id)
+        if not action.declined:
+            await self._store_data(row, action, caller_id)
         if not await self._input_requests.close(
             request.id, status=status, user_id=caller_id
         ):
             raise SessionInputValidationError("this form has already been answered")
-        # Commits the closed request too: the repositories share one database
-        # session, so the answer is queued or the request is still open.
-        await resume_waiting(
+        # Commits the closed request and the stored data too: the repositories
+        # share one database session, so either all of it lands or none.
+        if not await resume_waiting(
             self._sessions,
             session_id,
             SessionInput(
@@ -737,7 +775,8 @@ class WorkflowExecutionService:
                 sender_id=caller_id,
             ),
             user_id=caller_id,
-        )
+        ):
+            raise SessionRunInProgressError(session_id)
         return await self._session_of(execution_id, session_id)
 
     async def start_consultation(

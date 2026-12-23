@@ -191,6 +191,8 @@ A knowledge base (`models/knowledge.py`) is an LLM-maintained wiki in [Open Know
 | Route | Notes |
 |---|---|
 | `/knowledge-bases` CRUD, `PUT …/{id}/tags` | Writes need `developer`; taggable like the other registries |
+| `/data-schemas` CRUD | Reads are open; writes need `admin` or `developer`. `409 CONFLICT_REFERENCED` on deleting one a template, published version, task or record uses; `409 DATA_SCHEMA_IN_USE` on changing the `fields` of one a template, a latest published version or an unfinished run uses, unless the change is safe (`models/data_schema.py::is_safe_change`: labels, order, new options, new optional fields, required to optional) |
+| `GET /data-records?schema=<id>`, `GET /data-records/{id}` | Read-only: records are written by submitting a run's forms and by `record_tool_result`. Narrowed like `GET /workflow-executions` and without draft runs. `q` also takes `data.<key>`: `like`/`eq`/`in` on a text field, `eq`/`in` on a choice field |
 | `GET …/{id}/sources` | Every column but the bytes (`KnowledgeSourceRead`) |
 | `POST …/{id}/sources/url`, `POST …/{id}/sources/file` | 201 with the source `pending`; schedules the ingest job. Uploads are capped by `KNOWLEDGE_SOURCE_MAX_BYTES` while read and limited to the extensions in `infrastructure/knowledge_extract.py::SUPPORTED_EXTENSIONS` (`422 INVALID_KNOWLEDGE_SOURCE` otherwise) |
 | `POST …/{id}/sources/{sid}/reingest` | Resets to `pending` and schedules removal + ingest; refused while `removing` |
@@ -364,6 +366,8 @@ Skill-bound agents are built in one of three roles (`AgentKind` in `infrastructu
 | `register_task_templates` | design | Register a whole set of task templates as a DAG in one call (each entry has a `key`, `title`, optional `depends_on` referencing other keys, optional `tools` binding MCP tools) |
 | `create_task_template` / `list_task_templates` / `get_task_template` / `update_task_template` / `delete_task_template` | design | Refine the workflow's task templates (no status field) |
 | `list_workflow_tasks` | execution | List the current session's tasks (id, title, status, `dependsOnIds`, `tool_bindings`), in creation order |
+| `list_data_schemas` | design | List the tenant's data schemas and their fields, for a template's `data_schema_id` |
+| `record_tool_result` | execution | Fill in a task's `tool` data fields by pointing into the result of the tool's last `call_mcp_tool`, made since the task started; the server copies the values |
 | `get_workflow_task` | execution | Fetch one task in the current session |
 | `update_workflow_task` | execution | Advance a task's status (`pending` → `in_progress` → `completed`/`failed`/`skipped`); on `failed`, also record `errorKind` / `errorMessage`. Status is the only field a run may change |
 | `request_approval` | execution | Create a `pending` [Approval](#approvals) for the current session, linked to the task the approval takes effect from (`workflow_task_id`, required — it covers that task and everything downstream of it up to the next approval, see [MCP tool certificates](#mcp-tool-certificates)), addressed to exactly one of `approver` (a user) or `approver_group_id` (a user group), and raise an `approval_request` notification per eligible recipient; returns the `approval_id` to pass to the client-side `render_approval` tool |

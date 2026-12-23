@@ -13,7 +13,6 @@ Who may use a given form is the caller's to check
 import asyncio
 import json
 import logging
-import math
 import time
 from typing import Any
 
@@ -23,6 +22,7 @@ from mcp import types
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure import database
+from infrastructure.form_values import coerce_to_schema, has_scalar_text
 from infrastructure.mcp_gateway import (
     McpGatewayError,
     McpPrincipal,
@@ -140,7 +140,7 @@ async def _typed_arguments(
     port. The tool's schema is needed only when some text could be meant as a
     number or a boolean.
     """
-    if not _has_scalar_text(data.arguments):
+    if not has_scalar_text(data.arguments):
         return data.arguments
     try:
         schema = await _input_schema(principal, data.server_id, data.tool_name)
@@ -148,7 +148,9 @@ async def _typed_arguments(
         logger.info("no input schema for tool %s: %s", data.tool_name, exc.message)
         return data.arguments
     return {
-        name: _coerce(value, ((schema or {}).get("properties") or {}).get(name))
+        name: coerce_to_schema(
+            value, ((schema or {}).get("properties") or {}).get(name)
+        )
         for name, value in data.arguments.items()
     }
 
@@ -172,65 +174,6 @@ async def _input_schema(
     if schema is not None:
         _schemas[key] = (time.monotonic(), schema)
     return schema
-
-
-def _scalar(text: str) -> int | float | None:
-    """Return the number or boolean a text spells in JSON, else ``None``."""
-    try:
-        value = json.loads(text)
-    except (ValueError, RecursionError):
-        return None
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    return value if isinstance(value, int | float) else None
-
-
-def _has_scalar_text(value: Any) -> bool:
-    """Whether a value is, or holds, text that spells a number or a boolean."""
-    if isinstance(value, dict):
-        return any(map(_has_scalar_text, value.values()))
-    if isinstance(value, list):
-        return any(map(_has_scalar_text, value))
-    return isinstance(value, str) and _scalar(value) is not None
-
-
-def _coerce(value: Any, schema: Any) -> Any:
-    """Turn text into the number or boolean a JSON Schema asks for.
-
-    Args:
-        value: An argument, or a part of one.
-        schema: Its schema. References in it are not followed.
-
-    Returns:
-        The converted value, or the same one where the schema accepts text, says
-        nothing, or asks for something the text does not spell.
-    """
-    if not isinstance(schema, dict):
-        return value
-    # An optional argument is usually written as ``anyOf`` its type and null.
-    variants = [schema, *(schema.get("anyOf") or []), *(schema.get("oneOf") or [])]
-    variants = [v for v in variants if isinstance(v, dict)]
-    if isinstance(value, list):
-        items = next((v["items"] for v in variants if "items" in v), None)
-        return [_coerce(item, items) for item in value]
-    if isinstance(value, dict):
-        fields: dict[str, Any] = next(
-            (v["properties"] for v in variants if "properties" in v), {}
-        )
-        return {k: _coerce(v, fields.get(k)) for k, v in value.items()}
-    if not isinstance(value, str) or (scalar := _scalar(value)) is None:
-        return value
-    accepted: set[str] = set()
-    for variant in variants:
-        declared = variant.get("type") or []
-        accepted.update([declared] if isinstance(declared, str) else declared)
-    if "string" in accepted:
-        return value
-    if isinstance(scalar, bool):
-        return scalar if "boolean" in accepted else value
-    if "integer" in accepted and scalar == int(scalar):
-        return int(scalar)
-    return scalar if "number" in accepted else value
 
 
 def _payload(result: types.CallToolResult) -> Any:

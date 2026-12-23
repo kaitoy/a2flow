@@ -164,6 +164,23 @@ describe("useExecutionSessionChat", () => {
     });
   });
 
+  it("leaves a form open when its answer is refused", async () => {
+    const { result, store } = mount();
+    await waitFor(() => expect(api.createSessionStreamAgent).toHaveBeenCalled());
+    act(() => {
+      store.dispatch(addPendingRenderCall({ toolCallId: "tc-1", surfaceId: "s1" }));
+    });
+    vi.mocked(api.sendSessionInput).mockRejectedValueOnce(new Error("Count: must be a number"));
+    const action = { name: "submit", surfaceId: "s1", context: {} };
+
+    await act(async () => {
+      await result.current.sendA2uiAction(action as never, { count: "many" });
+    });
+
+    expect(result.current.pendingRenderCalls.map((c) => c.toolCallId)).toEqual(["tc-1"]);
+    expect(result.current.isRunning).toBe(false);
+  });
+
   it("reports a FORBIDDEN first read as forbidden and never subscribes", async () => {
     vi.mocked(api.getExecutionSessionHistory).mockRejectedValue(new Error("forbidden"));
     vi.mocked(api.isForbiddenError).mockReturnValue(true);

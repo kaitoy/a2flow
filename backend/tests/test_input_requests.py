@@ -24,16 +24,14 @@ from ag_ui.core import (
     UserMessage,
 )
 from httpx import AsyncClient
-from sqlalchemy import event as sa_event
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlmodel import SQLModel, select
+from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlmodel import col, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure.approval_tools import list_user_groups, list_users
-from infrastructure.database import _set_sqlite_pragmas
 from infrastructure.input_request_tools import request_input
 from infrastructure.workflow_task_tools import ACTING_USER_STATE_KEY
-from models.execution_session import ExecutionSessionStatus
+from models.execution_session import ExecutionSession, ExecutionSessionStatus
 from models.input_request import InputRequest, InputRequestStatus
 from models.notification import Notification, NotificationType
 from models.tag import Tag, TagColor, WorkflowExecutionTag
@@ -44,7 +42,7 @@ from repositories.execution_session import SqlExecutionSessionRepository
 from repositories.input_request import SqlInputRequestRepository
 from services.session_runner import SessionRunner
 from tests._a2ui import form_call, form_turn
-from tests._engine import pg_url
+from tests._engine import make_sqlite_file_engine, pg_url
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
 from tests.test_session_runner import (
@@ -208,6 +206,42 @@ async def test_the_answer_is_credited_to_whoever_gave_it(runner_env: Env) -> Non
     assert row.pending_input is not None
     assert row.pending_input["sender_id"] == "dan"
     assert row.pending_input["acting_user_id"] is None
+
+
+async def test_an_answer_to_a_session_resumed_meanwhile_is_refused_whole(
+    runner_env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The request stays open, so the answer can be given again."""
+    client, engine, _runner, _registry = runner_env
+    execution = await _asked(runner_env)
+    close = SqlInputRequestRepository.close
+
+    async def _close_as_the_session_resumes(
+        self: SqlInputRequestRepository, *args: Any, **kwargs: Any
+    ) -> bool:
+        closed = await close(self, *args, **kwargs)
+        await self._db.exec(
+            update(ExecutionSession)
+            .where(col(ExecutionSession.id) == execution["sessionId"])
+            .values(status=ExecutionSessionStatus.running)
+        )
+        return closed
+
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            SqlInputRequestRepository, "close", _close_as_the_session_resumes
+        )
+        refused = await client.post(
+            _url(execution, "input"), json=_submit(), headers=DAN
+        )
+    assert_err(refused, "SESSION_RUN_IN_PROGRESS", 409)
+    (request,) = await _requests(engine)
+    assert request.status is InputRequestStatus.pending
+
+    assert_ok(
+        await client.post(_url(execution, "input"), json=_submit(), headers=DAN),
+        status=202,
+    )
 
 
 async def test_declining_tells_the_agent_why(runner_env: Env) -> None:
@@ -632,11 +666,7 @@ def separate_connections(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         return
 
     async def _file_engine() -> AsyncEngine:
-        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
-        sa_event.listen(engine.sync_engine, "connect", _set_sqlite_pragmas)
-        async with engine.begin() as conn:
-            await conn.run_sync(SQLModel.metadata.create_all)
-        return engine
+        return await make_sqlite_file_engine(tmp_path / "test.db")
 
     monkeypatch.setattr("tests.conftest.make_test_engine", _file_engine)
 

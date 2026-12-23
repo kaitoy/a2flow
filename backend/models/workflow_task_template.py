@@ -18,12 +18,13 @@ included. Templates carry no
 """
 
 from pydantic.alias_generators import to_camel
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index
+from sqlalchemy import CheckConstraint, Column, ForeignKeyConstraint, Index
 from sqlmodel import Field, SQLModel
 from sqlmodel._compat import SQLModelConfig
 
-from models.base import BaseEntity
+from models.base import BaseEntity, JSONColumn
 from models.constraints import DescText, ShortText
+from models.data_schema import MAX_DATA_FIELDS, DataFieldKey
 from models.tenant_scoped import TenantScoped
 from models.workflow_task import ToolBinding
 
@@ -38,6 +39,10 @@ class WorkflowTaskTemplateUpdate(SQLModel):
     template's dependency edges are left unchanged; when it is an explicit list
     the full set of edges is replaced with that list. ``tool_bindings`` follows
     the same semantics for the template's bound MCP tools.
+
+    ``data_schema_id`` names the :class:`models.data_schema.DataSchema` the task
+    collects data for, and ``data_field_keys`` which of its fields; empty means
+    every field. Setting the schema without the fields resets those.
     """
 
     model_config = _alias_config
@@ -45,6 +50,10 @@ class WorkflowTaskTemplateUpdate(SQLModel):
     description: DescText | None = None
     depends_on_ids: list[str] | None = None
     tool_bindings: list[ToolBinding] | None = None
+    data_schema_id: str | None = None
+    data_field_keys: list[DataFieldKey] | None = Field(
+        default=None, max_length=MAX_DATA_FIELDS
+    )
 
 
 class WorkflowTaskTemplateCreate(WorkflowTaskTemplateUpdate):
@@ -60,6 +69,7 @@ class WorkflowTaskTemplateCreate(WorkflowTaskTemplateUpdate):
     title: ShortText
     depends_on_ids: list[str] = []
     tool_bindings: list[ToolBinding] = []
+    data_field_keys: list[DataFieldKey] = Field(default=[], max_length=MAX_DATA_FIELDS)
 
 
 class WorkflowTaskTemplate(TenantScoped, BaseEntity, table=True):
@@ -72,16 +82,27 @@ class WorkflowTaskTemplate(TenantScoped, BaseEntity, table=True):
     __tablename__ = "workflow_task_templates"
     __table_args__ = (
         Index("ix_workflow_task_templates_workflow_id", "workflow_id"),
+        Index("ix_workflow_task_templates_data_schema_id", "data_schema_id"),
         ForeignKeyConstraint(
             ["workflow_id"],
             ["workflows.id"],
             ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["data_schema_id"],
+            ["data_schemas.id"],
+            ondelete="RESTRICT",
+            name="fk_workflow_task_templates_data_schema_id",
         ),
     )
 
     workflow_id: str
     title: str
     description: str | None = None
+    data_schema_id: str | None = None
+    data_field_keys: list[str] = Field(
+        default_factory=list, sa_column=Column(JSONColumn, nullable=False)
+    )
 
 
 class WorkflowTaskTemplateRead(BaseEntity):
@@ -97,6 +118,8 @@ class WorkflowTaskTemplateRead(BaseEntity):
     description: str | None = None
     depends_on_ids: list[str] = []
     tool_bindings: list[ToolBinding] = []
+    data_schema_id: str | None = None
+    data_field_keys: list[str] = []
 
 
 class WorkflowTaskTemplateDependency(SQLModel, table=True):

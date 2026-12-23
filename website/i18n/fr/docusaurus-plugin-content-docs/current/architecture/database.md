@@ -27,6 +27,7 @@ La base de données assure aussi la coordination d'un backend à plusieurs répl
 | `agent_skills` | Les définitions de [compétences d'agent](../guides/agent-skills.md) et le dépôt d'où chacune est clonée |
 | `mcp_servers` | Les [serveurs MCP](../guides/mcp-servers.md) enregistrés et la façon de les joindre |
 | `knowledge_bases`, `knowledge_sources`, `knowledge_pages` | Les [bases de connaissances](../guides/knowledge-bases.md) : les documents importés et les URL enregistrées de chacune, et les pages rédigées à partir de ceux-ci |
+| `data_schemas`, `data_records` | Les [données collectées](../guides/collected-data.md) : les schémas enregistrés et l'enregistrement que chaque exécution a rempli pour chacun |
 | `secrets` | Les [ensembles d'identifiants](../guides/secrets.md) nommés, chiffrés localement ou référencés dans Vault |
 | `workflows` | Les définitions de [workflows](../guides/workflows.md) et leur état dans leur cycle de vie |
 | `workflow_task_templates` | La liste de tâches conçue à l'avance pour un workflow |

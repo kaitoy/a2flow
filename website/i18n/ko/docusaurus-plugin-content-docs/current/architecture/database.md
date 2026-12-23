@@ -27,6 +27,7 @@ sidebar_position: 7
 | `agent_skills` | [에이전트 스킬](../guides/agent-skills.md) 정의와 각 스킬을 복제해 오는 저장소 |
 | `mcp_servers` | 등록된 [MCP 서버](../guides/mcp-servers.md)와 그 연결 방법 |
 | `knowledge_bases`, `knowledge_sources`, `knowledge_pages` | [지식 베이스](../guides/knowledge-bases.md): 각 지식 베이스의 업로드된 문서와 등록된 URL, 그리고 이를 바탕으로 작성된 페이지 |
+| `data_schemas`, `data_records` | [수집된 데이터](../guides/collected-data.md): 등록된 스키마와 각 실행이 채운 레코드 |
 | `secrets` | 로컬에 암호화되거나 Vault에서 참조되는, 이름이 붙은 [자격 증명 묶음](../guides/secrets.md) |
 | `workflows` | [워크플로](../guides/workflows.md) 정의와 수명 주기 상태 |
 | `workflow_task_templates` | 워크플로에 미리 디자인된 작업 목록 |

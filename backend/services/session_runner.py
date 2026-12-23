@@ -50,6 +50,7 @@ from infrastructure.client_tools import (
     a2ui_context,
     client_tools,
 )
+from infrastructure.data_collection import collection_task_id
 from infrastructure.llm_settings import LlmSettingsResolver
 from infrastructure.locks import LockNotAcquiredError, advisory_lock, agent_run_key
 from infrastructure.secret_cipher import get_secret_cipher
@@ -65,6 +66,8 @@ from models.workflow import Workflow, WorkflowStatus
 from models.workflow_execution import WorkflowExecution
 from repositories.agent_skill import SqlAgentSkillRepository
 from repositories.approval import SqlApprovalRepository
+from repositories.data_record import SqlDataRecordRepository
+from repositories.data_schema import SqlDataSchemaRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.exceptions import LlmNotConfiguredError
 from repositories.execution_session import SqlExecutionSessionRepository
@@ -81,6 +84,7 @@ from repositories.workflow_execution import SqlWorkflowExecutionRepository
 from repositories.workflow_task import SqlWorkflowTaskRepository
 from services import session_attribution
 from services.approver_groups import ApproverGroupResolver
+from services.data_record import DataCollector
 from services.session_file import build_session_file_store, describe_session_files
 from services.session_inputs import (
     DESIGN_RECOVERY_PROMPT,
@@ -93,7 +97,7 @@ from services.session_inputs import (
 from services.session_queue import wait_for_wake
 from services.session_settle import settle_turn
 from services.session_stream import StreamWriter
-from services.session_turn import run_turn_events
+from services.session_turn import FormCheck, run_turn_events
 from services.workflow import skill_agent
 from services.workflow_design import finish_workflow_generation
 from services.workflow_execution import WorkflowExecutionService
@@ -343,6 +347,9 @@ class SessionRunner:
                 events,
                 event_index=len(adk_session.events) if adk_session else 0,
                 user_id=initiator,
+                check_form=lambda arguments: check_collection_form(
+                    arguments, tenant_id=tenant_id, session_id=session_id
+                ),
             )
         finally:
             with anyio.CancelScope(shield=True):
@@ -366,7 +373,7 @@ class SessionRunner:
                     sessions=sessions,
                     approvals=self._approvals(db, tenant_id, executions),
                     executions=executions,
-                    tasks=self._task_repo(db, tenant_id, executions),
+                    tasks=_task_repo(db, tenant_id, executions),
                     input_requests=SqlInputRequestRepository(db, tenant_id=tenant_id),
                     session_id=session_id,
                     turn_started=turn_started,
@@ -651,7 +658,7 @@ class SessionRunner:
         ]
         if not branches:
             return ""
-        tasks = await self._task_repo(db, tenant_id, executions).list(
+        tasks = await _task_repo(db, tenant_id, executions).list(
             limit=_MAX_TASKS, offset=0, workflow_execution_id=execution_id
         )
         lines = []
@@ -661,20 +668,6 @@ class SessionRunner:
         return (
             "Branches of this run were worked in parallel in other sessions. "
             "What each reported when it finished:\n" + "\n".join(lines)
-        )
-
-    def _task_repo(
-        self,
-        db: AsyncSession,
-        tenant_id: str,
-        executions: SqlWorkflowExecutionRepository,
-    ) -> SqlWorkflowTaskRepository:
-        """Build the task repository on the turn's database session."""
-        return SqlWorkflowTaskRepository(
-            db,
-            executions,
-            SqlMCPServerRepository(db, tenant_id=tenant_id),
-            tenant_id=tenant_id,
         )
 
     def _approvals(
@@ -701,12 +694,7 @@ class SessionRunner:
         approvals = SqlApprovalRepository(db, executions, groups, tenant_id=tenant_id)
         return WorkflowExecutionService(
             executions,
-            SqlWorkflowTaskRepository(
-                db,
-                executions,
-                SqlMCPServerRepository(db, tenant_id=tenant_id),
-                tenant_id=tenant_id,
-            ),
+            _task_repo(db, tenant_id, executions),
             SqlMessageMetaRepository(db, tenant_id=tenant_id),
             SqlMcpToolInvocationRepository(db, tenant_id=tenant_id),
             SqlAgentSkillRepository(db, tenant_id=tenant_id),
@@ -723,6 +711,56 @@ class SessionRunner:
             SqlInputRequestRepository(db, tenant_id=tenant_id),
             SqlExecutionSessionRepository(db, tenant_id=tenant_id),
             SessionStreamRepository(db),
+            _collector(db, tenant_id, executions),
+        )
+
+
+def _task_repo(
+    db: AsyncSession, tenant_id: str, executions: SqlWorkflowExecutionRepository
+) -> SqlWorkflowTaskRepository:
+    """Build the task repository on a turn's database session."""
+    return SqlWorkflowTaskRepository(
+        db,
+        executions,
+        SqlMCPServerRepository(db, tenant_id=tenant_id),
+        tenant_id=tenant_id,
+    )
+
+
+def _collector(
+    db: AsyncSession, tenant_id: str, executions: SqlWorkflowExecutionRepository
+) -> DataCollector:
+    """Build the collector of the tasks' data on a turn's database session."""
+    return DataCollector(
+        SqlDataRecordRepository(db, tenant_id=tenant_id),
+        SqlDataSchemaRepository(db, tenant_id=tenant_id),
+        _task_repo(db, tenant_id, executions),
+    )
+
+
+async def check_collection_form(
+    arguments: str, *, tenant_id: str, session_id: str
+) -> str | None:
+    """Check a form drawn in a run's session, if it collects a task's data.
+
+    Uses a database session of its own: the turn's tools have just written the
+    task's status through theirs.
+
+    Args:
+        arguments: The ``render_a2ui`` call's arguments.
+        tenant_id: The tenant the run belongs to.
+        session_id: The session that drew the form.
+
+    Returns:
+        What the agent has to change, or ``None``.
+    """
+    task_id = collection_task_id(arguments)
+    if task_id is None:
+        return None
+    async with AsyncSession(database.engine) as db:
+        executions = SqlWorkflowExecutionRepository(db, tenant_id=tenant_id)
+        return await _collector(db, tenant_id, executions).form_error(
+            arguments, task_id, session_id
         )
 
 
@@ -781,6 +819,7 @@ async def _stream_turn(
     *,
     event_index: int,
     user_id: str,
+    check_form: FormCheck | None = None,
 ) -> None:
     """Run a turn's agent, streaming its events to the session's viewers.
 
@@ -800,6 +839,7 @@ async def _stream_turn(
         events: Receives each event the turn produced, in order.
         event_index: Where the turn's events start in the ADK session.
         user_id: Recorded on the row's audit fields.
+        check_form: A further check a drawable form has to pass.
     """
     session_id = input_data.thread_id
     run_id = input_data.run_id
@@ -809,7 +849,7 @@ async def _stream_turn(
     writer = StreamWriter(db, session_id, run_id)
     await writer.start()
     try:
-        async with aclosing(run_turn_events(agent, input_data)) as stream:
+        async with aclosing(run_turn_events(agent, input_data, check_form)) as stream:
             async for event in stream:
                 events.append(event)
                 await writer.write(event)

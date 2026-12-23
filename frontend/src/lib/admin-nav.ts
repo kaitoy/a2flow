@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
+  Database,
   FlaskConical,
   KeyRound,
   KeySquare,
@@ -13,6 +14,7 @@ import {
   Server,
   Settings,
   Settings2,
+  TableProperties,
   Tags,
   User,
   UsersRound,
@@ -93,6 +95,13 @@ export const adminNavGroups: AdminNavGroup[] = [
         description: "lib.reviewPendingApprovals",
         roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
       },
+      {
+        href: "/data-records",
+        label: "common.collectedData",
+        icon: Database,
+        description: "lib.browseTheDataRunsCollected",
+        roles: [Role.ADMIN, Role.DEVELOPER, Role.REQUESTER, Role.APPROVER],
+      },
     ],
   },
   {
@@ -125,6 +134,13 @@ export const adminNavGroups: AdminNavGroup[] = [
         icon: BookOpen,
         description: "lib.buildWikisYourWorkflowsCanRead",
         roles: [Role.DEVELOPER, Role.ADMIN, Role.REVIEWER],
+      },
+      {
+        href: "/data-schemas",
+        label: "common.dataSchemas",
+        icon: TableProperties,
+        description: "lib.defineTheDataWorkflowsCollect",
+        roles: [Role.DEVELOPER, Role.ADMIN],
       },
       {
         href: "/secrets",

@@ -16,7 +16,7 @@ MCPServer repository applies their access-control tags) when bindings are
 written.
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from typing import Protocol
 
 from sqlalchemy import ColumnElement
@@ -36,6 +36,7 @@ from models.workflow_task_template import (
 )
 from repositories._integrity import commit_or_translate_user_fk
 from repositories._scoped import TenantScopedRepository
+from repositories.data_schema import SqlDataSchemaRepository
 from repositories.exceptions import (
     DependencyCycleError,
     ForeignKeyViolationError,
@@ -137,6 +138,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         super().__init__(session, tenant_id=tenant_id)
         self._workflows = workflows
         self._mcp = mcp_repo
+        self._schemas = SqlDataSchemaRepository(session, tenant_id=tenant_id)
         self._tags = TagLinks(
             session, WorkflowTag, tenant_id=tenant_id, access_tag_ids=access_tag_ids
         )
@@ -222,6 +224,7 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         await self._validate_dependencies(template.id, data.workflow_id, dep_ids)
         bindings = _dedupe_bindings(data.tool_bindings or [])
         await self._validate_bindings(bindings)
+        await self._settle_data_fields(template)
         self._db.add(template)
         for dep_id in dep_ids:
             self._db.add(
@@ -259,6 +262,10 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
                 exclude_unset=True, exclude={"depends_on_ids", "tool_bindings"}
             )
         )
+        if data.model_fields_set & {"data_schema_id", "data_field_keys"}:
+            if "data_field_keys" not in data.model_fields_set:
+                template.data_field_keys = []
+            await self._settle_data_fields(template)
         template.updated_by = user_id
         self._db.add(template)
         if data.depends_on_ids is not None:
@@ -323,7 +330,8 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
 
         Raises:
             ForeignKeyViolationError: If a snapshot binding references an MCP
-                server that no longer exists.
+                server that no longer exists, or a template a data schema or a
+                field of one that no longer does.
         """
         tenant_id = self._require_tenant()
         bindings_by_template = {
@@ -334,6 +342,12 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         ):
             if not await self._mcp.exists(server_id):
                 raise ForeignKeyViolationError("MCPServer", server_id)
+
+        for template in templates:
+            if template.data_schema_id is not None:
+                await self._validate_data_fields(
+                    template.data_schema_id, template.data_field_keys
+                )
 
         existing = await self._db.exec(
             select(WorkflowTaskTemplate).where(
@@ -355,6 +369,8 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
                     workflow_id=workflow_id,
                     title=snapshot.title,
                     description=snapshot.description,
+                    data_schema_id=snapshot.data_schema_id,
+                    data_field_keys=list(snapshot.data_field_keys),
                     tenant_id=tenant_id,
                     created_by=user_id,
                     updated_by=user_id,
@@ -375,6 +391,47 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
                     )
                 )
         await commit_or_translate_user_fk(self._db, user_id=user_id)
+
+    # -- data-schema helpers -------------------------------------------------
+
+    async def _settle_data_fields(self, template: WorkflowTaskTemplate) -> None:
+        """Check what data a template collects, before it is written.
+
+        A template without a schema collects no fields.
+
+        Args:
+            template: The template as it is about to be written.
+
+        Raises:
+            ForeignKeyViolationError: If the schema does not exist in the
+                tenant, or has no field by one of the named keys.
+        """
+        keys = _dedupe(template.data_field_keys or [])
+        if template.data_schema_id is None:
+            template.data_field_keys = []
+            return
+        # An update has already changed the template, which is not checked yet.
+        with self._db.no_autoflush:
+            await self._validate_data_fields(template.data_schema_id, keys)
+        template.data_field_keys = keys
+
+    async def _validate_data_fields(self, schema_id: str, keys: Iterable[str]) -> None:
+        """Reject a schema that does not exist in the tenant, or fields it lacks.
+
+        Args:
+            schema_id: The schema a template collects for.
+            keys: The fields it names.
+
+        Raises:
+            ForeignKeyViolationError: If the schema or one of the fields is missing.
+        """
+        schema = await self._schemas.get(schema_id)
+        if schema is None:
+            raise ForeignKeyViolationError("DataSchema", schema_id)
+        known = {f.key for f in schema.fields}
+        for key in keys:
+            if key not in known:
+                raise ForeignKeyViolationError("DataField", key)
 
     # -- tool-binding helpers ------------------------------------------------
 

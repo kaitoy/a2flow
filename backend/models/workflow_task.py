@@ -20,15 +20,16 @@ tools bound to the task currently in progress (enforced by ``call_mcp_tool`` in
 must bound the arguments this tool is called with -- see :class:`ToolBinding`.
 """
 
+from datetime import datetime
 from enum import StrEnum
 
-from pydantic import model_validator
+from pydantic import field_serializer, model_validator
 from pydantic.alias_generators import to_camel
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index
+from sqlalchemy import CheckConstraint, Column, ForeignKeyConstraint, Index
 from sqlmodel import Field, SQLModel
 from sqlmodel._compat import SQLModelConfig
 
-from models.base import BaseEntity
+from models.base import BaseEntity, JSONColumn, TZDateTime, iso_z_or_none
 from models.constraints import DescText, ErrorText, ShortText, ToolName
 from models.tenant_scoped import TenantScoped
 
@@ -183,7 +184,9 @@ class WorkflowTaskCreate(WorkflowTaskUpdate):
     default for ``status``, adds the required parent ``workflow_execution_id``
     foreign key, and defaults ``depends_on_ids`` and ``tool_bindings`` to empty
     lists. ``depends_on_ids`` is the set of task IDs this task depends on;
-    ``tool_bindings`` the MCP tools bound to it.
+    ``tool_bindings`` the MCP tools bound to it; ``data_schema_id`` and
+    ``data_field_keys`` what data it collects
+    (:class:`models.workflow_task_template.WorkflowTaskTemplateUpdate`).
     """
 
     workflow_execution_id: str
@@ -192,6 +195,8 @@ class WorkflowTaskCreate(WorkflowTaskUpdate):
     status: WorkflowTaskStatus = WorkflowTaskStatus.pending
     depends_on_ids: list[str] = []
     tool_bindings: list[ToolBinding] = []
+    data_schema_id: str | None = None
+    data_field_keys: list[str] = []
 
 
 class WorkflowTask(TenantScoped, BaseEntity, table=True):
@@ -206,6 +211,12 @@ class WorkflowTask(TenantScoped, BaseEntity, table=True):
     (:mod:`services.execution_branching`), and server-managed like ``status`` on
     :class:`models.workflow_execution.WorkflowExecution`: it is absent from
     :class:`WorkflowTaskUpdate`, so no API write can move a task between sessions.
+
+    ``data_submitted_at`` is server-managed too: when the form collecting the
+    task's data (:mod:`infrastructure.data_collection`) was last submitted. A task
+    with a ``data_schema_id`` cannot be ``completed`` before. ``started_at`` is
+    when the task last became ``in_progress``, which tells its own tool calls from
+    those of the tasks its session worked before.
     """
 
     __tablename__ = "workflow_tasks"
@@ -213,6 +224,7 @@ class WorkflowTask(TenantScoped, BaseEntity, table=True):
         Index("ix_workflow_tasks_workflow_execution_id", "workflow_execution_id"),
         Index("ix_workflow_tasks_tenant_id_status", "tenant_id", "status"),
         Index("ix_workflow_tasks_session_id", "session_id"),
+        Index("ix_workflow_tasks_data_schema_id", "data_schema_id"),
         ForeignKeyConstraint(
             ["workflow_execution_id"],
             ["workflow_executions.id"],
@@ -224,6 +236,12 @@ class WorkflowTask(TenantScoped, BaseEntity, table=True):
             ondelete="SET NULL",
             name="fk_workflow_tasks_session_id",
         ),
+        ForeignKeyConstraint(
+            ["data_schema_id"],
+            ["data_schemas.id"],
+            ondelete="RESTRICT",
+            name="fk_workflow_tasks_data_schema_id",
+        ),
     )
 
     workflow_execution_id: str
@@ -233,6 +251,12 @@ class WorkflowTask(TenantScoped, BaseEntity, table=True):
     error_kind: TaskErrorKind | None = None
     error_message: str | None = None
     session_id: str | None = None
+    data_schema_id: str | None = None
+    data_field_keys: list[str] = Field(
+        default_factory=list, sa_column=Column(JSONColumn, nullable=False)
+    )
+    data_submitted_at: datetime | None = Field(default=None, sa_type=TZDateTime)
+    started_at: datetime | None = Field(default=None, sa_type=TZDateTime)
 
 
 class WorkflowTaskRead(BaseEntity):
@@ -260,6 +284,15 @@ class WorkflowTaskRead(BaseEntity):
     session_id: str | None = None
     depends_on_ids: list[str] = []
     tool_bindings: list[ToolBinding] = []
+    data_schema_id: str | None = None
+    data_field_keys: list[str] = []
+    data_submitted_at: datetime | None = None
+    started_at: datetime | None = None
+
+    @field_serializer("data_submitted_at", "started_at", when_used="json")
+    def _serialize_times(self, dt: datetime | None) -> str | None:
+        """Serialize an optional time as ISO-8601 with a ``Z`` suffix, or ``None``."""
+        return iso_z_or_none(dt)
 
 
 class WorkflowTaskDependency(SQLModel, table=True):
