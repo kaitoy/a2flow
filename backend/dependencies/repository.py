@@ -14,6 +14,8 @@ from infrastructure.database import get_session
 from repositories.agent_skill import AgentSkillRepository, SqlAgentSkillRepository
 from repositories.approval import ApprovalRepository, SqlApprovalRepository
 from repositories.auth_session import AuthSessionRepository, SqlAuthSessionRepository
+from repositories.data_record import DataRecordRepository, SqlDataRecordRepository
+from repositories.data_schema import DataSchemaRepository, SqlDataSchemaRepository
 from repositories.effective_roles import (
     EffectiveRoleRepository,
     SqlEffectiveRoleRepository,
@@ -384,6 +386,38 @@ def get_tag_repository(
 
 
 TagRepositoryDep = Annotated[TagRepository, Depends(get_tag_repository)]
+
+
+def get_data_schema_repository(
+    db: DBSessionDep, tenant_id: CurrentTenantScopeDep
+) -> DataSchemaRepository:
+    """Create a DataSchemaRepository backed by the current database session."""
+    return SqlDataSchemaRepository(db, tenant_id=tenant_id)
+
+
+DataSchemaRepositoryDep = Annotated[
+    DataSchemaRepository, Depends(get_data_schema_repository)
+]
+
+
+def get_data_record_repository(
+    db: DBSessionDep,
+    tenant_id: CurrentTenantScopeDep,
+    access_tag_ids: AccessTagIdsDep,
+) -> DataRecordRepository:
+    """Create a DataRecordRepository backed by the current database session.
+
+    Restricted, like the execution repository, to the runs the caller's
+    access-control tags admit.
+    """
+    return SqlDataRecordRepository(
+        db, tenant_id=tenant_id, access_tag_ids=access_tag_ids
+    )
+
+
+DataRecordRepositoryDep = Annotated[
+    DataRecordRepository, Depends(get_data_record_repository)
+]
 
 
 def get_tenant_repository(db: DBSessionDep) -> TenantRepository:

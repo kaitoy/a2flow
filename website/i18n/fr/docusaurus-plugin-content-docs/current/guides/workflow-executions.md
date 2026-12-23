@@ -153,6 +153,8 @@ Les formulaires affichés par l'agent sont à remplir par l'initiateur. Lorsqu'u
 
 La réponse reste dans la discussion. Contrairement aux [approbations](./approvals.md#browsing-approvals), les demandes de saisie n'ont pas de liste à part.
 
+Certains formulaires collectent des données conservées au-delà de la discussion. Ce qui y est envoyé figure aussi dans [Données collectées](./collected-data.md) ; une valeur qui ne convient pas est refusée et laisse le formulaire ouvert pour être corrigé.
+
 ### Formulaires qui vérifient votre saisie {#forms-that-check-what-you-enter}
 
 Un formulaire peut vérifier une valeur avant l'envoi et rechercher des informations pendant que vous le remplissez, sans message à l'agent.

@@ -9,7 +9,7 @@ from collections.abc import Collection
 
 from models.approval import Approval, ApprovalRead, ApprovalStatus, ApprovalUpdate
 from models.execution_session import ExecutionSessionStatus
-from models.user import Role, User, has_any_role
+from models.user import User
 from repositories.approval import ApprovalRepository
 from repositories.exceptions import (
     ApprovalAlreadyResolvedError,
@@ -97,14 +97,10 @@ class ApprovalService:
             access-control tag the caller's groups do not hold -- see
             :attr:`_repo`.
         """
-        if has_any_role(caller_roles, Role.super_admin, Role.admin):
-            visible_to_user_id: str | None = None
-            visible_to_group_ids: tuple[str, ...] = ()
-        else:
-            visible_to_user_id = caller.id
-            visible_to_group_ids = await self._approver_groups.group_ids_for(
-                caller, caller_roles
-            )
+        (
+            visible_to_user_id,
+            visible_to_group_ids,
+        ) = await self._approver_groups.list_scope(caller, caller_roles)
         approvals = await self._repo.list(
             limit=limit,
             offset=offset,
@@ -257,6 +253,8 @@ class ApprovalService:
             for raw in session.waiting_on:
                 call = WaitingCall.model_validate(raw)
                 if call.approval_id == approval.id:
+                    # The decision is committed already. A session that is busy
+                    # was resumed meanwhile, and finds it when its turn ends.
                     await resume_waiting(
                         self._sessions,
                         session.id,

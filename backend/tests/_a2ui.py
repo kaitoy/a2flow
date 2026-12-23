@@ -21,8 +21,13 @@ VALID_COMPONENTS: list[dict[str, Any]] = [
 BROKEN_COMPONENTS: list[dict[str, Any]] = [{**VALID_COMPONENTS[0], "variant": "h2"}]
 
 
-def form_call(call_id: str, *, broken: bool = False) -> list[Any]:
-    """Return the events of one ``render_a2ui`` call, left open."""
+def form_call(
+    call_id: str, form: dict[str, Any] | None = None, *, broken: bool = False
+) -> list[Any]:
+    """Return the events of one ``render_a2ui`` call, left open.
+
+    ``form`` is the call's arguments, by default a minimal form.
+    """
     components = BROKEN_COMPONENTS if broken else VALID_COMPONENTS
     return [
         ToolCallStartEvent(
@@ -33,7 +38,7 @@ def form_call(call_id: str, *, broken: bool = False) -> list[Any]:
         ToolCallArgsEvent(
             type=EventType.TOOL_CALL_ARGS,
             tool_call_id=call_id,
-            delta=json.dumps({"surfaceId": call_id, "components": components}),
+            delta=json.dumps(form or {"surfaceId": call_id, "components": components}),
         ),
         ToolCallEndEvent(type=EventType.TOOL_CALL_END, tool_call_id=call_id),
     ]

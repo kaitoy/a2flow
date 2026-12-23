@@ -10,6 +10,7 @@ import { z } from "zod";
 import { AdminPageContainer } from "@/components/admin/admin-page-container";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { DataCollectionField } from "@/components/admin/data-collection-field";
 import { FormColumn } from "@/components/admin/form-column";
 import { FormField } from "@/components/admin/form-field";
 import { McpToolPicker } from "@/components/admin/mcp-tool-picker";
@@ -42,11 +43,14 @@ const schema = zWorkflowTaskTemplateCreate
     workflowId: true,
     dependsOnIds: true,
     toolBindings: true,
+    dataSchemaId: true,
+    dataFieldKeys: true,
   })
   .extend({
     dependsOnIds: z.array(z.string()),
     toolBindings: z.array(z.string()),
     inputApprovalExempt: z.array(z.string()),
+    dataCollection: z.object({ schemaId: z.string(), fieldKeys: z.array(z.string()) }),
   });
 
 type FormValues = z.infer<typeof schema>;
@@ -75,6 +79,7 @@ export default function NewWorkflowTaskTemplatePage() {
       dependsOnIds: [] as string[],
       toolBindings: [] as string[],
       inputApprovalExempt: [] as string[],
+      dataCollection: { schemaId: "", fieldKeys: [] as string[] },
     },
   });
 
@@ -97,6 +102,8 @@ export default function NewWorkflowTaskTemplatePage() {
           description: values.description || null,
           dependsOnIds: values.dependsOnIds,
           toolBindings: toBindings(values.toolBindings, values.inputApprovalExempt),
+          dataSchemaId: values.dataCollection.schemaId || null,
+          dataFieldKeys: values.dataCollection.fieldKeys,
         });
         dispatch(showToast({ message: t("workflows.templateCreated") }));
         router.push(`/workflows/${workflowId}/task-templates`);
@@ -192,6 +199,14 @@ export default function NewWorkflowTaskTemplatePage() {
               )}
             />
           </FormField>
+
+          <Controller
+            control={control}
+            name="dataCollection"
+            render={({ field }) => (
+              <DataCollectionField value={field.value} onChange={field.onChange} />
+            )}
+          />
 
           <div className="flex gap-2">
             <Button

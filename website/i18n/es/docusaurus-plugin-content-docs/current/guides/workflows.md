@@ -85,6 +85,8 @@ Las plantillas de tareas de un borrador se pueden refinar de dos maneras, combin
 
 Las plantillas reflejan estructuralmente las tareas de una ejecución (título, descripción, aristas de dependencia y vinculaciones de herramientas), pero **no llevan estado**: el ciclo de vida pertenece a una ejecución, no al diseño. Las dependencias deben apuntar a plantillas del mismo flujo de trabajo, y una arista que cerraría un ciclo se rechaza.
 
+**Recopilar datos.** En **Datos que recopilar**, una plantilla indica el [esquema de datos](./collected-data.md#having-a-task-collect-data) cuyos campos recopila su tarea, de una persona o del resultado de una herramienta. Los valores se guardan como un registro que puedes consultar entre ejecuciones.
+
 ## Publicar {#publishing}
 
 **Publicar**, en la página de detalle del flujo de trabajo, es lo que hace ejecutable un flujo de trabajo. Es una acción de **Revisor**: un Desarrollador crea y edita un flujo de trabajo, pero ya no lo publica, de modo que quien promociona un diseño no es quien lo escribió. Necesita al menos una plantilla y que no haya ninguna generación en curso.

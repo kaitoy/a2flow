@@ -55,6 +55,8 @@ class PatResource(StrEnum):
     admin_settings = "admin-settings"
     agent_skills = "agent-skills"
     approvals = "approvals"
+    data_records = "data-records"
+    data_schemas = "data-schemas"
     demo_data = "demo-data"
     impersonation_events = "impersonation-events"
     knowledge_bases = "knowledge-bases"

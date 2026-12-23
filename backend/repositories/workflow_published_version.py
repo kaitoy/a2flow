@@ -204,12 +204,16 @@ class SqlWorkflowPublishedVersionRepository(
             def field(camel: str) -> Any:
                 return func.json_extract(payload, f"$.{camel}", type_=Text)
 
+        # Every field a client may name has to be here: one left out would read the
+        # live table instead, cross-joined with every tenant's rows.
         overrides = {
             name: ColumnOverride(expression=field(camel), json_text=True)
             for name, camel in (
                 ("id", "id"),
                 ("title", "title"),
                 ("description", "description"),
+                ("data_schema_id", "dataSchemaId"),
+                ("data_field_keys", "dataFieldKeys"),
                 ("created_at", "createdAt"),
                 ("updated_at", "updatedAt"),
                 ("created_by", "createdBy"),

@@ -279,6 +279,31 @@ class ReferencedError(RepositoryError):
     http_status = 409
 
 
+class DataSchemaInUseError(RepositoryError):
+    """Raised when a change to a data schema would disturb what uses it.
+
+    Whatever collects data for a schema names its fields: a workflow's task
+    templates, its latest published version, and the tasks of unfinished runs.
+    Most changes underneath them would lose values or make an open form impossible
+    to submit; :func:`models.data_schema.is_safe_change` tells which do not.
+    """
+
+    code = "DATA_SCHEMA_IN_USE"
+    http_status = 409
+
+    def __init__(self, schema_id: str) -> None:
+        self.schema_id = schema_id
+        super().__init__(
+            "While a workflow or an unfinished run uses a data schema, its fields "
+            "cannot be removed, get another key, type or origin, lose an option, or "
+            "become required, and a new one must be optional and not a yes/no input"
+        )
+
+    def details(self) -> dict[str, Any]:
+        """Return the envelope's ``details`` block."""
+        return {"schemaId": self.schema_id}
+
+
 class UniqueViolationError(RepositoryError):
     """Raised when creating or updating a record would violate a unique constraint.
 
@@ -957,6 +982,18 @@ class SessionInputValidationError(ReasonError):
     """
 
     code = "INVALID_SESSION_INPUT"
+    http_status = 422
+
+
+class DataRecordValidationError(ReasonError):
+    """Raised when a form's values do not fit the data schema they are collected for.
+
+    Also raised when a task is completed before its data was submitted. Carries a
+    human-readable ``reason`` surfaced in the error envelope's ``details``
+    block when returning HTTP 422.
+    """
+
+    code = "INVALID_DATA_RECORD"
     http_status = 422
 
 

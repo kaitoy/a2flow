@@ -33,6 +33,41 @@ from repositories.tags import TagLinks
 _StrList = list[str]
 
 
+def participant_clause(
+    user_id: str, group_ids: Sequence[str], tenant_id: str | None
+) -> ColumnElement[bool]:
+    """Narrow executions to the ones a user takes part in.
+
+    Args:
+        user_id: The user.
+        group_ids: The groups they count as an eligible approver for, already
+            role-filtered by
+            :class:`services.approver_groups.ApproverGroupResolver`.
+        tenant_id: The tenant being read.
+
+    Returns:
+        A predicate true for a run they initiated, are a designated approver of
+        (any approval status), or were asked for input by
+        (:func:`repositories.input_request.addressed_to`).
+    """
+    approver_of = [col(Approval.approver) == user_id]
+    if group_ids:
+        approver_of.append(col(Approval.approver_group_id).in_(list(group_ids)))
+    return or_(
+        col(WorkflowExecution.initiator_id) == user_id,
+        col(WorkflowExecution.id).in_(
+            select(Approval.workflow_execution_id).where(
+                or_(*approver_of), Approval.tenant_id == tenant_id
+            )
+        ),
+        col(WorkflowExecution.id).in_(
+            select(InputRequest.workflow_execution_id).where(
+                addressed_to(user_id), col(InputRequest.tenant_id) == tenant_id
+            )
+        ),
+    )
+
+
 class WorkflowExecutionRepository(Protocol):
     """Interface for WorkflowExecution persistence operations."""
 
@@ -224,26 +259,9 @@ class SqlWorkflowExecutionRepository(TenantScopedRepository[WorkflowExecution]):
         stmt = select(WorkflowExecution)
         stmt = self._scoped(stmt)
         if visible_to_user_id is not None:
-            approver_of = [col(Approval.approver) == visible_to_user_id]
-            if visible_to_group_ids:
-                approver_of.append(
-                    col(Approval.approver_group_id).in_(list(visible_to_group_ids))
-                )
             stmt = stmt.where(
-                or_(
-                    col(WorkflowExecution.initiator_id) == visible_to_user_id,
-                    col(WorkflowExecution.id).in_(
-                        select(Approval.workflow_execution_id).where(
-                            or_(*approver_of),
-                            Approval.tenant_id == self._tenant_id,
-                        )
-                    ),
-                    col(WorkflowExecution.id).in_(
-                        select(InputRequest.workflow_execution_id).where(
-                            addressed_to(visible_to_user_id),
-                            col(InputRequest.tenant_id) == self._tenant_id,
-                        )
-                    ),
+                participant_clause(
+                    visible_to_user_id, visible_to_group_ids, self._tenant_id
                 )
             )
         columns = {"prompt": ColumnOverride(expression=null())} if hide_prompt else None

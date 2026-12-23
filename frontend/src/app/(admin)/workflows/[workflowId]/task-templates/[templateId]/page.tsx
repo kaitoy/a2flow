@@ -11,6 +11,7 @@ import { AdminPageContainer } from "@/components/admin/admin-page-container";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AuditMeta, type AuditMetaProps } from "@/components/admin/audit-meta";
 import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import { DataCollectionField } from "@/components/admin/data-collection-field";
 import { FormField } from "@/components/admin/form-field";
 import { FormLayout } from "@/components/admin/form-layout";
 import { FormSkeleton } from "@/components/admin/form-skeleton";
@@ -53,11 +54,14 @@ const schema = zWorkflowTaskTemplateCreate
     workflowId: true,
     dependsOnIds: true,
     toolBindings: true,
+    dataSchemaId: true,
+    dataFieldKeys: true,
   })
   .extend({
     dependsOnIds: z.array(z.string()),
     toolBindings: z.array(z.string()),
     inputApprovalExempt: z.array(z.string()),
+    dataCollection: z.object({ schemaId: z.string(), fieldKeys: z.array(z.string()) }),
   });
 
 type FormValues = z.infer<typeof schema>;
@@ -114,6 +118,7 @@ export default function WorkflowTaskTemplateDetailPage() {
       dependsOnIds: [] as string[],
       toolBindings: [] as string[],
       inputApprovalExempt: [] as string[],
+      dataCollection: { schemaId: "", fieldKeys: [] as string[] },
     },
   });
 
@@ -128,6 +133,10 @@ export default function WorkflowTaskTemplateDetailPage() {
           dependsOnIds: template.dependsOnIds ?? [],
           toolBindings: (template.toolBindings ?? []).map(bindingToValue),
           inputApprovalExempt: exemptValues(template.toolBindings ?? []),
+          dataCollection: {
+            schemaId: template.dataSchemaId ?? "",
+            fieldKeys: template.dataFieldKeys ?? [],
+          },
         });
         setAudit({
           createdBy: template.createdBy,
@@ -171,6 +180,8 @@ export default function WorkflowTaskTemplateDetailPage() {
           description: values.description || null,
           dependsOnIds: values.dependsOnIds,
           toolBindings: toBindings(values.toolBindings, values.inputApprovalExempt, loadedBindings),
+          dataSchemaId: values.dataCollection.schemaId || null,
+          dataFieldKeys: values.dataCollection.fieldKeys,
         });
         dispatch(showToast({ message: t("workflows.templateUpdated") }));
         router.push(`/workflows/${workflowId}/task-templates`);
@@ -324,6 +335,18 @@ export default function WorkflowTaskTemplateDetailPage() {
               />
             </FormField>
           )}
+
+          <Controller
+            control={control}
+            name="dataCollection"
+            render={({ field }) => (
+              <DataCollectionField
+                value={field.value}
+                onChange={field.onChange}
+                disabled={!canEdit}
+              />
+            )}
+          />
 
           <div className="flex gap-2">
             {canEdit && (

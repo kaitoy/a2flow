@@ -75,6 +75,8 @@ class WorkflowPublishedVersionTemplate(SQLModel):
     description: str | None = None
     depends_on_ids: list[str] = []
     tool_bindings: list[ToolBinding] = []
+    data_schema_id: str | None = None
+    data_field_keys: list[str] = []
     created_at: datetime | None = None
     updated_at: datetime | None = None
     created_by: str | None = None
@@ -178,6 +180,8 @@ def snapshot_template(
         description=template.description,
         depends_on_ids=list(template.depends_on_ids),
         tool_bindings=list(template.tool_bindings),
+        data_schema_id=template.data_schema_id,
+        data_field_keys=list(template.data_field_keys),
         created_at=template.created_at,
         updated_at=template.updated_at,
         created_by=template.created_by,
@@ -239,6 +243,8 @@ def published_template_read(
         description=template.description,
         depends_on_ids=list(template.depends_on_ids),
         tool_bindings=list(template.tool_bindings),
+        data_schema_id=template.data_schema_id,
+        data_field_keys=list(template.data_field_keys),
         created_at=template.created_at or workflow.created_at,
         updated_at=template.updated_at or workflow.updated_at,
         created_by=template.created_by or workflow.created_by,

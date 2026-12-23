@@ -39,7 +39,7 @@ agent can react to instead of raising.
 """
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -68,6 +68,8 @@ from models.workflow_task import (
     WorkflowTaskUpdate,
 )
 from repositories.approval import ApprovalRepository, SqlApprovalRepository
+from repositories.data_record import SqlDataRecordRepository
+from repositories.data_schema import SqlDataSchemaRepository
 from repositories.exceptions import (
     NotFoundError,
 )
@@ -94,6 +96,7 @@ if TYPE_CHECKING:
     # ``infrastructure.agent`` -> this module, a cycle at import time. The
     # runtime import is deferred into :func:`_scope`, the same way
     # :func:`_evaluate_completion` defers its own.
+    from services.data_record import DataCollector
     from services.mcp_tool_certificate import McpToolCertificateService
     from services.notification_dispatch import NotificationDispatcher
 
@@ -170,6 +173,10 @@ class _Scope:
     #: Not tenant scoped -- ``User`` is not a ``TenantScoped`` entity; the status
     #: guard checks the acting user's roles itself.
     user_repo: UserRepository
+    #: What the run's tasks collect, and what they have collected so far.
+    collector: "DataCollector"
+    #: Commits what a repository leaves to its caller to commit.
+    commit: Callable[[], Awaitable[None]]
 
     async def is_consultation(self, session_id: str | None) -> bool:
         """Return whether ``session_id`` is a consultation session of this run."""
@@ -234,6 +241,7 @@ async def _repos(tool_context: ToolContext) -> AsyncIterator[_Scope]:
     Raises:
         NoTenantSessionError: If no WorkflowExecution is bound to the current run.
     """
+    from services.data_record import DataCollector
     from services.mcp_tool_certificate import build_mcp_tool_certificate_service
     from services.notification_dispatch import build_notification_dispatcher
 
@@ -242,16 +250,17 @@ async def _repos(tool_context: ToolContext) -> AsyncIterator[_Scope]:
         execution_repo = SqlWorkflowExecutionRepository(db, tenant_id=tenant_id)
         user_repo = SqlUserRepository(db)
         group_repo = SqlUserGroupRepository(db, user_repo, tenant_id=tenant_id)
+        task_repo = SqlWorkflowTaskRepository(
+            db,
+            execution_repo,
+            SqlMCPServerRepository(db, tenant_id=tenant_id),
+            tenant_id=tenant_id,
+        )
         yield _Scope(
             execution_id=execution_id,
             tenant_id=tenant_id,
             execution_repo=execution_repo,
-            task_repo=SqlWorkflowTaskRepository(
-                db,
-                execution_repo,
-                SqlMCPServerRepository(db, tenant_id=tenant_id),
-                tenant_id=tenant_id,
-            ),
+            task_repo=task_repo,
             session_repo=SqlExecutionSessionRepository(db, tenant_id=tenant_id),
             approval_repo=SqlApprovalRepository(
                 db, execution_repo, group_repo, tenant_id=tenant_id
@@ -259,6 +268,12 @@ async def _repos(tool_context: ToolContext) -> AsyncIterator[_Scope]:
             certificates=build_mcp_tool_certificate_service(db, tenant_id=tenant_id),
             notifications=build_notification_dispatcher(db, tenant_id=tenant_id),
             user_repo=user_repo,
+            collector=DataCollector(
+                SqlDataRecordRepository(db, tenant_id=tenant_id),
+                SqlDataSchemaRepository(db, tenant_id=tenant_id),
+                task_repo,
+            ),
+            commit=db.commit,
         )
 
 
@@ -440,6 +455,38 @@ def _task_to_dict(
     }
 
 
+async def _finish_data(s: _Scope, task: WorkflowTaskRead, user_id: str) -> str | None:
+    """Tell what a task still has to collect, or finish its data if nothing."""
+    if task.data_schema_id is None:
+        return None
+    execution = await s.execution_repo.get(s.execution_id)
+    return await s.collector.finish(
+        task, execution.tool_mocks if execution else [], user_id=user_id
+    )
+
+
+async def _describe_tasks(
+    s: _Scope, tasks: Sequence[WorkflowTaskRead], calling_session_id: str | None
+) -> list[dict[str, Any]]:
+    """Convert tasks into dicts, with a ``data_schema`` where one collects data.
+
+    Args:
+        s: The current tool call's scope.
+        tasks: The tasks.
+        calling_session_id: The ADK session of the agent reading them.
+
+    Returns:
+        A :func:`_task_to_dict` each, in order. ``data_schema`` is what
+        :meth:`services.data_record.DataCollector.describe` says.
+    """
+    data = await s.collector.describe(s.execution_id, tasks)
+    return [
+        _task_to_dict(t, calling_session_id)
+        | ({"data_schema": data[t.id]} if t.id in data else {})
+        for t in tasks
+    ]
+
+
 def _binding_to_dict(binding: ToolBinding) -> dict[str, Any]:
     """Convert a ToolBinding into the dict :func:`_parse_tool_bindings` reads."""
     return {
@@ -593,7 +640,7 @@ async def list_workflow_tasks(tool_context: ToolContext) -> dict[str, Any]:
             tasks = await s.task_repo.list(
                 limit=1000, offset=0, workflow_execution_id=s.execution_id
             )
-            return {"tasks": [_task_to_dict(t, calling) for t in tasks]}
+            return {"tasks": await _describe_tasks(s, tasks, calling)}
     except NoTenantSessionError:
         return {"error": _NO_SESSION}
 
@@ -615,7 +662,10 @@ async def get_workflow_task(task_id: str, tool_context: ToolContext) -> dict[str
             task = await s.task_repo.get(task_id)
             if task is None or task.workflow_execution_id != s.execution_id:
                 return _not_in_session_error(task_id)
-            return _task_to_dict(task, _calling_session_id(tool_context))
+            (described,) = await _describe_tasks(
+                s, [task], _calling_session_id(tool_context)
+            )
+            return described
     except NoTenantSessionError:
         return {"error": _NO_SESSION}
 
@@ -885,6 +935,13 @@ async def update_workflow_task(
                 ) or await _status_change_denied_reason(s, existing, acting_user_id)
                 if denied is not None:
                     return {"error": denied}
+                if status_enum is WorkflowTaskStatus.completed:
+                    missing = await _finish_data(s, existing, acting_user_id)
+                    if missing is not None:
+                        return {
+                            "error": f"the task's data is not complete: {missing}. "
+                            "If it cannot be had, mark the task failed or skipped"
+                        }
                 if status_enum is WorkflowTaskStatus.in_progress and (
                     await _hold_for_initiator(s, existing, calling, acting_user_id)
                 ):
@@ -909,7 +966,69 @@ async def update_workflow_task(
             # just finished no longer needs the certificate it had.
             await _settle_certificate(s, task, acting_user_id)
             await _evaluate_completion(s, acting_user_id)
-            return _task_to_dict(task, calling)
+            (described,) = await _describe_tasks(s, [task], calling)
+            return described
+    except NoTenantSessionError:
+        return {"error": _NO_SESSION}
+
+
+async def record_tool_result(
+    task_id: str,
+    server_id: str,
+    tool_name: str,
+    fields: dict[str, Any],
+    tool_context: ToolContext,
+) -> dict[str, Any]:
+    """Store values of a tool's result as data the task collects.
+
+    For the fields of the task's ``data_schema`` whose ``filled_by`` is ``tool``.
+    You say where each value is, not the value: it is copied from your last
+    ``call_mcp_tool`` of that tool, which must have succeeded and been made since
+    the task was set ``in_progress``. Call this in a response after the one that
+    called the tool.
+
+    Args:
+        task_id: Id of the task, which must be ``in_progress``.
+        server_id: Id of the MCP server the tool was called on.
+        tool_name: The tool that was called.
+        fields: By field key, a JSON Pointer into the ``result`` that
+            ``call_mcp_tool`` returned, such as
+            ``{"instance_id": "/structured/Instances/0/InstanceId"}`` or, for a
+            tool that answered with text, ``"/content/0"``. Where the text is
+            JSON, the pointer goes on into it: ``"/content/0/InstanceId"``.
+        tool_context: Injected by ADK; identifies the current session. Not shown
+            to the model.
+
+    Returns:
+        ``{"recorded": {<field key>: <value>}}``, or ``{"error": <message>}`` when
+        the task is not yours or not in progress, the tool has not been called for
+        it or its last call failed, or a pointer does not lead to a value that fits
+        its field. Nothing is stored then.
+    """
+    try:
+        async with _repos(tool_context) as s:
+            calling = _calling_session_id(tool_context)
+            if await s.is_consultation(calling):
+                return {"error": CONSULTATION_REFUSAL}
+            task = await s.task_repo.get(task_id)
+            if task is None or task.workflow_execution_id != s.execution_id:
+                return _not_in_session_error(task_id)
+            if task.session_id != calling:
+                return {"error": _assigned_elsewhere_error(task_id)}
+            if task.status is not WorkflowTaskStatus.in_progress:
+                return {"error": f"task {task_id!r} is not in_progress"}
+            values, errors = await s.collector.store_tool_result(
+                task,
+                getattr(tool_context.session, "events", None) or [],
+                server_id,
+                tool_name,
+                fields,
+                user_id=_user_id(tool_context),
+            )
+            if errors:
+                return {"error": "; ".join(errors)}
+            await s.commit()
+            return {"recorded": values}
     except NoTenantSessionError:
         return {"error": _NO_SESSION}
 

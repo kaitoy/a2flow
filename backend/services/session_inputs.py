@@ -41,6 +41,7 @@ from infrastructure.client_tools import (
     RENDER_A2UI_TOOL_NAME,
     RENDER_APPROVAL_TOOL_NAME,
 )
+from infrastructure.data_collection import collection_task_id
 from models.execution_session import SessionInputCreate
 from repositories.exceptions import SessionInputValidationError
 from services.session_attribution import RENDER_ACK_RESPONSE
@@ -113,11 +114,14 @@ class WaitingCall(BaseModel):
             must name to resume it.
         name: ``render_approval`` or ``render_a2ui``.
         approval_id: For ``render_approval``, the approval it shows.
+        task_id: For a ``render_a2ui`` form collecting a task's data
+            (:mod:`infrastructure.data_collection`), that task.
     """
 
     tool_call_id: str
     name: str
     approval_id: str | None = None
+    task_id: str | None = None
 
 
 def waits_on_form(waiting_on: Iterable[WaitingCall], tool_call_id: str) -> bool:
@@ -336,7 +340,7 @@ def waiting_on_from_events(events: Iterable[BaseEvent]) -> list[WaitingCall]:
 
     Returns:
         The turn's :func:`open_client_calls`, each with the approval id a
-        ``render_approval`` call names.
+        ``render_approval`` call names, or the task a form collects data for.
     """
     return [
         WaitingCall(
@@ -344,6 +348,9 @@ def waiting_on_from_events(events: Iterable[BaseEvent]) -> list[WaitingCall]:
             name=name,
             approval_id=_approval_id(raw_args)
             if name == RENDER_APPROVAL_TOOL_NAME
+            else None,
+            task_id=collection_task_id(raw_args)
+            if name == RENDER_A2UI_TOOL_NAME
             else None,
         )
         for call_id, (name, raw_args) in open_client_calls(events).items()

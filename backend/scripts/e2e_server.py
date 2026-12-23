@@ -26,7 +26,12 @@ approval, then a task that calls one MCP tool:
   ``"ask"``, a user group, the first task asks that group for a note
   before it asks for approval; a refusal ends the run with the reason. With
   ``"check": true`` it asks the initiator for a host name instead, on a form
-  that checks it with the server's ``find_hosts`` tool.
+  that checks it with the server's ``find_hosts`` tool. With ``"collect"``, a
+  data schema with the fields ``name``, ``size`` (a choice), ``requested_at`` (a
+  submission time), ``comment``, ``instance_id`` and ``echoed`` (a tool's result),
+  the workflow is four other tasks: the initiator enters the first two fields,
+  the approvers' group the comment, and ``worker``, another user group, the
+  instance id; the last task calls ``echo`` and records what it answered.
 
 The script is stateless: each call reads which agent is asking from the tools
 it was given, and how far it has got from the function responses already in the
@@ -55,6 +60,13 @@ from infrastructure.demo_data import DEMO_APPROVERS_GROUP_ID, DEMO_MCP_SERVER_ID
 APPROVE_TITLE = "Request approval"
 #: Title of the request for input a scenario's ``ask`` makes.
 ASK_TITLE = "Write a note"
+#: The tasks of a scenario that collects data, and the fields each one collects.
+COLLECT_TASKS = {
+    "Request an instance": ["name", "size", "requested_at"],
+    "Comment on it": ["comment"],
+    "Report the result": ["instance_id"],
+    "Echo it": ["echoed"],
+}
 #: Finds a scenario marker, ``[e2e:{...}]``, in any text of a request.
 _MARKER = re.compile(r"\[e2e:(\{[^}]*\})\]")
 
@@ -74,6 +86,8 @@ class Plan:
         fail: Whether the design turn should end without registering templates.
         ask: The user group asked for input first, or empty to ask nobody.
         check: Whether the initiator is asked for a host name a tool checks.
+        collect: The data schema the tasks collect data for, or empty.
+        worker: The user group that enters the last of that data.
         declare_arguments: Whether the approval names the tool's arguments. The
             demo's mocked approval is recorded nowhere, so it declares none.
     """
@@ -88,6 +102,8 @@ class Plan:
     fail: bool = False
     ask: str = ""
     check: bool = False
+    collect: str = ""
+    worker: str = ""
     declare_arguments: bool = True
 
 
@@ -123,6 +139,8 @@ def _scenario_plan(marker: str) -> Plan:
         fail=bool(scenario.get("fail")),
         ask=scenario.get("ask", ""),
         check=bool(scenario.get("check")),
+        collect=scenario.get("collect", ""),
+        worker=scenario.get("worker", ""),
     )
 
 
@@ -167,6 +185,28 @@ def _design_step(responses: list[tuple[str, dict[str, Any]]], plan: Plan) -> typ
     if plan.fail:
         return _text("E2E fake LLM: registering nothing, as the scenario asks.")
     if not any(name == "register_task_templates" for name, _ in responses):
+        if plan.collect:
+            titles = list(COLLECT_TASKS)
+            return _call(
+                "register_task_templates",
+                {
+                    "tasks": [
+                        {
+                            "key": title,
+                            "title": title,
+                            "depends_on": titles[max(i - 1, 0) : i],
+                            "data_schema_id": plan.collect,
+                            "data_field_keys": COLLECT_TASKS[title],
+                            "tools": [
+                                {"server_id": plan.server_id, "tool_name": plan.tool}
+                            ]
+                            if title == "Echo it"
+                            else [],
+                        }
+                        for i, title in enumerate(titles)
+                    ]
+                },
+            )
         return _call(
             "register_task_templates",
             {
@@ -273,6 +313,98 @@ def _check_step(server_id: str) -> types.Part:
     return _form("check", "host", "Host name", "Submit", **{"@checks": checks})
 
 
+def _record_form(task: dict[str, Any]) -> types.Part:
+    """Draw the form collecting a task's data, from what the task says of it."""
+    fields = task["data_schema"]["fields"]
+    inputs = [
+        {
+            "id": field["key"],
+            "label": field["label"],
+            "value": {"@path": f"/record/{field['key']}"},
+            **(
+                {
+                    "component": "ChoicePicker",
+                    "variant": "mutuallyExclusive",
+                    "options": [{"label": o, "value": o} for o in field["options"]],
+                }
+                if field["type"] == "choice"
+                else {"component": "TextField"}
+            ),
+        }
+        for field in fields
+        if field["filled_by"] == "form"
+    ]
+    return _call(
+        "render_a2ui",
+        {
+            "surfaceId": f"record_{task['id']}",
+            "components": [
+                {
+                    "id": "root",
+                    "component": "Column",
+                    "children": [*(i["id"] for i in inputs), "submit"],
+                },
+                *inputs,
+                {
+                    "id": "submit",
+                    "component": "Button",
+                    "child": "submit_label",
+                    "variant": "primary",
+                    "action": {"event": {"name": "submit", "context": {}}},
+                },
+                {"id": "submit_label", "component": "Text", "text": "Submit"},
+            ],
+        },
+    )
+
+
+def _collect_script(tasks: list[dict[str, Any]], plan: Plan) -> list[types.Part]:
+    """Work the tasks that collect data: three with a form, one with a tool."""
+    by_title = {task["title"]: task for task in tasks}
+    script = []
+    for title, group in zip(
+        COLLECT_TASKS, ("", plan.approvers, plan.worker, None), strict=True
+    ):
+        task = by_title[title]
+        script += [
+            _call(
+                "update_workflow_task", {"task_id": task["id"], "status": "in_progress"}
+            ),
+            *(
+                [_call("request_input", {"title": title, "assignee_group_id": group})]
+                if group
+                else []
+            ),
+            *(
+                [_record_form(task)]
+                if group is not None
+                else [
+                    _call(
+                        "call_mcp_tool",
+                        {
+                            "server_id": plan.server_id,
+                            "tool_name": plan.tool,
+                            "arguments": plan.arguments,
+                        },
+                    ),
+                    _call(
+                        "record_tool_result",
+                        {
+                            "task_id": task["id"],
+                            "server_id": plan.server_id,
+                            "tool_name": plan.tool,
+                            "fields": {"echoed": "/content/0"},
+                        },
+                    ),
+                ]
+            ),
+            _call(
+                "update_workflow_task", {"task_id": task["id"], "status": "completed"}
+            ),
+        ]
+    return script
+
+
 def _execution_step(
     responses: list[tuple[str, dict[str, Any]]], plan: Plan
 ) -> types.Part:
@@ -296,6 +428,10 @@ def _execution_step(
             return _text(f"The approval was not granted: {response}")
         if name == "render_a2ui" and response.get("status") == "declined":
             return _text(f"Nobody could answer: {response.get('reason')}")
+
+    if plan.collect:
+        steps = _collect_script(responses[start][1]["tasks"], plan)
+        return steps[len(done)] if len(done) < len(steps) else _text(plan.final_text)
 
     ids = {task["title"]: task["id"] for task in responses[start][1]["tasks"]}
     approve, tool = ids[APPROVE_TITLE], ids[plan.tool_title]

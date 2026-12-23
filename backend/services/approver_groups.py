@@ -82,3 +82,20 @@ class ApproverGroupResolver:
         # group, so this returns () for them -- see repositories.user_group's
         # _validate_members.
         return tuple(await self._groups.group_ids_for_user(caller.id))
+
+    async def list_scope(
+        self, caller: User, caller_roles: Collection[str]
+    ) -> tuple[str | None, tuple[str, ...]]:
+        """Return whose runs to restrict a list to, for ``caller``.
+
+        Args:
+            caller: The authenticated user requesting the list.
+            caller_roles: The caller's effective roles.
+
+        Returns:
+            The user id and approver group ids to filter by: the caller's own,
+            or ``(None, ())`` for an admin, who reads every run of the tenant.
+        """
+        if has_any_role(caller_roles, Role.super_admin, Role.admin):
+            return None, ()
+        return caller.id, await self.group_ids_for(caller, caller_roles)

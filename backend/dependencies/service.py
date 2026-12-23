@@ -24,6 +24,8 @@ from services.agent_skill import AgentSkillService
 from services.agent_skill_sync import sync_agent_skill
 from services.approval import ApprovalService
 from services.approver_groups import ApproverGroupResolver
+from services.data_record import DataCollector, DataRecordService
+from services.data_schema import DataSchemaService
 from services.impersonation_event import ImpersonationEventService
 from services.knowledge_base import KnowledgeBaseService
 from services.knowledge_ingest import run_knowledge_job
@@ -64,6 +66,8 @@ from .repository import (
     AgentSkillRepositoryDep,
     ApprovalRepositoryDep,
     AuthSessionRepositoryDep,
+    DataRecordRepositoryDep,
+    DataSchemaRepositoryDep,
     DBSessionDep,
     EffectiveRoleRepositoryDep,
     ExecutionSessionRepositoryDep,
@@ -201,6 +205,14 @@ def get_tag_service(repo: TagRepositoryDep) -> TagService:
 
 
 TagServiceDep = Annotated[TagService, Depends(get_tag_service)]
+
+
+def get_data_schema_service(repo: DataSchemaRepositoryDep) -> DataSchemaService:
+    """Create a DataSchemaService backed by the request's tenant-scoped repository."""
+    return DataSchemaService(repo)
+
+
+DataSchemaServiceDep = Annotated[DataSchemaService, Depends(get_data_schema_service)]
 
 
 def get_mcp_server_service(
@@ -712,6 +724,18 @@ MCPElicitationServiceDep = Annotated[
 ]
 
 
+def get_data_record_service(
+    records: DataRecordRepositoryDep,
+    schemas: DataSchemaRepositoryDep,
+    access: WorkflowExecutionAccessPolicyDep,
+) -> DataRecordService:
+    """Create a DataRecordService backed by the request's repositories."""
+    return DataRecordService(records, schemas, access)
+
+
+DataRecordServiceDep = Annotated[DataRecordService, Depends(get_data_record_service)]
+
+
 def get_workflow_execution_service(
     execution_repo: WorkflowExecutionRepositoryDep,
     tasks: WorkflowTaskRepositoryDep,
@@ -725,6 +749,8 @@ def get_workflow_execution_service(
     access: WorkflowExecutionAccessPolicyDep,
     input_requests: InputRequestRepositoryDep,
     sessions: ExecutionSessionRepositoryDep,
+    records: DataRecordRepositoryDep,
+    schemas: DataSchemaRepositoryDep,
     db: DBSessionDep,
 ) -> WorkflowExecutionService:
     """Create a WorkflowExecutionService wiring the repositories, skill store, agent registry, session store, and access policy.
@@ -748,6 +774,7 @@ def get_workflow_execution_service(
         input_requests,
         sessions,
         SessionStreamRepository(db),
+        DataCollector(records, schemas, tasks),
     )
 
 
@@ -782,6 +809,8 @@ def get_workflow_task_service(
     notifications: NotificationDispatcherDep,
     certificates: McpToolCertificateServiceDep,
     sessions: ExecutionSessionRepositoryDep,
+    records: DataRecordRepositoryDep,
+    schemas: DataSchemaRepositoryDep,
 ) -> WorkflowTaskService:
     """Create a WorkflowTaskService wiring the task, execution, ADK-session, and approval repositories, the notification dispatcher, and the access policy."""
     return WorkflowTaskService(
@@ -792,6 +821,7 @@ def get_workflow_task_service(
         notifications,
         certificates,
         sessions,
+        DataCollector(records, schemas, repo),
     )
 
 

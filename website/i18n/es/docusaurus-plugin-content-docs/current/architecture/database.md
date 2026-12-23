@@ -27,6 +27,7 @@ La base de datos es también lo que coordina un backend con varias réplicas: un
 | `agent_skills` | Las definiciones de [skills de agente](../guides/agent-skills.md) y el repositorio del que se clona cada una |
 | `mcp_servers` | Los [servidores MCP](../guides/mcp-servers.md) registrados y cómo llegar a ellos |
 | `knowledge_bases`, `knowledge_sources`, `knowledge_pages` | Las [bases de conocimiento](../guides/knowledge-bases.md): los documentos subidos y las URL registradas de cada una, y las páginas redactadas a partir de ellos |
+| `data_schemas`, `data_records` | Los [datos recopilados](../guides/collected-data.md): los esquemas registrados y el registro que cada ejecución completó para cada uno |
 | `secrets` | Los [conjuntos de credenciales](../guides/secrets.md) con nombre, cifrados localmente o referenciados en Vault |
 | `workflows` | Las definiciones de [flujos de trabajo](../guides/workflows.md) y su estado en el ciclo de vida |
 | `workflow_task_templates` | La lista de tareas diseñada de antemano de un flujo de trabajo |

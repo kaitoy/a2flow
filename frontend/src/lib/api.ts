@@ -25,6 +25,12 @@ import type {
   ApprovedCall,
   AvatarConfig,
   CertificateGrant,
+  DataField,
+  DataFieldType,
+  DataRecordRead as DataRecordModel,
+  DataSchemaCreate,
+  DataSchemaRead as DataSchemaModel,
+  DataSchemaUpdate,
   DemoDataStatus,
   ExecuteWorkflowRequest,
   ExecutionSession as ExecutionSessionModel,
@@ -429,6 +435,10 @@ export type McpElicitation = WithAudit<McpElicitationModel>;
  * (`resolveApproval`) still returns the plain {@link Approval} instead.
  */
 export type ApprovalDetail = WithAudit<ApprovalReadModel>;
+/** The registered shape of the data a workflow's tasks collect. */
+export type DataSchema = WithAudit<DataSchemaModel>;
+/** What one workflow execution collected for one {@link DataSchema}. */
+export type DataRecord = WithAudit<DataRecordModel>;
 export type McpToolCertificate = WithAudit<McpToolCertificateRead>;
 export type McpServer = WithAudit<McpServerModel>;
 export type McpToolMock = WithAudit<McpToolMockModel>;
@@ -486,6 +496,10 @@ export type {
   ApprovedCall,
   AvatarConfig,
   CertificateGrant,
+  DataField,
+  DataFieldType,
+  DataSchemaCreate,
+  DataSchemaUpdate,
   DemoDataStatus,
   FailedExecutionEntry,
   FailedTaskEntry,
@@ -1138,6 +1152,56 @@ export async function updateSecret(id: string, body: SecretUpdate): Promise<Secr
 /** Delete a secret by ID. References to it fail lazily at their next resolution. */
 export async function deleteSecret(id: string): Promise<void> {
   await unwrap(sdk.deleteSecretApiV1SecretsSecretIdDelete({ path: { secret_id: id } }));
+}
+
+/** List data schemas with optional pagination, sort, and filters. */
+export async function listDataSchemas(query: ListQuery = {}): Promise<DataSchema[]> {
+  return unwrap(sdk.listDataSchemasApiV1DataSchemasGet({ query: listQuery(query) })) as Promise<
+    DataSchema[]
+  >;
+}
+
+/** Fetch a single data schema by ID. */
+export async function getDataSchema(id: string, options?: CallOptions): Promise<DataSchema> {
+  return unwrap(
+    sdk.getDataSchemaApiV1DataSchemasSchemaIdGet({ path: { schema_id: id } }),
+    options
+  ) as Promise<DataSchema>;
+}
+
+/** Register a data schema. Requires the `admin` or `developer` role. */
+export async function createDataSchema(body: DataSchemaCreate): Promise<DataSchema> {
+  return unwrap(sdk.createDataSchemaApiV1DataSchemasPost({ body })) as Promise<DataSchema>;
+}
+
+/** Update a data schema; published workflows follow the change at once. */
+export async function updateDataSchema(id: string, body: DataSchemaUpdate): Promise<DataSchema> {
+  return unwrap(
+    sdk.updateDataSchemaApiV1DataSchemasSchemaIdPatch({ path: { schema_id: id }, body })
+  ) as Promise<DataSchema>;
+}
+
+/** Delete a data schema. The backend refuses while anything uses it. */
+export async function deleteDataSchema(id: string): Promise<void> {
+  await unwrap(sdk.deleteDataSchemaApiV1DataSchemasSchemaIdDelete({ path: { schema_id: id } }));
+}
+
+/** List the records collected for one data schema, across workflow executions. */
+export async function listDataRecords(
+  schemaId: string,
+  query: ListQuery = {}
+): Promise<DataRecord[]> {
+  return unwrap(
+    sdk.listDataRecordsApiV1DataRecordsGet({ query: { ...listQuery(query), schema: schemaId } })
+  ) as Promise<DataRecord[]>;
+}
+
+/** Fetch a single collected record by ID. */
+export async function getDataRecord(id: string, options?: CallOptions): Promise<DataRecord> {
+  return unwrap(
+    sdk.getDataRecordApiV1DataRecordsRecordIdGet({ path: { record_id: id } }),
+    options
+  ) as Promise<DataRecord>;
 }
 
 /** List tags with optional pagination, sort, and filters. */

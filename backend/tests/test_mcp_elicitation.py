@@ -30,13 +30,11 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 from mcp import types
-from sqlalchemy import event as sa_event
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlmodel import SQLModel, col, select
+from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
-from infrastructure.database import _set_sqlite_pragmas
 from infrastructure.mcp_elicitation import (
     ELICITATION_ACTIVITY_TYPE,
     SqlElicitationBroker,
@@ -45,7 +43,7 @@ from models.execution_session import ExecutionSession, SessionStreamEvent
 from models.mcp_elicitation import MCPElicitation, MCPElicitationStatus
 from models.notification import Notification
 from tests import test_workflow_execution_access as _access
-from tests._engine import pg_url
+from tests._engine import make_sqlite_file_engine, pg_url
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID
 from tests.test_workflow_execution_access import (
@@ -69,11 +67,7 @@ def _separate_connections(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         return
 
     async def _file_engine() -> AsyncEngine:
-        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
-        sa_event.listen(engine.sync_engine, "connect", _set_sqlite_pragmas)
-        async with engine.begin() as conn:
-            await conn.run_sync(SQLModel.metadata.create_all)
-        return engine
+        return await make_sqlite_file_engine(tmp_path / "test.db")
 
     monkeypatch.setattr(_access, "make_test_engine", _file_engine)
 

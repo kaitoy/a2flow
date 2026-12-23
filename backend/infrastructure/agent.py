@@ -43,6 +43,7 @@ from infrastructure.task_template_tools import (
     create_task_template,
     delete_task_template,
     get_task_template,
+    list_data_schemas,
     list_task_templates,
     register_task_templates,
     update_task_template,
@@ -51,6 +52,7 @@ from infrastructure.workflow_task_tools import (
     ACTING_USER_STATE_KEY,
     get_workflow_task,
     list_workflow_tasks,
+    record_tool_result,
     update_workflow_task,
     wait_until,
 )
@@ -250,6 +252,20 @@ _DESIGN_REGISTRATION_RULES = (
     'that tool to the task with `"callable_from_forms": true`. Never set it on '
     "a tool that writes, deletes, spends, or sends, and never together with "
     "`elicits`.\n\n"
+    "Call `list_data_schemas` too. When a task has a person enter data one of "
+    "those schemas describes, set the schema's id as the task's "
+    "`data_schema_id`: what they submit is then kept as a record people can look "
+    "up across runs. A run keeps one record per schema. When several people "
+    "contribute to it -- one requests, another comments, a third reports the "
+    "outcome -- give each their own task with the same `data_schema_id`, and "
+    "list in `data_field_keys` the fields that task collects. A comment an "
+    "approver leaves in the record is such a task, separate from asking for the "
+    "approval. A field's `filled_by` says where its value comes from: `form` "
+    "fields are entered by a person; `tool` fields are copied from the result of "
+    "an MCP tool, so give them to a task that binds the tool returning them (the "
+    "id of a created resource, say); a `submission_time` field is set by the "
+    "server when the rest of its task's data is stored, so give it to the task "
+    "whose moment it records. Leave both out where no schema fits.\n\n"
     "Express the steps "
     "as a DAG and register them in a single call to `register_task_templates`, using "
     "each task's `key` and `depends_on` to encode ordering.\n\n"
@@ -438,6 +454,28 @@ EXECUTION_AGENT_INSTRUCTION = (
     "`valueKey` and `labelKey` must match it. No other tool can be called this "
     "way. A form still lets the person submit when the tool gives no answer, so "
     "handle a value that turns out to be wrong as usual.\n\n"
+    "Collecting data: a task that `list_workflow_tasks` shows with a "
+    "`data_schema` collects the `fields` listed there, each from where its "
+    "`filled_by` says. A `submission_time` is set by the server; do nothing for "
+    "it. For `tool` fields, call the task's tool, and in a later response call "
+    "`record_tool_result` with a JSON Pointer to each value in the result; the "
+    "server copies the values itself. Never ask a person for them. For `form` "
+    "fields, set the task `in_progress`, then render one form with `render_a2ui`, preceded by `request_input` when someone else "
+    "has to fill it in. The form must follow these rules, or it is sent back to "
+    "you:\n"
+    "- its `surfaceId` is `record_` followed by the task's id;\n"
+    "- it has one input for every `form` field and no other, its `value` bound "
+    'to `{"@path": "/record/<key>"}`: a `TextField` for `string` and `number` '
+    "(`variant` `number`), a `CheckBox` for `boolean`, a `DateTimeInput` with "
+    "only `enableDate` for `date`, and for `choice` a `mutuallyExclusive` "
+    "`ChoicePicker` whose options are exactly the field's `options`;\n"
+    "- it has a single button, which submits it, and `@checks` for `required` "
+    "fields and for numbers, repeated on that button.\n"
+    "`record` holds what the run has collected for the schema so far, also by "
+    "other tasks: show what the person needs to see of it as `Text`, not as an "
+    "input. To let someone correct this task's own fields, put their current "
+    "values in the form's `data` under `record`. The task cannot be `completed` "
+    "before its form was submitted and its required `tool` fields recorded.\n\n"
     "Session files: this run's chat can carry files. Any the participants "
     "attached are listed in your context at the start of the turn, and "
     "`list_session_files` gives the same list again after you add one. Read one "
@@ -637,6 +675,7 @@ _KIND_TOOLS: dict[AgentKind, list[ToolUnion]] = {
         register_task_templates,
         list_task_templates,
         list_mcp_tools,
+        list_data_schemas,
         list_knowledge_bases,
         read_knowledge_index,
         read_knowledge_page,
@@ -650,6 +689,7 @@ _KIND_TOOLS: dict[AgentKind, list[ToolUnion]] = {
         update_task_template,
         delete_task_template,
         list_mcp_tools,
+        list_data_schemas,
         list_knowledge_bases,
         read_knowledge_index,
         read_knowledge_page,
@@ -659,6 +699,7 @@ _KIND_TOOLS: dict[AgentKind, list[ToolUnion]] = {
         list_workflow_tasks,
         get_workflow_task,
         update_workflow_task,
+        record_tool_result,
         request_approval,
         get_approval,
         request_input,

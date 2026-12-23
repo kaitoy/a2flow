@@ -83,7 +83,7 @@ async def resume_waiting(
     session_input: SessionInput,
     *,
     user_id: str,
-) -> None:
+) -> bool:
     """Hand a session what it waited on someone for, and close its consultation.
 
     What the consultation was there to inform -- an approval's decision, the
@@ -95,8 +95,14 @@ async def resume_waiting(
         session_id: The session that was waiting.
         session_input: The decision or the answer.
         user_id: Recorded on both sessions' audit fields.
+
+    Returns:
+        ``True`` when the session was handed the input; ``False`` when it was
+        already busy. Nothing is changed then, and what the caller wrote without
+        committing is rolled back.
     """
-    await queue_input(sessions, session_id, session_input, user_id=user_id)
+    if not await queue_input(sessions, session_id, session_input, user_id=user_id):
+        return False
     consultation = await sessions.open_consultation(session_id)
     if consultation is not None:
         await sessions.set_state(
@@ -105,3 +111,4 @@ async def resume_waiting(
             user_id=user_id,
             clear_input=True,
         )
+    return True

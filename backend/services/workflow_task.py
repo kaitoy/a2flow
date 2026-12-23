@@ -41,10 +41,12 @@ from models.user import Role, User, has_any_role
 from models.workflow_execution import WorkflowExecution
 from models.workflow_task import (
     WorkflowTaskRead,
+    WorkflowTaskStatus,
     WorkflowTaskUpdate,
 )
 from repositories.approval import ApprovalRepository
 from repositories.exceptions import (
+    DataRecordValidationError,
     ForbiddenError,
     NotFoundError,
 )
@@ -52,6 +54,7 @@ from repositories.execution_session import ExecutionSessionRepository
 from repositories.query import FilterSpec, SortSpec
 from repositories.workflow_execution import WorkflowExecutionRepository
 from repositories.workflow_task import WorkflowTaskRepository
+from services.data_record import DataCollector
 from services.mcp_tool_certificate import McpToolCertificateService
 from services.notification_dispatch import NotificationDispatcher
 from services.workflow_execution_access import WorkflowExecutionAccessPolicy
@@ -74,6 +77,7 @@ class WorkflowTaskService:
         notifications: NotificationDispatcher,
         certificates: McpToolCertificateService,
         sessions: ExecutionSessionRepository,
+        collector: DataCollector,
     ) -> None:
         """Initialize the service.
 
@@ -95,6 +99,7 @@ class WorkflowTaskService:
                 agent drives itself.
             sessions: Repository holding the run's ADK sessions, which the
                 shared completion bookkeeping assigns newly runnable tasks to.
+            collector: Knows what data a task still has to collect.
         """
         self._repo = repo
         self._execution_repo = execution_repo
@@ -103,6 +108,7 @@ class WorkflowTaskService:
         self._notifications = notifications
         self._certificates = certificates
         self._sessions = sessions
+        self._collector = collector
 
     async def _evaluate_completion(
         self, execution_id: str, acting_user_id: str
@@ -331,6 +337,8 @@ class WorkflowTaskService:
 
         Raises:
             NotFoundError: If no task exists with the given ID.
+            DataRecordValidationError: If the task is completed before the data
+                it collects is there.
             ForbiddenError: If the caller may not act on the task's execution
                 (a designated approver and a plain admin are rejected, see
                 :meth:`_assert_execution_write_access`), or is a super admin
@@ -344,6 +352,12 @@ class WorkflowTaskService:
             await self._assert_status_change_allowed(
                 task, execution.initiator_id, caller
             )
+            if data.status is WorkflowTaskStatus.completed:
+                missing = await self._collector.finish(
+                    task, execution.tool_mocks, user_id=caller.id
+                )
+                if missing is not None:
+                    raise DataRecordValidationError(missing)
         updated = await self._repo.update(task_id, data, user_id=caller.id)
         await self._settle_certificate(updated, caller)
         await self._evaluate_completion(updated.workflow_execution_id, caller.id)

@@ -48,7 +48,12 @@ from mcp import types
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from infrastructure.mcp_gateway import MOCKED_META_KEY, McpCallContext, PrincipalKind
-from models.mcp_tool_mock import MCPToolMock, MockResponse, MockResponseKind
+from models.mcp_tool_mock import (
+    MCPToolMock,
+    MockResponse,
+    MockResponseKind,
+    find_mock,
+)
 from repositories.workflow_execution import SqlWorkflowExecutionRepository
 
 logger = logging.getLogger(__name__)
@@ -92,28 +97,6 @@ def snapshot_mock(mock: MCPToolMock) -> dict[str, Any]:
     }
 
 
-def _find(
-    snapshots: list[dict[str, Any]], server_id: str | None, tool_name: str
-) -> dict[str, Any] | None:
-    """Return the run's snapshot for one tool, or ``None`` when it is not mocked.
-
-    Args:
-        snapshots: The run's recorded mock snapshots.
-        server_id: The registered MCP server, or ``None`` for a built-in tool.
-        tool_name: The tool being called.
-
-    Returns:
-        The matching snapshot, or ``None``.
-    """
-    for snapshot in snapshots:
-        if (
-            snapshot.get("mcpServerId") == server_id
-            and snapshot.get("toolName") == tool_name
-        ):
-            return snapshot
-    return None
-
-
 async def resolve_mock(
     db: AsyncSession,
     execution_id: str,
@@ -150,7 +133,7 @@ async def resolve_mock(
     execution = await repo.get(execution_id)
     if execution is None or not execution.tool_mocks:
         return None
-    snapshot = _find(execution.tool_mocks, server_id, tool_name)
+    snapshot = find_mock(execution.tool_mocks, server_id, tool_name)
     if snapshot is None:
         return None
     raw = snapshot.get("responses") or []
@@ -249,7 +232,8 @@ class WorkflowExecutionToolStub:
         if execution is None or not execution.tool_mocks:
             return False
         return (
-            _find(execution.tool_mocks, ctx.server_id, ctx.tool_name or "") is not None
+            find_mock(execution.tool_mocks, ctx.server_id, ctx.tool_name or "")
+            is not None
         )
 
     async def answer(

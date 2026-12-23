@@ -53,6 +53,7 @@ from models.workflow_task_template import (
     WorkflowTaskTemplateUpdate,
 )
 from repositories.agent_skill import SqlAgentSkillRepository
+from repositories.data_schema import DataSchemaRepository, SqlDataSchemaRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.exceptions import (
     DependencyCycleError,
@@ -109,6 +110,7 @@ class _Scope:
     tenant_id: str
     template_repo: WorkflowTaskTemplateRepository
     workflow_repo: WorkflowRepository
+    schema_repo: DataSchemaRepository
 
     async def mark_design_edited(self, tool_context: ToolContext) -> None:
         """Settle the templates' parent workflow status after a write.
@@ -181,6 +183,7 @@ async def _repos(tool_context: ToolContext) -> AsyncIterator[_Scope]:
                 tenant_id=tenant_id,
             ),
             workflow_repo=workflow_repo,
+            schema_repo=SqlDataSchemaRepository(db, tenant_id=tenant_id),
         )
 
 
@@ -192,6 +195,8 @@ def _template_to_dict(template: WorkflowTaskTemplateRead) -> dict[str, Any]:
         "description": template.description,
         "depends_on_ids": list(template.depends_on_ids),
         "tool_bindings": [_binding_to_dict(b) for b in template.tool_bindings],
+        "data_schema_id": template.data_schema_id,
+        "data_field_keys": list(template.data_field_keys),
     }
 
 
@@ -221,7 +226,9 @@ async def register_task_templates(
              "requires_input_approval": true,   # optional, default true
              "elicits": false,                  # optional, default false
              "callable_from_forms": false}      # optional, default false
-          ]
+          ],
+          "data_schema_id": "<id>",    # optional data schema the task collects for
+          "data_field_keys": ["host"]  # optional, its fields to collect; default all
         }
 
     A ``title`` is a terse imperative label, not a sentence: 2 to 4 words and at
@@ -260,6 +267,12 @@ async def register_task_templates(
     name is already taken, which networks a region has. The form then calls the
     tool by itself while the person fills it in. Never set it on a tool that
     writes, deletes, spends, or sends, nor together with ``elicits``.
+
+    Set ``data_schema_id`` on a task that collects data one of the schemas from
+    ``list_data_schemas`` describes, from a person or from a tool's result. At run
+    time the values are stored, one record per run and schema. Tasks with the same schema fill in the same
+    record, each its own ``data_field_keys``: what was requested, an approver's
+    comment, the outcome.
 
     Moves a ``published`` parent workflow to ``modified``.
 
@@ -332,6 +345,8 @@ async def register_task_templates(
                         description=entry.get("description"),
                         depends_on_ids=dep_ids,
                         tool_bindings=bindings_by_key[key],
+                        data_schema_id=entry.get("data_schema_id") or None,
+                        data_field_keys=entry.get("data_field_keys") or [],
                     )
                 except ValidationError as exc:
                     # A field constraint the pre-checks above don't cover. Hand
@@ -368,6 +383,8 @@ async def create_task_template(
     description: str | None = None,
     depends_on_ids: list[str] | None = None,
     tool_bindings: list[dict[str, Any]] | None = None,
+    data_schema_id: str | None = None,
+    data_field_keys: list[str] | None = None,
 ) -> dict[str, Any]:
     """Create a single task template in the current workflow's task templates.
 
@@ -394,6 +411,10 @@ async def create_task_template(
             only reads, ``"elicits": true`` for one that asks the initiator
             questions mid-call, and ``"callable_from_forms": true`` for one the
             task's forms may call -- see ``register_task_templates`` for all.
+        data_schema_id: Id of the data schema whose data the task has a person fill
+            in, from ``list_data_schemas``.
+        data_field_keys: Which of the schema's fields this task collects; all of
+            them when omitted.
 
     Returns:
         The created task dict, or ``{"error": <message>}`` on an unknown
@@ -414,6 +435,8 @@ async def create_task_template(
                 description=description,
                 depends_on_ids=depends_on_ids or [],
                 tool_bindings=bindings,
+                data_schema_id=data_schema_id or None,
+                data_field_keys=data_field_keys or [],
             )
             template = await s.template_repo.create(
                 data, user_id=_user_id(tool_context)
@@ -451,6 +474,34 @@ async def list_task_templates(tool_context: ToolContext) -> dict[str, Any]:
         return {"error": _NO_SESSION}
 
 
+async def list_data_schemas(tool_context: ToolContext) -> dict[str, Any]:
+    """List the data schemas a task template may collect data for.
+
+    Args:
+        tool_context: Injected by ADK; identifies the current session. Not shown
+            to the model.
+
+    Returns:
+        ``{"data_schemas": [{"id", "name", "description", "fields"}, ...]}``, each
+        field with its ``key``, ``label``, ``type``, ``required``, ``options`` and
+        ``filled_by``, or ``{"error": <message>}`` if the session cannot be
+        resolved.
+    """
+    try:
+        async with _repos(tool_context) as s:
+            schemas = await s.schema_repo.list(limit=1000, offset=0)
+            return {
+                "data_schemas": [
+                    schema.model_dump(
+                        mode="json", include={"id", "name", "description", "fields"}
+                    )
+                    for schema in schemas
+                ]
+            }
+    except NoTenantSessionError:
+        return {"error": _NO_SESSION}
+
+
 async def get_task_template(
     template_id: str, tool_context: ToolContext
 ) -> dict[str, Any]:
@@ -482,6 +533,8 @@ async def update_task_template(
     description: str | None = None,
     depends_on_ids: list[str] | None = None,
     tool_bindings: list[dict[str, Any]] | None = None,
+    data_schema_id: str | None = None,
+    data_field_keys: list[str] | None = None,
 ) -> dict[str, Any]:
     """Update fields of a task template in the current workflow's task templates.
 
@@ -510,6 +563,11 @@ async def update_task_template(
             only reads, ``"elicits": true`` for one that asks the initiator
             questions mid-call, and ``"callable_from_forms": true`` for one the
             task's forms may call, if changing.
+        data_schema_id: Id of the data schema whose data the task has a person fill
+            in, from ``list_data_schemas``, if changing; an empty
+            string stops it collecting data.
+        data_field_keys: Which of the schema's fields this task collects; all of
+            them when omitted, if changing.
 
     Returns:
         The updated task dict, or ``{"error": <message>}`` on an unknown
@@ -538,6 +596,10 @@ async def update_task_template(
                 fields["depends_on_ids"] = depends_on_ids
             if bindings is not None:
                 fields["tool_bindings"] = bindings
+            if data_schema_id is not None:
+                fields["data_schema_id"] = data_schema_id or None
+            if data_field_keys is not None:
+                fields["data_field_keys"] = data_field_keys
             try:
                 template = await s.template_repo.update(
                     template_id,

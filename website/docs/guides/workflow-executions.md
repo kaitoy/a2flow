@@ -153,6 +153,8 @@ The forms the agent shows are the initiator's to fill in. When a task needs some
 
 The answer stays in the chat. There is no separate list of input requests, unlike [approvals](./approvals.md#browsing-approvals).
 
+Some forms collect data that is kept beyond the chat. What is submitted on them is also listed under [Collected Data](./collected-data.md), and a value that does not fit is refused, leaving the form open to correct.
+
 ### Forms that check what you enter {#forms-that-check-what-you-enter}
 
 A form can check a value before you submit it, and can look things up while you fill it in, without a message to the agent.

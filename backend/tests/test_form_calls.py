@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from infrastructure.form_calls import _coerce, _options
+from infrastructure.form_calls import _options
+from infrastructure.form_values import coerce_to_schema
 from infrastructure.input_request_tools import request_input
 from infrastructure.mcp_client import McpConnection
 from models.mcp_server import MCPServer, McpTransport
@@ -319,7 +320,7 @@ async def test_text_is_sent_as_the_type_the_tool_declares(
     ],
 )
 def test_coerce(value: Any, schema: Any, expected: Any) -> None:
-    result = _coerce(value, schema)
+    result = coerce_to_schema(value, schema)
     assert result == expected and type(result) is type(expected)
 
 

@@ -85,6 +85,8 @@ Les modèles de tâches d'un brouillon s'affinent de deux façons, à combiner l
 
 Les modèles reproduisent la structure des tâches d'une exécution (titre, description, liens de dépendance et liaisons d'outils), mais ne portent **aucun état** : le cycle de vie appartient à une exécution, pas à la conception. Les dépendances doivent pointer vers des modèles du même workflow, et un lien qui fermerait un cycle est refusé.
 
+**Collecter des données.** **Données à collecter** indique, dans un modèle, le [schéma de données](./collected-data.md#having-a-task-collect-data) dont la tâche collecte les champs, auprès d'une personne ou dans le résultat d'un outil. Les valeurs sont conservées dans un enregistrement consultable d'une exécution à l'autre.
+
 ## Publier {#publishing}
 
 **Publier**, sur la page de détail du workflow, est ce qui rend un workflow exécutable. C'est une action de **Relecteur** : un Développeur construit et modifie un workflow mais ne le publie plus, de sorte que la personne qui promeut une conception n'est pas celle qui l'a rédigée. Il faut au moins un modèle et aucune génération en cours.

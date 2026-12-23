@@ -306,3 +306,25 @@ class McpToolMockRead(BaseEntity):
             attached tag ids.
         """
         return cls.model_validate({**mock.model_dump(), "tag_ids": tag_ids})
+
+
+def find_mock(
+    snapshots: list[dict[str, Any]], server_id: str | None, tool_name: str
+) -> dict[str, Any] | None:
+    """Return the run's snapshot for one tool, or ``None`` when it is not mocked.
+
+    Args:
+        snapshots: The run's recorded mock snapshots.
+        server_id: The registered MCP server, or ``None`` for a built-in tool.
+        tool_name: The tool being called.
+
+    Returns:
+        The matching snapshot, or ``None``.
+    """
+    for snapshot in snapshots:
+        if (
+            snapshot.get("mcpServerId") == server_id
+            and snapshot.get("toolName") == tool_name
+        ):
+            return snapshot
+    return None

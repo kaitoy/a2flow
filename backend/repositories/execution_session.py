@@ -206,7 +206,8 @@ class SqlExecutionSessionRepository(TenantScopedRepository[ExecutionSession]):
 
         Returns:
             ``True`` when the input was queued, ``False`` when the session was
-            busy or not found.
+            busy or not found. The transaction is then rolled back, along with
+            whatever the caller had written in it.
 
         Queued input also recomputes the run's status (see
         :meth:`_sync_execution_status`), in the same commit.
@@ -231,10 +232,13 @@ class SqlExecutionSessionRepository(TenantScopedRepository[ExecutionSession]):
             )
         )
         result = await self._db.exec(stmt)
-        if result.rowcount:
-            await self._sync_execution_status(session_id)
+        if not result.rowcount:
+            # What the caller wrote along with the input goes with it.
+            await self._db.rollback()
+            return False
+        await self._sync_execution_status(session_id)
         await self._db.commit()
-        return bool(result.rowcount)
+        return True
 
     async def set_state(
         self,

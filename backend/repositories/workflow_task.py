@@ -15,6 +15,7 @@ must exist when bindings are written.
 """
 
 from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from typing import Protocol
 
 from sqlmodel import col, select, update
@@ -26,11 +27,13 @@ from models.workflow_task import (
     WorkflowTaskCreate,
     WorkflowTaskDependency,
     WorkflowTaskRead,
+    WorkflowTaskStatus,
     WorkflowTaskToolBinding,
     WorkflowTaskUpdate,
 )
 from repositories._integrity import commit_or_translate_user_fk
 from repositories._scoped import TenantScopedRepository
+from repositories.data_schema import SqlDataSchemaRepository
 from repositories.exceptions import (
     DependencyCycleError,
     ForeignKeyViolationError,
@@ -75,6 +78,8 @@ class WorkflowTaskRepository(Protocol):
 
     async def claim(self, task_id: str, session_id: str, *, user_id: str) -> bool: ...
 
+    async def mark_data_submitted(self, task_id: str, *, user_id: str) -> None: ...
+
 
 class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
     """SQLModel-backed implementation of WorkflowTaskRepository.
@@ -101,6 +106,7 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
         super().__init__(session, tenant_id=tenant_id)
         self._execution = execution_repo
         self._mcp = mcp_repo
+        self._schemas = SqlDataSchemaRepository(session, tenant_id=tenant_id)
 
     async def get(self, task_id: str) -> WorkflowTaskRead | None:
         """Return the WorkflowTask with the given ID resolved into a read model, or ``None``."""
@@ -172,6 +178,7 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
         await self._validate_dependencies(task.id, data.workflow_execution_id, dep_ids)
         bindings = _dedupe_bindings(data.tool_bindings or [])
         await self._validate_bindings(bindings)
+        await self._validate_data_schema(data.data_schema_id)
         self._db.add(task)
         for dep_id in dep_ids:
             self._db.add(WorkflowTaskDependency(task_id=task.id, depends_on_id=dep_id))
@@ -193,11 +200,17 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
         title, description, dependency edges and tool bindings a task was
         created with are never touched here. ``workflow_execution_id`` is not
         part of the payload either, so no parent re-validation is needed.
+        Becoming ``in_progress`` stamps ``started_at``.
         """
         self._require_tenant()
         task = await self._get_scoped(task_id)
         if task is None:
             raise NotFoundError("WorkflowTask", task_id)
+        if (
+            data.status is WorkflowTaskStatus.in_progress
+            and task.status is not WorkflowTaskStatus.in_progress
+        ):
+            task.started_at = datetime.now(UTC)
         task.sqlmodel_update(data.model_dump(exclude_unset=True))
         task.updated_by = user_id
         self._db.add(task)
@@ -250,6 +263,37 @@ class SqlWorkflowTaskRepository(TenantScopedRepository[WorkflowTask]):
         result = await self._db.exec(stmt)
         await commit_or_translate_user_fk(self._db, user_id=user_id)
         return bool(result.rowcount)
+
+    async def mark_data_submitted(self, task_id: str, *, user_id: str) -> None:
+        """Record that the form collecting a task's data was just submitted.
+
+        Leaves the commit to the caller, whose transaction also stores the data.
+
+        Args:
+            task_id: The task whose data was submitted.
+            user_id: Who submitted it, recorded on ``updated_by``.
+        """
+        await self._db.exec(
+            update(WorkflowTask)
+            .where(
+                col(WorkflowTask.id) == task_id,
+                col(WorkflowTask.tenant_id) == self._require_tenant(),
+            )
+            .values(data_submitted_at=datetime.now(UTC), updated_by=user_id)
+        )
+
+    async def _validate_data_schema(self, schema_id: str | None) -> None:
+        """Reject a data schema that does not exist in the tenant.
+
+        Args:
+            schema_id: The schema the task collects data for, if any.
+
+        Raises:
+            ForeignKeyViolationError: If it was deleted since the design was
+                published.
+        """
+        if schema_id is not None and not await self._schemas.exists(schema_id):
+            raise ForeignKeyViolationError("DataSchema", schema_id)
 
     # -- tool-binding helpers ------------------------------------------------
 
