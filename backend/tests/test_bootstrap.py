@@ -669,13 +669,13 @@ async def test_llm_env_does_nothing_when_unset(settings_engine: AsyncEngine) -> 
 async def test_llm_env_loads_the_model_and_an_encrypted_key(
     settings_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "litellm:openai/gpt-6.1-sol")
+    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "litellm:openai/gpt-6.2-sol")
     monkeypatch.setenv("SYSTEM_DEFAULT_LLM_API_KEY", "sk-from-env")
 
     await _boot(settings_engine)
 
     row = await _settings_row(settings_engine)
-    assert row.llm_model == "litellm:openai/gpt-6.1-sol"
+    assert row.llm_model == "litellm:openai/gpt-6.2-sol"
     assert row.llm_api_key is not None
     assert row.llm_api_key != "sk-from-env"
     assert get_secret_cipher().decrypt(row.llm_api_key) == "sk-from-env"
@@ -687,13 +687,13 @@ async def test_llm_env_overwrites_a_value_saved_since_on_every_restart(
 ) -> None:
     """Like ``SMTP_*``: a set variable wins over the screen at the next restart,
     so rotating it is enough to rotate the stored key."""
-    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "gemini-3.8-flash")
+    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "gemini-helium")
     monkeypatch.setenv("SYSTEM_DEFAULT_LLM_API_KEY", "sk-from-env")
     await _boot(settings_engine)
     async with AsyncSession(settings_engine) as session:
         row = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
         assert row is not None
-        row.llm_model = "litellm:anthropic/claude-sonnet-5-5"
+        row.llm_model = "litellm:anthropic/claude-sonnet-5-6"
         session.add(row)
         await session.commit()
 
@@ -701,7 +701,7 @@ async def test_llm_env_overwrites_a_value_saved_since_on_every_restart(
     await _boot(settings_engine)
 
     row = await _settings_row(settings_engine)
-    assert row.llm_model == "gemini-3.8-flash"
+    assert row.llm_model == "gemini-helium"
     assert row.llm_api_key is not None
     assert get_secret_cipher().decrypt(row.llm_api_key) == "sk-rotated"
 
@@ -709,16 +709,16 @@ async def test_llm_env_overwrites_a_value_saved_since_on_every_restart(
 async def test_llm_env_leaves_a_field_alone_while_its_variable_is_unset(
     settings_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "gemini-3.8-flash")
+    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "gemini-helium")
     monkeypatch.setenv("SYSTEM_DEFAULT_LLM_API_KEY", "sk-from-env")
     await _boot(settings_engine)
 
-    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "litellm:openai/gpt-6.1-sol")
+    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "litellm:openai/gpt-6.2-sol")
     monkeypatch.setenv("SYSTEM_DEFAULT_LLM_API_KEY", "")
     await _boot(settings_engine)
 
     row = await _settings_row(settings_engine)
-    assert row.llm_model == "litellm:openai/gpt-6.1-sol"
+    assert row.llm_model == "litellm:openai/gpt-6.2-sol"
     assert row.llm_api_key is not None
     assert get_secret_cipher().decrypt(row.llm_api_key) == "sk-from-env"
 
@@ -747,13 +747,13 @@ async def test_a_bad_smtp_variable_does_not_hold_back_the_llm(
 ) -> None:
     monkeypatch.setenv("SMTP_PORT", "99999")
     monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
-    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "gemini-3.8-flash")
+    monkeypatch.setenv("SYSTEM_DEFAULT_LLM_MODEL", "gemini-helium")
 
     await _boot(settings_engine)
 
     row = await _settings_row(settings_engine)
     assert row.smtp_host is None
-    assert row.llm_model == "gemini-3.8-flash"
+    assert row.llm_model == "gemini-helium"
 
 
 # ---------- apply_system_settings_env_overrides: DEFAULT_TENANT_LLM_MODE / MAX_TENANTS ----------

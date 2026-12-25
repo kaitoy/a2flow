@@ -94,10 +94,10 @@ async def test_nothing_configured_falls_back_to_the_built_in_model(
 async def test_the_platform_llm_applies_to_a_tenant_on_system_default(
     engine: AsyncEngine,
 ) -> None:
-    await _configure(engine, system=("litellm:openai/gpt-6.1-sol", "sk-system"))
+    await _configure(engine, system=("litellm:openai/gpt-6.2-sol", "sk-system"))
 
     assert await _resolve(engine) == ResolvedLlm(
-        "litellm:openai/gpt-6.1-sol", "sk-system"
+        "litellm:openai/gpt-6.2-sol", "sk-system"
     )
 
 
@@ -106,11 +106,11 @@ async def test_a_tenants_own_values_are_ignored_on_system_default(
 ) -> None:
     await _configure(
         engine,
-        system=("gemini-3.8-flash", "sk-system"),
-        tenant=(LlmMode.system_default, "litellm:openai/gpt-6.1-sol", "sk-tenant"),
+        system=("gemini-helium", "sk-system"),
+        tenant=(LlmMode.system_default, "litellm:openai/gpt-6.2-sol", "sk-tenant"),
     )
 
-    assert await _resolve(engine) == ResolvedLlm("gemini-3.8-flash", "sk-system")
+    assert await _resolve(engine) == ResolvedLlm("gemini-helium", "sk-system")
 
 
 @pytest.mark.parametrize("mode", [LlmMode.super_admin, LlmMode.tenant_admin])
@@ -119,12 +119,12 @@ async def test_a_tenants_own_llm_overrides_the_platforms(
 ) -> None:
     await _configure(
         engine,
-        system=("gemini-3.8-flash", "sk-system"),
-        tenant=(mode, "litellm:openai/gpt-6.1-sol", "sk-tenant"),
+        system=("gemini-helium", "sk-system"),
+        tenant=(mode, "litellm:openai/gpt-6.2-sol", "sk-tenant"),
     )
 
     assert await _resolve(engine) == ResolvedLlm(
-        "litellm:openai/gpt-6.1-sol", "sk-tenant"
+        "litellm:openai/gpt-6.2-sol", "sk-tenant"
     )
 
 
@@ -133,18 +133,18 @@ async def test_a_super_admin_set_tenant_without_a_key_inherits_the_platforms(
 ) -> None:
     await _configure(
         engine,
-        system=("gemini-3.8-flash", "sk-system"),
-        tenant=(LlmMode.super_admin, "litellm:openai/gpt-6.1-sol", None),
+        system=("gemini-helium", "sk-system"),
+        tenant=(LlmMode.super_admin, "litellm:openai/gpt-6.2-sol", None),
     )
 
     assert await _resolve(engine) == ResolvedLlm(
-        "litellm:openai/gpt-6.1-sol", "sk-system"
+        "litellm:openai/gpt-6.2-sol", "sk-system"
     )
 
 
 @pytest.mark.parametrize(
     ("model", "key"),
-    [("litellm:openai/gpt-6.1-sol", None), (None, "sk-tenant"), (None, None)],
+    [("litellm:openai/gpt-6.2-sol", None), (None, "sk-tenant"), (None, None)],
     ids=["model-only", "key-only", "neither"],
 )
 async def test_an_admin_set_llm_missing_a_half_never_runs_on_the_platforms(
@@ -153,7 +153,7 @@ async def test_an_admin_set_llm_missing_a_half_never_runs_on_the_platforms(
     # Otherwise the tenant would run, and be billed, on the platform's LLM.
     await _configure(
         engine,
-        system=("gemini-3.8-flash", "sk-system"),
+        system=("gemini-helium", "sk-system"),
         tenant=(LlmMode.tenant_admin, model, key),
     )
 
@@ -166,20 +166,20 @@ async def test_a_tenant_without_a_model_inherits_the_platforms(
 ) -> None:
     await _configure(
         engine,
-        system=("litellm:openai/gpt-6.1-sol", None),
+        system=("litellm:openai/gpt-6.2-sol", None),
         tenant=(LlmMode.super_admin, None, "sk-tenant"),
     )
 
     assert await _resolve(engine) == ResolvedLlm(
-        "litellm:openai/gpt-6.1-sol", "sk-tenant"
+        "litellm:openai/gpt-6.2-sol", "sk-tenant"
     )
 
 
 async def test_an_unknown_tenant_gets_the_platforms_llm(engine: AsyncEngine) -> None:
-    await _configure(engine, system=("gemini-3.8-flash", "sk-system"))
+    await _configure(engine, system=("gemini-helium", "sk-system"))
 
     assert await _resolve(engine, "no-such-tenant") == ResolvedLlm(
-        "gemini-3.8-flash", "sk-system"
+        "gemini-helium", "sk-system"
     )
 
 
@@ -189,7 +189,7 @@ async def _reference_key(engine: AsyncEngine, mode: LlmMode, ref: str) -> None:
         tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)
         assert tenant is not None
         tenant.llm_mode, tenant.llm_api_key_ref = mode, ref
-        tenant.llm_model = "litellm:openai/gpt-6.1-sol"
+        tenant.llm_model = "litellm:openai/gpt-6.2-sol"
         session.add(tenant)
         await session.commit()
 
@@ -197,19 +197,19 @@ async def _reference_key(engine: AsyncEngine, mode: LlmMode, ref: str) -> None:
 async def test_a_referenced_key_is_read_from_the_tenants_secret(
     engine: AsyncEngine,
 ) -> None:
-    await _configure(engine, system=("gemini-3.8-flash", "sk-system"))
+    await _configure(engine, system=("gemini-helium", "sk-system"))
     await seed_local_secret(engine, "llm", {"key": "sk-from-secret"})
     await _reference_key(engine, LlmMode.tenant_admin, "llm/key")
 
     assert await _resolve(engine) == ResolvedLlm(
-        "litellm:openai/gpt-6.1-sol", "sk-from-secret"
+        "litellm:openai/gpt-6.2-sol", "sk-from-secret"
     )
 
 
 async def test_an_unresolvable_referenced_key_is_an_error_not_a_fallback(
     engine: AsyncEngine,
 ) -> None:
-    await _configure(engine, system=("gemini-3.8-flash", "sk-system"))
+    await _configure(engine, system=("gemini-helium", "sk-system"))
     await _reference_key(engine, LlmMode.tenant_admin, "gone/key")
 
     with pytest.raises(SecretResolutionError):
@@ -220,12 +220,12 @@ async def test_a_key_that_no_longer_decrypts_is_an_error_not_a_fallback(
     engine: AsyncEngine,
 ) -> None:
     """Silently using the platform's key would bill the wrong account."""
-    await _configure(engine, system=("gemini-3.8-flash", "sk-system"))
+    await _configure(engine, system=("gemini-helium", "sk-system"))
     async with AsyncSession(engine) as session:
         tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)
         assert tenant is not None
         tenant.llm_mode = LlmMode.tenant_admin
-        tenant.llm_model = "litellm:openai/gpt-6.1-sol"
+        tenant.llm_model = "litellm:openai/gpt-6.2-sol"
         tenant.llm_api_key = "not-a-fernet-token"
         session.add(tenant)
         await session.commit()
@@ -245,7 +245,7 @@ async def test_an_empty_referenced_key_is_an_error_not_the_environments(
     provider variable -- so a tenant admin pointing at an empty entry would
     run any model on the platform's credentials.
     """
-    await _configure(engine, system=("gemini-3.8-flash", None))
+    await _configure(engine, system=("gemini-helium", None))
     await seed_local_secret(engine, "llm", {"key": empty})
     await _reference_key(engine, mode, "llm/key")
 
@@ -256,7 +256,7 @@ async def test_an_empty_referenced_key_is_an_error_not_the_environments(
 async def test_an_empty_stored_key_is_an_error_not_the_environments(
     engine: AsyncEngine,
 ) -> None:
-    await _configure(engine, system=("gemini-3.8-flash", None))
+    await _configure(engine, system=("gemini-helium", None))
     data_key = await tenant_cipher(engine)
     async with AsyncSession(engine) as session:
         tenant = await session.get(Tenant, DEFAULT_TEST_TENANT_ID)

@@ -56,6 +56,12 @@ from infrastructure.locks import LockNotAcquiredError, advisory_lock, agent_run_
 from infrastructure.secret_cipher import get_secret_cipher
 from infrastructure.session_fork import fork_adk_session
 from infrastructure.skill_manager import SkillManager
+from infrastructure.turn_context import (
+    BRANCH_REPORTS,
+    CURRENT_TIME,
+    INPUT_REQUEST,
+    SESSION_FILES,
+)
 from models.execution_session import (
     ExecutionSession,
     ExecutionSessionKind,
@@ -287,8 +293,14 @@ class SessionRunner:
         tools = client_tools()
         if consultation:
             asked = await self._input_request(db, tenant_id, parent_id)
-            if asked:
-                context.insert(0, Context(description="Input request", value=asked))
+            # Said even when there is none: an earlier turn may have named one.
+            context.insert(
+                0,
+                Context(
+                    description=INPUT_REQUEST,
+                    value=asked or "The waiting session has no open input request.",
+                ),
+            )
             context.insert(
                 0,
                 Context(
@@ -305,9 +317,7 @@ class SessionRunner:
                 db, tenant_id, executions, execution.id
             )
             if reports:
-                context.insert(
-                    0, Context(description="Finished branch reports", value=reports)
-                )
+                context.insert(0, Context(description=BRANCH_REPORTS, value=reports))
         run_id = str(uuid.uuid4())
         turn_started = datetime.now(UTC)
         input_data = with_user_id(
@@ -567,7 +577,7 @@ class SessionRunner:
             max_file_bytes=settings.session_file_max_bytes,
             max_total_bytes=settings.session_files_max_total_bytes,
         ).list(execution.id)
-        context = [Context(description="Current time", value=current_time())]
+        context = [Context(description=CURRENT_TIME, value=current_time())]
         if execution.prompt:
             context.append(
                 Context(description="Workflow prompt", value=execution.prompt)
@@ -575,7 +585,7 @@ class SessionRunner:
         if files:
             context.append(
                 Context(
-                    description="Files attached to this session",
+                    description=SESSION_FILES,
                     value=describe_session_files(files),
                 )
             )

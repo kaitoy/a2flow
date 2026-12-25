@@ -9,10 +9,10 @@ sidebar_position: 3
 
 | 提供商 | 值 |
 |---|---|
-| Google Gemini（默认） | `gemini-3.8-flash` |
-| OpenAI（通过 LiteLLM） | `litellm:openai/gpt-6.1-sol` |
-| Anthropic（通过 LiteLLM） | `litellm:anthropic/claude-sonnet-5-5` |
-| Amazon Bedrock（通过 LiteLLM） | `litellm:bedrock/global.anthropic.claude-sonnet-5-5` |
+| Google Gemini（默认） | `gemini-helium` |
+| OpenAI（通过 LiteLLM） | `litellm:openai/gpt-6.2-sol` |
+| Anthropic（通过 LiteLLM） | `litellm:anthropic/claude-sonnet-5-6` |
+| Amazon Bedrock（通过 LiteLLM） | `litellm:bedrock/global.anthropic.claude-sonnet-5-6` |
 
 它们是系统的默认 LLM。后端每次启动都会把它们写入[系统设置](../guides/system-settings.md#llm)，因此已设置的变量总是优先于该界面；想在界面中更改某个字段，就不要设置对应的变量。确切规则见 [LLM](../operations/configuration.md#llm)。租户可以使用其他模型或自己的密钥，详见[租户的 LLM](../guides/users-and-groups.md#tenant-llm)。
 
@@ -22,7 +22,7 @@ sidebar_position: 3
 |---|---|
 | 1 | 租户自己的 LLM（超级管理员为该租户设置过时） |
 | 2 | 系统设置界面中系统的 LLM |
-| 3 | 内置的默认模型 `gemini-3.8-flash` |
+| 3 | 内置的默认模型 `gemini-helium` |
 
 如果两处都没有密钥，则像以前一样读取提供商自己的环境变量：`GOOGLE_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY` 或 `AWS_BEARER_TOKEN_BEDROCK`。
 
@@ -31,21 +31,21 @@ sidebar_position: 3
 ## Gemini（默认） {#gemini-default}
 
 ```env
-SYSTEM_DEFAULT_LLM_MODEL=gemini-3.8-flash
+SYSTEM_DEFAULT_LLM_MODEL=gemini-helium
 SYSTEM_DEFAULT_LLM_API_KEY=your_google_api_key_here
 ```
 
 ## OpenAI（通过 LiteLLM） {#openai-via-litellm}
 
 ```env
-SYSTEM_DEFAULT_LLM_MODEL=litellm:openai/gpt-6.1-sol
+SYSTEM_DEFAULT_LLM_MODEL=litellm:openai/gpt-6.2-sol
 SYSTEM_DEFAULT_LLM_API_KEY=your_openai_api_key_here
 ```
 
 ## Anthropic（通过 LiteLLM） {#anthropic-via-litellm}
 
 ```env
-SYSTEM_DEFAULT_LLM_MODEL=litellm:anthropic/claude-sonnet-5-5
+SYSTEM_DEFAULT_LLM_MODEL=litellm:anthropic/claude-sonnet-5-6
 SYSTEM_DEFAULT_LLM_API_KEY=your_anthropic_api_key_here
 ```
 
@@ -54,6 +54,6 @@ SYSTEM_DEFAULT_LLM_API_KEY=your_anthropic_api_key_here
 这种方式所需的 `boto3` 和 `botocore[crt]` 软件包已随后端提供，因此无需额外安装。
 
 ```env
-SYSTEM_DEFAULT_LLM_MODEL=litellm:bedrock/global.anthropic.claude-sonnet-5-5
+SYSTEM_DEFAULT_LLM_MODEL=litellm:bedrock/global.anthropic.claude-sonnet-5-6
 SYSTEM_DEFAULT_LLM_API_KEY=your_bedrock_bearer_token_here
 ```

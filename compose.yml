@@ -5,15 +5,15 @@
 #   docker compose up --build
 #
 # Usage (OpenAI):
-#   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:openai/gpt-6.1-sol\nSYSTEM_DEFAULT_LLM_API_KEY=<your-key>\n' > .env
+#   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:openai/gpt-6.2-sol\nSYSTEM_DEFAULT_LLM_API_KEY=<your-key>\n' > .env
 #   docker compose up --build
 #
 # Usage (Anthropic):
-#   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:anthropic/claude-sonnet-5-5\nSYSTEM_DEFAULT_LLM_API_KEY=<your-key>\n' > .env
+#   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:anthropic/claude-sonnet-5-6\nSYSTEM_DEFAULT_LLM_API_KEY=<your-key>\n' > .env
 #   docker compose up --build
 #
 # Usage (Amazon Bedrock):
-#   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:bedrock/global.anthropic.claude-sonnet-5-5\nSYSTEM_DEFAULT_LLM_API_KEY=<token>\n' > .env
+#   printf 'SYSTEM_DEFAULT_LLM_MODEL=litellm:bedrock/global.anthropic.claude-sonnet-5-6\nSYSTEM_DEFAULT_LLM_API_KEY=<token>\n' > .env
 #   docker compose up --build
 #
 # The app is served at https://localhost, and each tenant at

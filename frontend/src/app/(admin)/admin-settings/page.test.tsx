@@ -256,7 +256,7 @@ describe("AdminSettingsPage LLM", () => {
   it.each(["system_default", "super_admin"])(
     "shows no LLM fields while the mode is %s, and never sends them",
     async (llmMode) => {
-      const captured = capturePatch({ ...SETTINGS, llmMode, llmModel: "gemini-3.8-flash" });
+      const captured = capturePatch({ ...SETTINGS, llmMode, llmModel: "gemini-helium" });
       renderPage();
       await screen.findByLabelText(/Failed Sign-ins Before Lockout/);
       expect(screen.queryByLabelText("Model")).toBeNull();
@@ -272,11 +272,11 @@ describe("AdminSettingsPage LLM", () => {
     capturePatch({
       ...SETTINGS,
       llmMode: "tenant_admin",
-      llmModel: "litellm:openai/gpt-6.1-sol",
+      llmModel: "litellm:openai/gpt-6.2-sol",
       llmApiKeySet: true,
     });
     renderPage();
-    expect(await screen.findByLabelText("Model")).toHaveValue("litellm:openai/gpt-6.1-sol");
+    expect(await screen.findByLabelText("Model")).toHaveValue("litellm:openai/gpt-6.2-sol");
     expect(screen.getByLabelText("API key")).toHaveAttribute(
       "placeholder",
       expect.stringContaining("Saved")
@@ -286,7 +286,7 @@ describe("AdminSettingsPage LLM", () => {
   it("refuses a model without an API key, and saves once one is typed", async () => {
     const captured = capturePatch({ ...SETTINGS, llmMode: "tenant_admin" });
     renderPage();
-    await userEvent.type(await screen.findByLabelText("Model"), "litellm:openai/gpt-6.1-sol");
+    await userEvent.type(await screen.findByLabelText("Model"), "litellm:openai/gpt-6.2-sol");
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
 
     expect(await screen.findByText("Enter an API key to use your own model.")).toBeInTheDocument();
@@ -296,7 +296,7 @@ describe("AdminSettingsPage LLM", () => {
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
     await waitFor(() =>
       expect(captured.body).toMatchObject({
-        llmModel: "litellm:openai/gpt-6.1-sol",
+        llmModel: "litellm:openai/gpt-6.2-sol",
         llmApiKey: "sk-tenant",
       })
     );
@@ -306,17 +306,17 @@ describe("AdminSettingsPage LLM", () => {
     const captured = capturePatch({
       ...SETTINGS,
       llmMode: "tenant_admin",
-      llmModel: "gemini-3.8-flash",
+      llmModel: "gemini-helium",
       llmApiKeySet: true,
     });
     renderPage();
     const model = await screen.findByLabelText("Model");
     await userEvent.clear(model);
-    await userEvent.type(model, "litellm:openai/gpt-6.1-sol");
+    await userEvent.type(model, "litellm:openai/gpt-6.2-sol");
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
 
     await waitFor(() => expect(captured.body).not.toBeNull());
-    expect(captured.body).toMatchObject({ llmModel: "litellm:openai/gpt-6.1-sol" });
+    expect(captured.body).toMatchObject({ llmModel: "litellm:openai/gpt-6.2-sol" });
     expect(captured.body).not.toHaveProperty("llmApiKey");
 
     captured.body = null;
@@ -340,7 +340,7 @@ describe("AdminSettingsPage LLM", () => {
     const captured = capturePatch({
       ...SETTINGS,
       llmMode: "tenant_admin",
-      llmModel: "litellm:openai/gpt-6.1-sol",
+      llmModel: "litellm:openai/gpt-6.2-sol",
       llmApiKeyRef: "llm/key",
     });
     renderPage();

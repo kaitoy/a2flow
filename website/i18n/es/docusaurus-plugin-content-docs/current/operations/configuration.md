@@ -212,7 +212,7 @@ El LLM predeterminado del sistema —el modelo con el que se ejecutan los agente
 
 | Variable | Valor predeterminado | Qué hace |
 |---|---|---|
-| `SYSTEM_DEFAULT_LLM_MODEL` | — | Un nombre de modelo de Gemini o, para cualquier otro proveedor, `litellm:<proveedor>/<modelo>`. Si ni esta variable ni la pantalla definen uno, se usa el predeterminado integrado `gemini-3.8-flash` |
+| `SYSTEM_DEFAULT_LLM_MODEL` | — | Un nombre de modelo de Gemini o, para cualquier otro proveedor, `litellm:<proveedor>/<modelo>`. Si ni esta variable ni la pantalla definen uno, se usa el predeterminado integrado `gemini-helium` |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | La clave de API de ese proveedor. Se guarda cifrada, nunca se registra en el log y ninguna respuesta de la API la devuelve |
 | `DEFAULT_TENANT_LLM_MODE` | — | Modo de LLM inicial para los tenants nuevos: `system_default`, `super_admin` o `tenant_admin`. Se aplica a [Configuración del sistema](../guides/system-settings.md#llm) en cada arranque; déjala sin definir o vacía para gestionarlo en la pantalla |
 

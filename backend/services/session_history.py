@@ -11,9 +11,9 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from ag_ui_adk import adk_events_to_messages
 from google.adk.sessions import Session
 
+from infrastructure.turn_context import visible_messages
 from models.execution_session import ExecutionSession, SessionHistory
 from models.message_meta import MessageScope
 from repositories.message_meta import MessageMetaRepository
@@ -62,7 +62,7 @@ async def read_session_history(
         # forked; its own chat starts after them.
         start = row.fork_event_count if row is not None else 0
         messages = session_attribution.merge_message_meta(
-            adk_events_to_messages(session.events[start:end]),
+            visible_messages(session.events[start:end]),
             await meta.meta_for_session(scope),
         )
     # The queued or running turn's message reaches the history only once the

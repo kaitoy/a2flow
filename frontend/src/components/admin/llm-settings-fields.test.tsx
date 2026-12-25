@@ -43,8 +43,8 @@ function Harness({
 
 describe("toLlmFormValues", () => {
   it("starts the key blank, since it is write-only", () => {
-    expect(toLlmFormValues({ llmModel: "gemini-3.8-flash" })).toEqual({
-      llmModel: "gemini-3.8-flash",
+    expect(toLlmFormValues({ llmModel: "gemini-helium" })).toEqual({
+      llmModel: "gemini-helium",
       llmApiKey: "",
     });
   });
@@ -62,8 +62,8 @@ describe("toLlmBody", () => {
   });
 
   it("sends a trimmed model and a typed key", () => {
-    expect(toLlmBody({ llmModel: " gemini-3.8-flash ", llmApiKey: "sk-1" })).toEqual({
-      llmModel: "gemini-3.8-flash",
+    expect(toLlmBody({ llmModel: " gemini-helium ", llmApiKey: "sk-1" })).toEqual({
+      llmModel: "gemini-helium",
       llmApiKey: "sk-1",
     });
   });

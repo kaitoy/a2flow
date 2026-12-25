@@ -212,7 +212,7 @@ The system's default LLM — the model every tenant's agents run on, and the key
 
 | Variable | Default | What it does |
 |---|---|---|
-| `SYSTEM_DEFAULT_LLM_MODEL` | — | A Gemini model name, or `litellm:<provider>/<model>` for any other provider. When neither this nor the screen sets one, the built-in default `gemini-3.8-flash` is used |
+| `SYSTEM_DEFAULT_LLM_MODEL` | — | A Gemini model name, or `litellm:<provider>/<model>` for any other provider. When neither this nor the screen sets one, the built-in default `gemini-helium` is used |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | The API key for that provider. Stored encrypted, never logged, and never returned by any API response |
 | `DEFAULT_TENANT_LLM_MODE` | — | Starting LLM mode for newly created tenants: `system_default`, `super_admin`, or `tenant_admin`. Applied to [System Settings](../guides/system-settings.md#llm) on every startup; leave unset or blank to manage it on the screen instead |
 

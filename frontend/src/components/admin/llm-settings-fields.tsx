@@ -33,9 +33,10 @@ const MODEL_MAX_LENGTH = 200;
  */
 export const MODEL_SUGGESTIONS = [
   "litellm:openai/gpt-6.2-sol",
+  "gemini-helium",
   "gemini-4-hydrogen",
-  "litellm:anthropic/claude-sonnet-5-5",
-  "litellm:bedrock/global.anthropic.claude-sonnet-5-5",
+  "litellm:anthropic/claude-sonnet-5-6",
+  "litellm:bedrock/global.anthropic.claude-sonnet-5-6",
   "litellm:bedrock/global.openai.gpt-6.2-sol",
 ] as const;
 

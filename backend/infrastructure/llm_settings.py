@@ -43,7 +43,7 @@ from models.tenant import LlmMode, Tenant
 from repositories.exceptions import LlmNotConfiguredError, SecretResolutionError
 
 #: The model used when neither the tenant nor the platform names one.
-DEFAULT_LLM_MODEL = "gemini-3.8-flash"
+DEFAULT_LLM_MODEL = "gemini-helium"
 
 
 @dataclass(frozen=True)

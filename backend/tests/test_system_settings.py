@@ -562,11 +562,11 @@ async def test_llm_key_is_write_only_and_stored_encrypted(
     body = assert_ok(
         await settings_client.patch(
             _PATH,
-            json={"llmModel": "litellm:openai/gpt-6.1-sol", "llmApiKey": "sk-secret"},
+            json={"llmModel": "litellm:openai/gpt-6.2-sol", "llmApiKey": "sk-secret"},
         )
     )
 
-    assert body["llmModel"] == "litellm:openai/gpt-6.1-sol"
+    assert body["llmModel"] == "litellm:openai/gpt-6.2-sol"
     assert body["llmApiKeySet"] is True
     assert "sk-secret" not in str(body)
     stored = await _stored_settings(settings_client)
@@ -595,7 +595,7 @@ async def test_explicit_null_clears_the_llm_key_and_model(
 ) -> None:
     assert_ok(
         await settings_client.patch(
-            _PATH, json={"llmModel": "gemini-3.8-flash", "llmApiKey": "sk-secret"}
+            _PATH, json={"llmModel": "gemini-helium", "llmApiKey": "sk-secret"}
         )
     )
 

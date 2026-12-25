@@ -14,7 +14,7 @@ from infrastructure.llm_settings import ResolvedLlm
 from tests.conftest import _install_auth_overrides
 
 #: The LLM every agent in this module is built on.
-_LLM = ResolvedLlm("gemini-3.8-flash")
+_LLM = ResolvedLlm("gemini-helium")
 
 
 def _make_run_agent_input(
@@ -422,7 +422,7 @@ def test_agent_registry_builds_a_new_agent_when_the_llm_changes() -> None:
         session_service=InMemorySessionService(), app_name="A2Flow"
     )
     before = registry.get(None, None, None, tenant_id="tenant-1", llm=_LLM)
-    other_model = ResolvedLlm("litellm:openai/gpt-6.1-sol")
+    other_model = ResolvedLlm("litellm:openai/gpt-6.2-sol")
     other_key = ResolvedLlm(_LLM.model, api_key="sk-other")
 
     assert registry.get(None, None, None, tenant_id="tenant-1", llm=_LLM) is before
@@ -443,7 +443,7 @@ def test_resolved_llm_repr_hides_the_api_key() -> None:
 def test_resolve_model_returns_a_bare_gemini_name_unchanged() -> None:
     from infrastructure.agent import resolve_model
 
-    assert resolve_model(ResolvedLlm("gemini-3.8-flash")) == "gemini-3.8-flash"
+    assert resolve_model(ResolvedLlm("gemini-helium")) == "gemini-helium"
 
 
 def test_resolve_model_sends_the_key_to_gemini() -> None:
@@ -451,10 +451,10 @@ def test_resolve_model_sends_the_key_to_gemini() -> None:
 
     from infrastructure.agent import resolve_model
 
-    model = resolve_model(ResolvedLlm("gemini-3.8-flash", api_key="g-key"))
+    model = resolve_model(ResolvedLlm("gemini-helium", api_key="g-key"))
 
     assert isinstance(model, Gemini)
-    assert model.model == "gemini-3.8-flash"
+    assert model.model == "gemini-helium"
     assert model.client_kwargs == {"api_key": "g-key"}
 
 
@@ -464,11 +464,11 @@ def test_resolve_model_sends_the_key_to_litellm() -> None:
     from infrastructure.agent import resolve_model
 
     model = resolve_model(
-        ResolvedLlm("litellm:anthropic/claude-sonnet-5-5", api_key="a-key")
+        ResolvedLlm("litellm:anthropic/claude-sonnet-5-6", api_key="a-key")
     )
 
     assert isinstance(model, LiteLlm)
-    assert model.model == "anthropic/claude-sonnet-5-5"
+    assert model.model == "anthropic/claude-sonnet-5-6"
     assert model._additional_args["api_key"] == "a-key"
     assert model._additional_args["drop_params"] is True
 
@@ -478,7 +478,7 @@ def test_resolve_model_omits_the_key_when_there_is_none() -> None:
 
     from infrastructure.agent import resolve_model
 
-    model = resolve_model(ResolvedLlm("litellm:anthropic/claude-sonnet-5-5"))
+    model = resolve_model(ResolvedLlm("litellm:anthropic/claude-sonnet-5-6"))
 
     assert isinstance(model, LiteLlm)
     assert "api_key" not in model._additional_args

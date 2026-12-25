@@ -16,7 +16,6 @@ the same LLM as the agents.
 
 import logging
 
-from ag_ui_adk import adk_events_to_messages
 from google.adk.events import Event
 from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_request import LlmRequest
@@ -25,6 +24,7 @@ from google.genai import types
 
 from infrastructure.agent import resolve_model
 from infrastructure.llm_settings import ResolvedLlm
+from infrastructure.turn_context import visible_messages
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ def build_design_transcript(events: list[Event]) -> str:
         The transcript, one ``Speaker: text`` paragraph per message.
     """
     lines: list[str] = []
-    for message in adk_events_to_messages(events):
+    for message in visible_messages(events):
         data = message.model_dump(mode="json", by_alias=True)
         role = data.get("role")
         content = data.get("content")

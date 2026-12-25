@@ -301,7 +301,7 @@ describe("TenantDetailPage LLM", () => {
     const captured = capturePatch({
       ...FULL_TENANT,
       llmMode: "tenant_admin",
-      llmModel: "gemini-3.8-flash",
+      llmModel: "gemini-helium",
     });
     renderPage();
     await screen.findByDisplayValue("Acme Corp");
@@ -323,14 +323,14 @@ describe("TenantDetailPage LLM", () => {
     renderPage();
     await screen.findByDisplayValue("Acme Corp");
     await userEvent.click(screen.getByRole("tab", { name: "Set by a Super Admin" }));
-    await userEvent.type(await screen.findByLabelText("Model"), "litellm:openai/gpt-6.1-sol");
+    await userEvent.type(await screen.findByLabelText("Model"), "litellm:openai/gpt-6.2-sol");
     await userEvent.type(screen.getByLabelText("API key"), "sk-tenant");
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
 
     await waitFor(() => expect(captured.body).not.toBeNull());
     expect(captured.body).toMatchObject({
       llmMode: "super_admin",
-      llmModel: "litellm:openai/gpt-6.1-sol",
+      llmModel: "litellm:openai/gpt-6.2-sol",
       llmApiKey: "sk-tenant",
     });
   });
@@ -340,7 +340,7 @@ describe("TenantDetailPage LLM", () => {
     const captured = capturePatch({
       ...FULL_TENANT,
       llmMode: "super_admin",
-      llmModel: "gemini-3.8-flash",
+      llmModel: "gemini-helium",
       llmApiKeySet: true,
     });
     renderPage();
@@ -351,7 +351,7 @@ describe("TenantDetailPage LLM", () => {
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
 
     await waitFor(() => expect(captured.body).not.toBeNull());
-    expect(captured.body).toMatchObject({ llmMode: "super_admin", llmModel: "gemini-3.8-flash" });
+    expect(captured.body).toMatchObject({ llmMode: "super_admin", llmModel: "gemini-helium" });
     expect(captured.body).not.toHaveProperty("llmApiKey");
   });
 });

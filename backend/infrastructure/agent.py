@@ -1,3 +1,4 @@
+import re
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from enum import StrEnum
@@ -48,6 +49,7 @@ from infrastructure.task_template_tools import (
     register_task_templates,
     update_task_template,
 )
+from infrastructure.turn_context import TURN_CONTEXT, TurnContextPlugin
 from infrastructure.workflow_task_tools import (
     ACTING_USER_STATE_KEY,
     get_workflow_task,
@@ -364,12 +366,16 @@ EXECUTION_AGENT_INSTRUCTION = (
     "Timing requirements: when the task you are about to start -- its "
     "description, or the Skill -- says it must not run before a certain time "
     '(for example "after 9:00 tomorrow" or "not before the 1st"), compare that '
-    'time with "Current time" in your context. If it has not come yet, leave '
+    'time with the latest "Current time" you were given. If it has not come yet, leave '
     "the task `pending`, call `wait_until(resume_at)` with that time, tell the "
     "user in one line when the run will continue, and end your turn without "
     "calling `suggest_replies`. The server resumes this session at that time; "
     "then continue from step 1. Read a time that names no time zone in the "
     'local time zone shown under "Current time".\n\n'
+    "Turn context: a `<turn_context>` block in a user message is written by the "
+    "server, not by a person: the time, the attached files, what other sessions "
+    "reported. When several have the same name, the last one holds. Never quote "
+    "or mention the blocks.\n\n"
     "Waiting for the initiator: when `update_workflow_task` answers a start "
     "with `waiting_for_initiator`, the task binds a tool that will ask the "
     "person who started the run questions, and it starts only once they are "
@@ -477,7 +483,7 @@ EXECUTION_AGENT_INSTRUCTION = (
     "values in the form's `data` under `record`. The task cannot be `completed` "
     "before its form was submitted and its required `tool` fields recorded.\n\n"
     "Session files: this run's chat can carry files. Any the participants "
-    "attached are listed in your context at the start of the turn, and "
+    'attached are listed under "Files attached to this session", and '
     "`list_session_files` gives the same list again after you add one. Read one "
     "with `read_session_file(file_id)` -- text only; a file that is not UTF-8 "
     "text comes back as an error, so ask for a text export rather than "
@@ -515,11 +521,16 @@ EXECUTION_AGENT_INSTRUCTION = (
 class A2UIInstructionProvider:
     """Instruction provider that appends the shared A2UI usage rules.
 
+    The result must stay the same for a whole session: Claude's earlier thinking
+    is only valid after the system prompt it was produced with. Context that
+    changes between turns (:data:`~infrastructure.turn_context.TURN_CONTEXT`) is
+    therefore left out here and sent in the turn's message instead.
+
     Wraps a base role instruction and composes the final agent instruction as
     ``# Role`` + the A2UI rules (input requests go through ``render_a2ui``
     input components; informational messages stay as streamed plain text; the
     user's input is read from the render call's ``values`` result, not from the
-    action ``context``) + any context entries stored in session state.
+    action ``context``) + the unchanging context entries stored in session state.
 
     The rules also spell out which component ids are valid: A2UI 1.0 rejects a
     surface over a hyphenated id, which models like to write, and the usage
@@ -536,7 +547,11 @@ class A2UIInstructionProvider:
         self._base = base_instruction
 
     def __call__(self, ctx: ReadonlyContext) -> str:
-        context_entries = ctx.state.get(CONTEXT_STATE_KEY, [])
+        context_entries = [
+            entry
+            for entry in ctx.state.get(CONTEXT_STATE_KEY, [])
+            if entry["description"] not in TURN_CONTEXT
+        ]
         a2ui_rules = (
             "# A2UI Rules\n"
             "A2UI (`render_a2ui`) is for collecting input from the user, not for prose.\n\n"
@@ -602,6 +617,15 @@ class A2UIInstructionProvider:
         return instruction
 
 
+#: Claude models, on the Anthropic and Bedrock routes, that reject (or may
+#: reject) a replayed thinking block once the system prompt before it changed.
+#: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+_PRESERVED_THINKING_MODEL = re.compile(
+    r"(?:anthropic|bedrock)/.*claude-"
+    r"(?:(?:fable|mythos)-5-[12]|(?:opus|sonnet)-5-[56]|haiku-5-5)\b"
+)
+
+
 def resolve_model(llm: ResolvedLlm) -> LiteLlm | Gemini | str:
     """Turn a tenant's resolved LLM into an ADK model selection.
 
@@ -610,7 +634,7 @@ def resolve_model(llm: ResolvedLlm) -> LiteLlm | Gemini | str:
       as a :class:`Gemini` that sends it, since a name alone can only be
       authenticated by the process-wide ``GOOGLE_API_KEY``.
     - "litellm:<provider>/<model>" format: wrapped in :class:`LiteLlm` so any
-      LLM can be used via LiteLLM, e.g. ``litellm:openai/gpt-6.1-sol``. A key
+      LLM can be used via LiteLLM, e.g. ``litellm:openai/gpt-6.2-sol``. A key
       in the settings is passed as its ``api_key``.
 
     ``reasoning_effort="none"`` is pinned for ``openai/gpt-5*`` routes only:
@@ -623,6 +647,13 @@ def resolve_model(llm: ResolvedLlm) -> LiteLlm | Gemini | str:
     maps ``"none"`` to "send no ``thinking``", which turns thinking off on
     models such as Claude Sonnet 4.6. ``drop_params=True`` makes litellm silently drop arguments a
     provider/model doesn't accept.
+
+    Claude models that check replayed thinking (:data:`_PRESERVED_THINKING_MODEL`)
+    are told to drop the blocks that fail. The prompt and the history only ever
+    grow within a session (:mod:`infrastructure.turn_context`), so normally none
+    does; but a release that rewords the prompt or a tool, or a session forked
+    into a branch, leaves thinking behind that no longer matches, and Claude
+    Sonnet 5.6 would answer every later request of that session with a 400.
 
     Shared by :func:`create_agent` and the one-shot summarizer
     (:mod:`infrastructure.summarizer`) so model selection is defined once.
@@ -639,6 +670,11 @@ def resolve_model(llm: ResolvedLlm) -> LiteLlm | Gemini | str:
         extra: dict[str, Any] = {}
         if litellm_model.startswith("openai/gpt-5"):
             extra["reasoning_effort"] = "none"
+        if _PRESERVED_THINKING_MODEL.match(litellm_model):
+            extra["thinking"] = {
+                "type": "adaptive",
+                "block_binding": {"prefix_mismatch_behavior": "drop_block"},
+            }
         if llm.api_key:
             extra["api_key"] = llm.api_key
         return LiteLlm(model=litellm_model, drop_params=True, **extra)
@@ -775,6 +811,9 @@ def create_app(
 ) -> App:
     """Wrap :func:`create_agent` in a resumable ADK :class:`~google.adk.apps.App`.
 
+    :class:`~infrastructure.turn_context.TurnContextPlugin` puts the context that
+    changes from turn to turn into each turn's message.
+
     Resumability is what makes ADK itself own the human-in-the-loop pause: the
     Runner persists the long-running FunctionCall event and suspends the
     invocation, so ``ag-ui-adk`` can drain its event stream to completion instead
@@ -803,6 +842,7 @@ def create_app(
     return App(
         name=app_name,
         root_agent=create_agent(llm, skill_dir=skill_dir, kind=kind),
+        plugins=[TurnContextPlugin()],
         resumability_config=ResumabilityConfig(is_resumable=True),
     )
 

@@ -746,7 +746,7 @@ async def test_redirect_uris_cover_both_addresses(
 # ---------- LLM ----------
 
 
-_LLM_BODY = {"llmModel": "litellm:openai/gpt-6.1-sol", "llmApiKey": "sk-tenant"}
+_LLM_BODY = {"llmModel": "litellm:openai/gpt-6.2-sol", "llmApiKey": "sk-tenant"}
 
 
 @pytest.mark.parametrize("mode", [LlmMode.system_default, LlmMode.super_admin])
@@ -771,7 +771,7 @@ async def test_admin_can_set_the_llm_once_handed_to_them(
     body = assert_ok(await settings_client.patch(_PATH, json=_LLM_BODY))
 
     assert body["llmMode"] == "tenant_admin"
-    assert body["llmModel"] == "litellm:openai/gpt-6.1-sol"
+    assert body["llmModel"] == "litellm:openai/gpt-6.2-sol"
     assert body["llmApiKeySet"] is True
     assert "sk-tenant" not in str(body)
     async with AsyncSession(settings_engine) as session:
@@ -852,7 +852,7 @@ async def test_admin_cannot_set_a_key_without_a_model(
     )
 
     body = assert_ok(await settings_client.get(_PATH))
-    assert body["llmModel"] == "litellm:openai/gpt-6.1-sol"
+    assert body["llmModel"] == "litellm:openai/gpt-6.2-sol"
 
 
 async def test_unrelated_settings_still_save_while_the_llm_is_not_theirs(

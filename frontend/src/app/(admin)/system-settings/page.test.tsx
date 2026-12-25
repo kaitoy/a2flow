@@ -380,7 +380,7 @@ describe("SystemSettingsPage", () => {
 describe("SystemSettingsPage LLM", () => {
   const WITH_LLM = {
     ...CONFIGURED,
-    llmModel: "litellm:openai/gpt-6.1-sol",
+    llmModel: "litellm:openai/gpt-6.2-sol",
     llmApiKeySet: true,
   };
 
@@ -400,7 +400,7 @@ describe("SystemSettingsPage LLM", () => {
   it("prefills the model and marks a saved key without showing it", async () => {
     capturePatch(WITH_LLM);
     renderPage();
-    expect(await screen.findByLabelText("Model")).toHaveValue("litellm:openai/gpt-6.1-sol");
+    expect(await screen.findByLabelText("Model")).toHaveValue("litellm:openai/gpt-6.2-sol");
     const key = screen.getByLabelText("API key");
     expect(key).toHaveValue("");
     expect(key).toHaveAttribute("placeholder", expect.stringContaining("Saved"));
@@ -409,11 +409,11 @@ describe("SystemSettingsPage LLM", () => {
   it("keeps a saved key by leaving the field blank", async () => {
     const captured = capturePatch(WITH_LLM);
     renderPage();
-    await screen.findByDisplayValue("litellm:openai/gpt-6.1-sol");
+    await screen.findByDisplayValue("litellm:openai/gpt-6.2-sol");
     await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(captured.body).not.toBeNull());
-    expect(captured.body).toMatchObject({ llmModel: "litellm:openai/gpt-6.1-sol" });
+    expect(captured.body).toMatchObject({ llmModel: "litellm:openai/gpt-6.2-sol" });
     expect(captured.body).not.toHaveProperty("llmApiKey");
   });
 

@@ -212,7 +212,7 @@ MCP ツールの呼び出しはどれも、そのタスク向けに発行され�
 
 | 変数 | 既定値 | 内容 |
 |---|---|---|
-| `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini のモデル名、または他のプロバイダなら `litellm:<プロバイダ>/<モデル>`。この変数も画面も設定していない場合は、組み込みの既定値 `gemini-3.8-flash` を使います |
+| `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini のモデル名、または他のプロバイダなら `litellm:<プロバイダ>/<モデル>`。この変数も画面も設定していない場合は、組み込みの既定値 `gemini-helium` を使います |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | そのプロバイダの API キー。暗号化して保存され、ログには出力されず、API のレスポンスにも含まれません |
 | `DEFAULT_TENANT_LLM_MODE` | — | 新規作成されるテナントの初期 LLM モード(`system_default`、`super_admin`、`tenant_admin`)。起動のたびに[システム設定](../guides/system-settings.md#llm)へ適用されます。画面で管理する場合は未設定または空にします |
 

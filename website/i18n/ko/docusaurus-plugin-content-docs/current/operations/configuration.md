@@ -212,7 +212,7 @@ HashiCorp Vault용 환경 변수는 없습니다. 테넌트 전용 Vault는 해�
 
 | 변수 | 기본값 | 역할 |
 |---|---|---|
-| `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini 모델 이름, 또는 다른 제공자라면 `litellm:<제공자>/<모델>`. 이 변수도 화면도 지정하지 않으면 기본 제공 기본값 `gemini-3.8-flash`를 사용합니다 |
+| `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini 모델 이름, 또는 다른 제공자라면 `litellm:<제공자>/<모델>`. 이 변수도 화면도 지정하지 않으면 기본 제공 기본값 `gemini-helium`를 사용합니다 |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | 해당 제공자의 API 키. 암호화하여 저장되며 로그에 기록되지 않고 어떤 API 응답에도 반환되지 않습니다 |
 | `DEFAULT_TENANT_LLM_MODE` | — | 새로 만드는 테넌트의 기본 LLM 모드(`system_default`, `super_admin`, `tenant_admin`). 시작할 때마다 [시스템 설정](../guides/system-settings.md#llm)에 적용됩니다. 화면에서 관리하려면 설정하지 않거나 비워 둡니다 |
 

@@ -16,7 +16,7 @@ from infrastructure.summarizer import (
 )
 
 #: The LLM the summaries are requested for; the fake replaces it.
-_LLM = ResolvedLlm("gemini-3.8-flash")
+_LLM = ResolvedLlm("gemini-helium")
 
 
 class _FakeLlm:
@@ -122,7 +122,7 @@ def test_build_llm_uses_litellm_for_prefixed_models() -> None:
 
 
 @pytest.mark.parametrize(
-    "model", ["litellm:anthropic/claude-sonnet-5-5", "litellm:openai/gpt-6.1-sol"]
+    "model", ["litellm:anthropic/claude-sonnet-5-6", "litellm:openai/gpt-6.2-sol"]
 )
 def test_build_llm_leaves_thinking_default_for_non_gpt5_routes(model: str) -> None:
     """Only ``openai/gpt-5*`` routes get the reasoning_effort="none" pin;
@@ -136,14 +136,38 @@ def test_build_llm_leaves_thinking_default_for_non_gpt5_routes(model: str) -> No
     assert llm._additional_args["drop_params"] is True
 
 
+@pytest.mark.parametrize(
+    ("model", "drops"),
+    [
+        ("litellm:anthropic/claude-sonnet-5-6", True),
+        ("litellm:bedrock/global.anthropic.claude-sonnet-5-6", True),
+        ("litellm:anthropic/claude-haiku-4-5", False),
+        ("litellm:openai/gpt-6.2-sol", False),
+    ],
+)
+def test_build_llm_drops_mismatched_thinking_blocks(model: str, drops: bool) -> None:
+    """Only the Claude models that check replayed thinking against what came
+    before it are asked to drop what no longer fits, as after a release that
+    rewords the prompt."""
+    from google.adk.models.lite_llm import LiteLlm
+
+    llm = build_llm(ResolvedLlm(model))
+    assert isinstance(llm, LiteLlm)
+    expected = {
+        "type": "adaptive",
+        "block_binding": {"prefix_mismatch_behavior": "drop_block"},
+    }
+    assert llm._additional_args.get("thinking") == (expected if drops else None)
+
+
 def test_build_llm_uses_registry_for_bare_models() -> None:
-    llm = build_llm(ResolvedLlm("gemini-3.8-flash"))
-    assert llm.model == "gemini-3.8-flash"
+    llm = build_llm(ResolvedLlm("gemini-helium"))
+    assert llm.model == "gemini-helium"
 
 
 def test_build_llm_passes_the_tenants_key() -> None:
     from google.adk.models.google_llm import Gemini
 
-    llm = build_llm(ResolvedLlm("gemini-3.8-flash", api_key="g-key"))
+    llm = build_llm(ResolvedLlm("gemini-helium", api_key="g-key"))
     assert isinstance(llm, Gemini)
     assert llm.client_kwargs == {"api_key": "g-key"}

@@ -567,14 +567,14 @@ async def test_super_admin_sets_the_tenants_llm_and_mode(
             f"/api/v1/tenants/{created['id']}",
             json={
                 "llmMode": "super_admin",
-                "llmModel": "litellm:openai/gpt-6.1-sol",
+                "llmModel": "litellm:openai/gpt-6.2-sol",
                 "llmApiKey": "sk-tenant",
             },
         )
     )
 
     assert body["llmMode"] == "super_admin"
-    assert body["llmModel"] == "litellm:openai/gpt-6.1-sol"
+    assert body["llmModel"] == "litellm:openai/gpt-6.2-sol"
     assert body["llmApiKeySet"] is True
     assert "sk-tenant" not in str(body)
 
@@ -591,7 +591,7 @@ async def test_handing_the_llm_to_the_admin_clears_the_super_admins_llm(
             path,
             json={
                 "llmMode": "super_admin",
-                "llmModel": "litellm:openai/gpt-6.1-sol",
+                "llmModel": "litellm:openai/gpt-6.2-sol",
                 "llmApiKey": "sk-tenant",
             },
         )

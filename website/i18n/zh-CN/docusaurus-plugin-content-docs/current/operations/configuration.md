@@ -212,7 +212,7 @@ HashiCorp Vault 没有对应的环境变量：租户自己的 Vault 由其管理
 
 | 变量 | 默认值 | 作用 |
 |---|---|---|
-| `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini 模型名称，其他提供商则用 `litellm:<提供商>/<模型>`。这个变量和界面都没有设置时，使用内置的默认值 `gemini-3.8-flash` |
+| `SYSTEM_DEFAULT_LLM_MODEL` | — | Gemini 模型名称，其他提供商则用 `litellm:<提供商>/<模型>`。这个变量和界面都没有设置时，使用内置的默认值 `gemini-helium` |
 | `SYSTEM_DEFAULT_LLM_API_KEY` | — | 该提供商的 API 密钥。加密存储，不会写入日志，也不会出现在任何 API 响应中 |
 | `DEFAULT_TENANT_LLM_MODE` | — | 新建租户的初始 LLM 模式：`system_default`、`super_admin` 或 `tenant_admin`。每次启动时应用到[系统设置](../guides/system-settings.md#llm)；未设置或留空则由界面管理 |
 

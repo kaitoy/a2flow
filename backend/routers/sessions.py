@@ -7,7 +7,6 @@ the ``super_admin`` role and scoped to the acting tenant's ADK app name.
 from datetime import UTC, datetime
 from typing import Any
 
-from ag_ui_adk import adk_events_to_messages
 from fastapi import APIRouter, Depends
 from google.adk.sessions.base_session_service import GetSessionConfig
 
@@ -16,6 +15,7 @@ from dependencies.authz import require_roles
 from dependencies.context import APP_NAME, ApiMetaDep
 from dependencies.singletons import SessionServiceDep
 from infrastructure.agent import SESSION_TITLE_KEY, tenant_app_name
+from infrastructure.turn_context import visible_messages
 from models.response import ApiResponse
 from models.session import Session
 from models.user import Role
@@ -108,7 +108,7 @@ async def get_session_messages(
     )
     if session is None:
         raise NotFoundError("Session", session_id)
-    messages = adk_events_to_messages(session.events)
+    messages = visible_messages(session.events)
     return ApiResponse(
         meta=meta,
         data=[m.model_dump(mode="json", by_alias=True) for m in messages],
