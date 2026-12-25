@@ -1,5 +1,6 @@
 """Tests for two-factor (TOTP) sign-in: the algorithm, the login flow, and its settings."""
 
+import json
 import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -14,13 +15,16 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from dependencies.auth import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from infrastructure import totp
 from infrastructure.bootstrap import rotate_master_key
+from infrastructure.password import hash_password
 from infrastructure.secret_cipher import SecretCipher, get_secret_cipher
 from models.tenant import Tenant
 from models.user import Role, User, UserUpdate
 from repositories.auth_session import SqlAuthSessionRepository
 from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.user import SqlUserRepository
+from routers.auth import DEVICE_COOKIE_NAME, TOTP_COOKIE_NAME
 from services.user import UserService
+from tests._cookies import set_cookies
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
 from tests.conftest import AUTH_PASSWORD, AUTH_USERNAME
@@ -77,19 +81,19 @@ def _now_code(secret: str) -> str:
     return totp.code_at(secret, int(time.time()) // totp.STEP_SECONDS)
 
 
-async def _password(client: AsyncClient) -> Response:
+async def _password(client: AsyncClient, password: str = AUTH_PASSWORD) -> Response:
     return await client.post(
         "/api/v1/auth/login",
         json={
             "username": AUTH_USERNAME,
-            "password": AUTH_PASSWORD,
+            "password": password,
             "tenantName": DEFAULT_TEST_TENANT_ID,
         },
     )
 
 
-async def _code(client: AsyncClient, code: str) -> Response:
-    return await client.post("/api/v1/auth/login/totp", json={"code": code})
+async def _code(client: AsyncClient, code: str, **extra: Any) -> Response:
+    return await client.post("/api/v1/auth/login/totp", json={"code": code, **extra})
 
 
 async def _put_totp(client: AsyncClient, enabled: bool, password: str) -> Response:
@@ -210,6 +214,26 @@ async def test_expired_challenge_is_unauthenticated(
     )
 
 
+async def test_old_enrollment_cannot_replace_a_registered_app(
+    auth_client_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    """An enroll challenge dies once another sign-in has registered an app."""
+    client, engine = auth_client_env
+    await _enable(engine)
+    stale = assert_ok(await _password(client))["totpChallenge"]["secret"]
+    stale_cookie = client.cookies[TOTP_COOKIE_NAME]
+    client.cookies.clear()
+    await _enroll(client)
+    registered = (await _user(engine)).totp_secret
+
+    client.cookies.clear()
+    client.cookies.set(TOTP_COOKIE_NAME, stale_cookie)
+    assert_err(
+        await _code(client, _now_code(stale)), code="UNAUTHENTICATED", status=401
+    )
+    assert (await _user(engine)).totp_secret == registered
+
+
 async def test_wrong_codes_lock_the_account(
     auth_client_env: tuple[AsyncClient, AsyncEngine],
 ) -> None:
@@ -240,6 +264,99 @@ async def test_tenant_enforcement_challenges_every_password_sign_in(
     assert_err(
         await _put_totp(client, False, AUTH_PASSWORD), code="FORBIDDEN", status=403
     )
+
+
+# ---------- remembered device ----------
+
+
+async def _remember(client: AsyncClient) -> str:
+    """Register an app, remember this browser, and return its device cookie.
+
+    Leaves the client with no cookies.
+    """
+    challenge = assert_ok(await _password(client))["totpChallenge"]
+    response = await _code(client, _now_code(challenge["secret"]), rememberDevice=True)
+    assert_ok(response)
+    cookie = set_cookies(response)[DEVICE_COOKIE_NAME]
+    assert cookie["httponly"] and cookie["max-age"] == "2592000"
+    assert cookie["path"] == "/api/v1/auth/login"
+    assert cookie["samesite"].lower() == "lax"
+    client.cookies.clear()
+    return cookie.value
+
+
+async def _challenged(client: AsyncClient, device_cookie: str) -> bool:
+    """Sign in with the password and ``device_cookie``; say if a code is asked for."""
+    client.cookies.clear()
+    client.cookies.set(DEVICE_COOKIE_NAME, device_cookie)
+    data = assert_ok(await _password(client))
+    return data["totpChallenge"] is not None
+
+
+async def test_remembered_device_skips_the_code(
+    auth_client_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    client, engine = auth_client_env
+    await _enable(engine)
+    cookie = await _remember(client)
+    assert not await _challenged(client, cookie)
+    assert_ok(await client.get("/api/v1/auth/me"))
+    # The cookie replaces the code only, never the password.
+    assert_err(await _password(client, "wrong"), code="UNAUTHENTICATED", status=401)
+
+
+async def test_device_is_remembered_only_when_asked(
+    auth_client_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    client, engine = auth_client_env
+    await _enable(engine)
+    await _enroll(client)
+    assert DEVICE_COOKIE_NAME not in client.cookies
+
+
+async def test_unusable_device_cookies_are_ignored(
+    auth_client_env: tuple[AsyncClient, AsyncEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, engine = auth_client_env
+    await _enable(engine)
+    cookie = await _remember(client)
+    assert await _challenged(client, "garbage")
+    # The challenge cookie is encrypted with the same key.
+    assert await _challenged(client, client.cookies[TOTP_COOKIE_NAME])
+
+    payload = json.loads(get_secret_cipher().decrypt(cookie))
+    other_user = json.dumps({**payload, "userId": "someone-else"})
+    assert await _challenged(client, get_secret_cipher().encrypt(other_user))
+
+    monkeypatch.setattr("services.auth.DEVICE_TTL_SECONDS", -1)
+    assert await _challenged(client, cookie)
+
+
+async def test_device_cookie_is_not_a_challenge(
+    auth_client_env: tuple[AsyncClient, AsyncEngine],
+) -> None:
+    client, engine = auth_client_env
+    await _enable(engine)
+    client.cookies.set(TOTP_COOKIE_NAME, await _remember(client))
+    assert_err(await _code(client, "123456"), code="UNAUTHENTICATED", status=401)
+
+
+@pytest.mark.parametrize("changed", ["password", "totp_secret"])
+async def test_new_credentials_forget_the_device(
+    auth_client_env: tuple[AsyncClient, AsyncEngine], changed: str
+) -> None:
+    """A changed password or a newly registered app asks for a code again."""
+    client, engine = auth_client_env
+    await _enable(engine)
+    cookie = await _remember(client)
+    value = (
+        # A fresh salt: another hash, the same password to sign in with.
+        hash_password(AUTH_PASSWORD)
+        if changed == "password"
+        else get_secret_cipher().encrypt(_RFC_SECRET)
+    )
+    await _set(engine, User, User.username == AUTH_USERNAME, **{changed: value})
+    assert await _challenged(client, cookie)
 
 
 # ---------- self-service ----------

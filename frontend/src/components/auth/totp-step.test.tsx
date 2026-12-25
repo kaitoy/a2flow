@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/test-utils";
-import { TotpStep } from "./totp-step";
+import { TotpStep, type TotpStepProps } from "./totp-step";
 
 const ENROLL = {
   mode: "enroll" as const,
@@ -9,26 +9,32 @@ const ENROLL = {
   secret: "JBSWY3DPEHPK3PXP",
 };
 
+/** Render the step in `verify` mode with nothing entered, overridden by `props`. */
+function renderStep(props: Partial<TotpStepProps> = {}) {
+  render(
+    <TotpStep
+      challenge={{ mode: "verify" }}
+      code=""
+      onCodeChange={vi.fn()}
+      rememberDevice={false}
+      onRememberDeviceChange={vi.fn()}
+      status="idle"
+      onBack={vi.fn()}
+      {...props}
+    />
+  );
+}
+
 describe("TotpStep", () => {
   it("shows the QR code and the secret for registering an app", () => {
-    render(
-      <TotpStep challenge={ENROLL} code="" onCodeChange={vi.fn()} status="idle" onBack={vi.fn()} />
-    );
+    renderStep({ challenge: ENROLL });
     expect(screen.getByTestId("login-totp-qr")).toBeInTheDocument();
     expect(screen.getByTestId("login-totp-secret")).toHaveTextContent(ENROLL.secret);
     expect(screen.getByText(/Google Authenticator/)).toBeInTheDocument();
   });
 
   it("asks only for the code in verify mode", () => {
-    render(
-      <TotpStep
-        challenge={{ mode: "verify" }}
-        code=""
-        onCodeChange={vi.fn()}
-        status="idle"
-        onBack={vi.fn()}
-      />
-    );
+    renderStep();
     expect(screen.queryByTestId("login-totp-qr")).not.toBeInTheDocument();
     expect(screen.getByTestId("login-totp-code")).toHaveAttribute("autocomplete", "one-time-code");
   });
@@ -36,18 +42,22 @@ describe("TotpStep", () => {
   it("reports typing and the back button", async () => {
     const onCodeChange = vi.fn();
     const onBack = vi.fn();
-    render(
-      <TotpStep
-        challenge={{ mode: "verify" }}
-        code=""
-        onCodeChange={onCodeChange}
-        status="idle"
-        onBack={onBack}
-      />
-    );
+    renderStep({ onCodeChange, onBack });
     await userEvent.type(screen.getByTestId("login-totp-code"), "1");
     expect(onCodeChange).toHaveBeenCalledWith("1");
     await userEvent.click(screen.getByTestId("login-totp-back"));
     expect(onBack).toHaveBeenCalled();
   });
+
+  it.each([ENROLL, { mode: "verify" as const }])(
+    "offers to remember the device in $mode mode",
+    async (challenge) => {
+      const onRememberDeviceChange = vi.fn();
+      renderStep({ challenge, onRememberDeviceChange });
+      const remember = screen.getByRole("checkbox", { name: "Remember this device for 30 days" });
+      expect(remember).not.toBeChecked();
+      await userEvent.click(remember);
+      expect(onRememberDeviceChange).toHaveBeenCalledWith(true);
+    }
+  );
 });

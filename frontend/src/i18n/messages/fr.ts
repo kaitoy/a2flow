@@ -997,6 +997,7 @@ export const fr = {
   "login.totp.manualEntry":
     "Impossible de le scanner ? Saisissez plutôt cette clé dans l'application :",
   "login.totp.qrCode": "Code QR à enregistrer dans votre application d'authentification",
+  "login.totp.rememberDevice": "Mémoriser cet appareil pendant 30 jours",
   "login.totp.verify": "Vérifier",
   "login.totp.verifyHint":
     "Saisissez le code à 6 chiffres de votre application d'authentification.",

@@ -79,7 +79,7 @@ function startSso(tenant: string, onSubdomain: boolean, next: string) {
  * When the password is accepted but the account also signs in with an
  * authenticator code, the card turns into {@link TotpStep}: the code (and, for
  * an account with no app registered yet, the QR code to register it) finishes
- * the sign-in.
+ * the sign-in. A browser remembered there skips that step for 30 days.
  *
  * @param props.autoSso - Whether a tenant subdomain with SSO may go to the
  *   identity provider without a click; `false` when the request for this page
@@ -97,6 +97,7 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
   const [nextPath, setNextPath] = useState("/");
   const [challenge, setChallenge] = useState<TotpChallenge | null>(null);
   const [code, setCode] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(false);
   // No `done` stage: a successful sign-in navigates away immediately, so the
   // success color/checkmark/wiggle would only flash before the page unmounts.
   const signIn = useAsyncAction({ showDone: false });
@@ -158,12 +159,13 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
       try {
         await signIn.run(async () => {
           if (challenge) {
-            signedIn(await loginTotp(code));
+            signedIn(await loginTotp(code, rememberDevice));
             return;
           }
           const result = await login(username, password, tenant || undefined);
           if (result.totpChallenge) {
             setCode("");
+            setRememberDevice(false);
             setChallenge(result.totpChallenge);
           } else if (result.user) {
             signedIn(result.user);
@@ -173,7 +175,7 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
         // Failure toast is shown globally by api.ts; nothing else to do here.
       }
     },
-    [challenge, code, username, tenant, password, signedIn, signIn.run]
+    [challenge, code, rememberDevice, username, tenant, password, signedIn, signIn.run]
   );
 
   return (
@@ -187,6 +189,8 @@ export function LoginPage({ autoSso = true }: { autoSso?: boolean }) {
           challenge={challenge}
           code={code}
           onCodeChange={setCode}
+          rememberDevice={rememberDevice}
+          onRememberDeviceChange={setRememberDevice}
           status={signIn.status}
           onBack={() => setChallenge(null)}
         />

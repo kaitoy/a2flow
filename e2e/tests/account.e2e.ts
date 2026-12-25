@@ -192,6 +192,30 @@ describe("two-factor authentication", () => {
     await expect(screen.getByTestId("totp-state")).toHaveText(/^Off/, { timeout: 15_000 });
   });
 
+  test("skips the code on a device the user chose to remember", async ({
+    app,
+    screen,
+    browser,
+  }) => {
+    const user = await createUser(await Api.admin());
+    await user.api.call("PUT", "/auth/totp", { enabled: true, password: USER_PASSWORD });
+
+    await app.open("/login");
+    await submitLogin(screen, user.username, USER_PASSWORD, "default");
+    await expect(screen.getByTestId("login-totp-remember")).toBeVisible({ timeout: 15_000 });
+    await screen.getByTestId("login-totp-remember").check();
+    await enterTotp(screen);
+
+    // Signing out from the menu, unlike `signOut`, keeps the browser's other cookies.
+    await screen.getByTestId("user-menu-button").click();
+    await screen.getByRole("menuitem", { name: /log out/i }).click();
+    await expect(browser).toHaveURL(/\/signed-out/, { timeout: 15_000 });
+
+    await app.open("/login");
+    await submitLogin(screen, user.username, USER_PASSWORD, "default");
+    await expect(screen.getByTestId("user-menu-button")).toBeVisible({ timeout: 15_000 });
+  });
+
   test("required by the tenant has every password sign-in register a code", async ({
     app,
     screen,

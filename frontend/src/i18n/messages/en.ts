@@ -963,6 +963,7 @@ export const en = {
     "Two-factor authentication is on for this account. Scan the QR code with an authenticator app such as Google Authenticator, Microsoft Authenticator, or FreeOTP, then enter the 6-digit code it shows.",
   "login.totp.manualEntry": "Can't scan it? Enter this key in the app instead:",
   "login.totp.qrCode": "QR code to register in your authenticator app",
+  "login.totp.rememberDevice": "Remember this device for 30 days",
   "login.totp.verify": "Verify",
   "login.totp.verifyHint": "Enter the 6-digit code from your authenticator app.",
   "mcpServers.addServer": "+ Add server",

@@ -951,6 +951,7 @@ export const ko = {
     "이 계정은 2단계 인증이 켜져 있습니다. Google Authenticator, Microsoft Authenticator, FreeOTP 같은 인증 앱으로 QR 코드를 스캔한 다음 표시된 6자리 코드를 입력하세요.",
   "login.totp.manualEntry": "스캔할 수 없나요? 대신 이 키를 앱에 입력하세요:",
   "login.totp.qrCode": "인증 앱에 등록할 QR 코드",
+  "login.totp.rememberDevice": "이 기기를 30일 동안 기억",
   "login.totp.verify": "확인",
   "login.totp.verifyHint": "인증 앱에 표시된 6자리 코드를 입력하세요.",
   "mcpServers.addServer": "+ 서버 추가",

@@ -34,7 +34,11 @@ session. A user with no authenticator app yet gets a fresh secret in the
 challenge and registers it with that first code. The failure the password
 attempt reserved is only cleared once the code is accepted too, and every
 code attempt reserves one of its own, so knowing the password does not reset
-the count a code guesser runs into. SSO sign-ins (:meth:`AuthService.start_session`
+the count a code guesser runs into. A browser the user chose to remember with
+its code carries a device cookie that stands in for the code for
+:data:`DEVICE_TTL_SECONDS` (:meth:`AuthService._device_remembered`); nothing is
+stored, and the cookie stops working once the user's password or authenticator
+app changes. SSO sign-ins (:meth:`AuthService.start_session`
 called by :mod:`services.oidc_login`) skip the second factor: the identity
 provider owns that.
 
@@ -47,6 +51,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from config import get_settings
 from infrastructure import totp
@@ -82,6 +87,12 @@ from repositories.user import UserRepository
 TOUCH_INTERVAL = timedelta(minutes=5)
 #: Seconds a password-verified sign-in waits for its TOTP code.
 TOTP_CHALLENGE_TTL_SECONDS = 300
+#: Seconds a remembered browser signs in without a TOTP code (30 days).
+DEVICE_TTL_SECONDS = 30 * 24 * 60 * 60
+
+#: Purpose of each cookie sealed here (:func:`_seal`).
+_CHALLENGE_PURPOSE = "totp-challenge"
+_DEVICE_PURPOSE = "remembered-device"
 
 
 @dataclass
@@ -92,11 +103,14 @@ class LoginResult:
         user: The authenticated user.
         session_token: The raw session token to set in the session cookie.
         csrf_token: The CSRF token to set in the readable double-submit cookie.
+        device_cookie: The value of the cookie that remembers this browser, or
+            ``None`` when the user did not ask for that.
     """
 
     user: User
     session_token: str
     csrf_token: str
+    device_cookie: str | None = None
 
 
 @dataclass
@@ -153,12 +167,14 @@ class AuthService:
         password: str,
         *,
         tenant_name: str | None = None,
+        device_cookie: str = "",
     ) -> LoginResult | TotpChallenge:
         """Verify credentials and create a new login session.
 
         A user who must also enter a TOTP code (:meth:`totp_required`) gets a
         :class:`TotpChallenge` instead of a session, and the failure reserved
-        for this attempt stays counted until the code is accepted.
+        for this attempt stays counted until the code is accepted. A browser
+        that user chose to remember is not asked for the code.
 
         The same generic :class:`UnauthorizedError` is raised for an unknown
         username, an unknown or disabled tenant, a wrong password, and a
@@ -175,6 +191,8 @@ class AuthService:
                 tenant-scoped user's username (unique only within its
                 tenant); must be omitted for a platform-scoped user
                 (``root``, or any other super_admin).
+            device_cookie: The remembered-device cookie, or empty. One that is
+                not valid for this user is ignored.
 
         Returns:
             A :class:`LoginResult` carrying the user and the freshly minted
@@ -191,12 +209,13 @@ class AuthService:
         # Wrong credentials leave the reserved failure in place as their record.
         await self._reserve_attempt(account_key, tenant)
         user = await self._verify_credentials(username, password, tenant_name, tenant)
-        if user.totp_enabled or _requires_totp(tenant):
+        if (
+            user.totp_enabled or _requires_totp(tenant)
+        ) and not self._device_remembered(user, device_cookie):
             secret = None if user.totp_secret else totp.generate_secret()
-            cookie = get_secret_cipher().encrypt(
-                json.dumps(
-                    {"userId": user.id, "accountKey": account_key, "secret": secret}
-                )
+            cookie = _seal(
+                _CHALLENGE_PURPOSE,
+                {"userId": user.id, "accountKey": account_key, "secret": secret},
             )
             if secret is None:
                 return TotpChallenge(cookie=cookie)
@@ -209,7 +228,9 @@ class AuthService:
         await self._login_failures.clear(account_key)
         return await self.start_session(user)
 
-    async def complete_totp_login(self, cookie: str, code: str) -> LoginResult:
+    async def complete_totp_login(
+        self, cookie: str, code: str, *, remember_device: bool = False
+    ) -> LoginResult:
         """Check the code for a challenged sign-in and start its session.
 
         On success a newly registered secret is stored (encrypted with the
@@ -219,19 +240,23 @@ class AuthService:
         Args:
             cookie: The challenge cookie set by the login response.
             code: The code the authenticator app shows.
+            remember_device: Whether this browser may skip the code for the
+                next :data:`DEVICE_TTL_SECONDS`.
 
         Returns:
-            A :class:`LoginResult` for the new session.
+            A :class:`LoginResult` for the new session, with a
+            ``device_cookie`` if ``remember_device`` is set.
 
         Raises:
             UnauthorizedError: If the challenge is missing, expired, or
-                unreadable, or the account can no longer sign in.
+                unreadable, the account can no longer sign in, or its app was
+                registered or reset since the challenge was issued.
             TooManyLoginAttemptsError: If the account is at its failure limit.
             InvalidTotpCodeError: If the code is wrong or already used.
         """
         cipher = get_secret_cipher()
         try:
-            payload = json.loads(cipher.decrypt(cookie, ttl=TOTP_CHALLENGE_TTL_SECONDS))
+            payload = _unseal(_CHALLENGE_PURPOSE, cookie, TOTP_CHALLENGE_TTL_SECONDS)
         except ValueError as exc:
             raise UnauthorizedError("The sign-in has expired") from exc
         user = await self._users.get(payload["userId"])
@@ -241,8 +266,9 @@ class AuthService:
         ):
             raise UnauthorizedError()
         enroll_secret: str | None = payload["secret"]
-        if enroll_secret is None and user.totp_secret is None:
-            # Reset by an admin since the password was accepted.
+        if (enroll_secret is None) == (user.totp_secret is None):
+            # Since the password was accepted, an admin reset the app, or another
+            # sign-in registered one, which this challenge must not replace.
             raise UnauthorizedError("The sign-in has expired")
         account_key: str = payload["accountKey"]
         await self._reserve_attempt(account_key, tenant)
@@ -257,7 +283,33 @@ class AuthService:
             secret=cipher.encrypt(enroll_secret) if enroll_secret else None,
             last_step=step,
         )
-        return await self.start_session(user)
+        result = await self.start_session(user)
+        if remember_device:
+            result.device_cookie = _seal(
+                _DEVICE_PURPOSE,
+                {"userId": user.id, "credentials": _credentials_hash(user)},
+            )
+        return result
+
+    def _device_remembered(self, user: User, cookie: str) -> bool:
+        """Return whether ``cookie`` lets this user skip the TOTP code.
+
+        Call only once the password is verified. A missing, unreadable, or
+        expired cookie, one of another user, or one issued before the password
+        or the authenticator app changed is simply not accepted.
+
+        Args:
+            user: The user whose password was just accepted.
+            cookie: The submitted remembered-device cookie, or empty.
+        """
+        try:
+            payload = _unseal(_DEVICE_PURPOSE, cookie, DEVICE_TTL_SECONDS)
+        except ValueError:
+            return False
+        return bool(
+            payload["userId"] == user.id
+            and payload["credentials"] == _credentials_hash(user)
+        )
 
     async def totp_required(self, user: User) -> bool:
         """Return whether the user's tenant makes two-factor sign-in mandatory.
@@ -563,6 +615,43 @@ class AuthService:
         """
         if session_token:
             await self._sessions.delete_by_token_hash(hash_token(session_token))
+
+
+def _seal(purpose: str, claims: dict[str, Any]) -> str:
+    """Encrypt a cookie's claims under the master key, for :func:`_unseal`.
+
+    Args:
+        purpose: What the cookie is for, so that none passes for another.
+        claims: The JSON-serializable content.
+    """
+    return get_secret_cipher().encrypt(json.dumps({**claims, "purpose": purpose}))
+
+
+def _unseal(purpose: str, cookie: str, ttl: int) -> dict[str, Any]:
+    """Return the claims of a cookie made by :func:`_seal`.
+
+    Args:
+        purpose: The purpose the cookie must have been sealed for.
+        cookie: The submitted cookie, or empty.
+        ttl: Its maximum age in seconds.
+
+    Raises:
+        ValueError: If the cookie is missing, unreadable, expired, or sealed
+            for another purpose.
+    """
+    claims: dict[str, Any] = json.loads(get_secret_cipher().decrypt(cookie, ttl=ttl))
+    if claims.get("purpose") != purpose:
+        raise ValueError("The cookie was issued for another purpose")
+    return claims
+
+
+def _credentials_hash(user: User) -> str:
+    """Return a hash that changes with the user's password or authenticator app.
+
+    It covers the stored forms, so rotating the master key (which re-encrypts
+    the TOTP secret) changes it too.
+    """
+    return hash_token(f"{user.password}\n{user.totp_secret}")
 
 
 def _requires_totp(tenant: Tenant | None) -> bool:

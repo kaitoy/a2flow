@@ -504,10 +504,10 @@ describe("LoginPage two-factor step", () => {
   }
 
   it("shows the QR code and secret to register an app, then signs in with its code", async () => {
-    let sentCode: unknown;
+    let sent: unknown;
     server.use(
       http.post("http://localhost:8000/api/v1/auth/login/totp", async ({ request }) => {
-        sentCode = ((await request.json()) as { code: string }).code;
+        sent = await request.json();
         return envelope(USER);
       })
     );
@@ -525,7 +525,23 @@ describe("LoginPage two-factor step", () => {
     await user.click(screen.getByTestId("login-totp-submit"));
 
     await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/"));
-    expect(sentCode).toBe("123456");
+    expect(sent).toEqual({ code: "123456", rememberDevice: false });
+  });
+
+  it("asks the backend to remember the device when the box is checked", async () => {
+    let sent: unknown;
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/login/totp", async ({ request }) => {
+        sent = await request.json();
+        return envelope(USER);
+      })
+    );
+    const { user } = await reachCodeStep({ mode: "verify" });
+    await user.type(screen.getByTestId("login-totp-code"), "123456");
+    await user.click(screen.getByTestId("login-totp-remember"));
+    await user.click(screen.getByTestId("login-totp-submit"));
+
+    await waitFor(() => expect(sent).toEqual({ code: "123456", rememberDevice: true }));
   });
 
   it("asks only for the code once an app is registered", async () => {

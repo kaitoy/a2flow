@@ -89,7 +89,7 @@ A value set after the demo data was loaded does not change the stored secret; ed
 | `SESSION_IDLE_TIMEOUT_SECONDS` | `28800` (8 hours) | Sliding idle timeout. Authenticated requests refresh the session's last-active time, at most once every 5 minutes (or half this value, if shorter), so a session may end up to that much early; a session left idle longer than this is rejected and deleted |
 | `SESSION_COOKIE_SECURE` | `true` when `APP_BASE_URL` starts with `https://`, else `false` | Marks the session and CSRF cookies `Secure` (HTTPS only). Set it only to override that default |
 
-The cookies themselves are session cookies (no `Max-Age`/`Expires`), so they are also cleared when the browser closes. The browser reaches the backend on the same origin as the frontend — `/api/*` is routed to it by path, either at the reverse proxy or by the frontend itself — so the cookies are first-party and `SameSite=Lax` applies cleanly.
+The cookies themselves are session cookies (no `Max-Age`/`Expires`), so they are also cleared when the browser closes. The one exception is the cookie of a browser a user chose to [remember](../guides/users-and-groups.md#remembering-a-device), which lasts 30 days; it follows `SESSION_COOKIE_SECURE` too. The browser reaches the backend on the same origin as the frontend — `/api/*` is routed to it by path, either at the reverse proxy or by the frontend itself — so the cookies are first-party and `SameSite=Lax` applies cleanly.
 
 ## CORS
 
