@@ -9,7 +9,9 @@ closes; server-side validity is governed by the sliding idle timeout.
 A user who must also enter an authenticator code gets no session from
 ``/login``: it answers with a ``totpChallenge`` and an HttpOnly ``a2flow_totp``
 cookie, which ``/login/totp`` exchanges, together with the code, for the
-session cookies.
+session cookies. With ``rememberDevice`` it also sets the HttpOnly
+``a2flow_device`` cookie, which lets ``/login`` skip the code for 30 days; it
+outlives the browser and signing out.
 
 The SSO routes -- ``/sso/start``, ``/oidc/callback`` and ``/saml/acs`` -- are
 browser redirects, not API calls: they answer ``302`` with no envelope, and
@@ -53,7 +55,12 @@ from models.tenant import SsoProtocol
 from models.user import Role, User, UserRead
 from repositories.effective_roles import EffectiveRoleRepository
 from repositories.exceptions import ForbiddenError
-from services.auth import TOTP_CHALLENGE_TTL_SECONDS, AuthService, TotpChallenge
+from services.auth import (
+    DEVICE_TTL_SECONDS,
+    TOTP_CHALLENGE_TTL_SECONDS,
+    AuthService,
+    TotpChallenge,
+)
 from services.oidc_login import STATE_COOKIE_NAME as OIDC_STATE_COOKIE
 from services.saml_login import STATE_COOKIE_NAME as SAML_STATE_COOKIE
 from services.signup import SignupCompletion, SignupRequest
@@ -73,6 +80,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 #: Cookie carrying the encrypted, password-verified sign-in that awaits its
 #: authenticator code (see :class:`services.auth.TotpChallenge`).
 TOTP_COOKIE_NAME = "a2flow_totp"
+
+#: Cookie of a browser its user chose to remember, accepted by ``/login`` in
+#: place of the authenticator code. One per browser: the last user to ask wins.
+DEVICE_COOKIE_NAME = "a2flow_device"
 
 #: Each protocol's state cookie: its name, the route it is scoped to, and
 #: whether it must survive a cross-site request (the IdP POSTs to the SAML ACS
@@ -144,10 +155,14 @@ class LoginResponse(BaseModel):
 
 
 class TotpLoginRequest(BaseModel):
-    """The authenticator code that completes a challenged sign-in."""
+    """The authenticator code that completes a challenged sign-in.
+
+    ``remember_device`` lets this browser sign in without a code for 30 days.
+    """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
     code: str
+    remember_device: bool = False
 
 
 class SetTotpRequest(BaseModel):
@@ -275,10 +290,11 @@ def _set_scoped_cookie(
     path: str,
     cross_site: bool = False,
 ) -> None:
-    """Set a short-lived HttpOnly cookie sent only to the route at ``path``.
+    """Set an HttpOnly cookie sent only to the route at ``path`` and below it.
 
     For the sign-in state carried between two requests (the SSO state and the
-    TOTP challenge); :func:`_delete_scoped_cookie` removes it again.
+    TOTP challenge), which :func:`_delete_scoped_cookie` removes again, and for
+    the remembered device.
 
     With ``cross_site`` the cookie is ``SameSite=None; Secure`` whatever
     ``SESSION_COOKIE_SECURE`` says: the SAML state must ride along on the
@@ -327,13 +343,17 @@ async def login(
 
     On success, sets the session and CSRF cookies. A user who must also
     enter an authenticator code gets ``totpChallenge`` instead and the
-    ``a2flow_totp`` cookie, to finish at ``/login/totp``. On failure, raises
-    ``UnauthorizedError`` (HTTP 401) with a generic message, or
+    ``a2flow_totp`` cookie, to finish at ``/login/totp``, unless the
+    ``a2flow_device`` cookie says they chose to remember this browser. On
+    failure, raises ``UnauthorizedError`` (HTTP 401) with a generic message, or
     ``TooManyLoginAttemptsError`` (HTTP 429) once the account has too many
     recent failures.
     """
     result = await service.login(
-        body.username, body.password, tenant_name=body.tenant_name
+        body.username,
+        body.password,
+        tenant_name=body.tenant_name,
+        device_cookie=request.cookies.get(DEVICE_COOKIE_NAME, ""),
     )
     if isinstance(result, TotpChallenge):
         _set_scoped_cookie(
@@ -376,19 +396,30 @@ async def login_totp(
     """Finish a challenged sign-in with the authenticator code.
 
     Unguarded, like ``/login``. Sets the session and CSRF cookies and deletes
-    the challenge cookie. Raises ``UnauthorizedError`` (HTTP 401) when the
+    the challenge cookie; with ``rememberDevice`` also sets the
+    ``a2flow_device`` cookie. Raises ``UnauthorizedError`` (HTTP 401) when the
     challenge is missing or expired, ``InvalidTotpCodeError`` (HTTP 422) for a
     wrong or reused code, and ``TooManyLoginAttemptsError`` (HTTP 429) once
     the account has too many recent failures.
     """
     result = await service.complete_totp_login(
-        request.cookies.get(TOTP_COOKIE_NAME, ""), body.code
+        request.cookies.get(TOTP_COOKIE_NAME, ""),
+        body.code,
+        remember_device=body.remember_device,
     )
     _set_auth_cookies(
         response,
         session_token=result.session_token,
         csrf_token=result.csrf_token,
     )
+    if result.device_cookie is not None:
+        _set_scoped_cookie(
+            response,
+            DEVICE_COOKIE_NAME,
+            result.device_cookie,
+            max_age=DEVICE_TTL_SECONDS,
+            path=request.url_for("login").path,
+        )
     _delete_scoped_cookie(response, TOTP_COOKIE_NAME, path=_totp_cookie_path(request))
     return ApiResponse(meta=meta, data=await _to_read(effective_roles, result.user))
 

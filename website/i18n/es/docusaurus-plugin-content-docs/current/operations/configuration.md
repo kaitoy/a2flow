@@ -89,7 +89,7 @@ Un valor definido después de cargar los datos de demostración no cambia el sec
 | `SESSION_IDLE_TIMEOUT_SECONDS` | `28800` (8 horas) | Tiempo de inactividad deslizante. Las solicitudes autenticadas renuevan la hora de última actividad de la sesión, como máximo una vez cada 5 minutos (o la mitad de este valor, si es menor), por lo que una sesión puede terminar hasta ese tiempo antes; una sesión inactiva durante más tiempo se rechaza y se elimina |
 | `SESSION_COOKIE_SECURE` | `true` si `APP_BASE_URL` empieza por `https://`; si no, `false` | Marca las cookies de sesión y CSRF como `Secure` (solo HTTPS). Defínela solo para cambiar ese valor por defecto |
 
-Las propias cookies son cookies de sesión (sin `Max-Age` ni `Expires`), así que también se borran al cerrar el navegador. El navegador llega al backend en el mismo origen que el frontend (`/api/*` se dirige a él por ruta, ya sea en el proxy inverso o en el propio frontend), de modo que las cookies son de origen propio y `SameSite=Lax` se aplica sin problemas.
+Las propias cookies son cookies de sesión (sin `Max-Age` ni `Expires`), así que también se borran al cerrar el navegador. La única excepción es la cookie de un navegador que un usuario ha decidido [recordar](../guides/users-and-groups.md#remembering-a-device), que dura 30 días; también se le aplica `SESSION_COOKIE_SECURE`. El navegador llega al backend en el mismo origen que el frontend (`/api/*` se dirige a él por ruta, ya sea en el proxy inverso o en el propio frontend), de modo que las cookies son de origen propio y `SameSite=Lax` se aplica sin problemas.
 
 ## CORS {#cors}
 

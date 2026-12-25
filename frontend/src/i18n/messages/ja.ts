@@ -965,6 +965,7 @@ export const ja = {
     "このアカウントでは2要素認証が有効です。Google Authenticator、Microsoft Authenticator、FreeOTP などの認証アプリで QR コードを読み取り、表示された6桁のコードを入力してください。",
   "login.totp.manualEntry": "読み取れない場合は、次のキーをアプリに入力してください:",
   "login.totp.qrCode": "認証アプリに登録する QR コード",
+  "login.totp.rememberDevice": "このデバイスを30日間記憶する",
   "login.totp.verify": "確認",
   "login.totp.verifyHint": "認証アプリに表示されている6桁のコードを入力してください。",
   "mcpServers.addServer": "+ サーバーを追加",

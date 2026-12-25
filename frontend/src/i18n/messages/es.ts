@@ -995,6 +995,7 @@ export const es = {
     "La autenticación en dos pasos está activada en esta cuenta. Escanea el código QR con una aplicación de autenticación como Google Authenticator, Microsoft Authenticator o FreeOTP y escribe el código de 6 dígitos que muestra.",
   "login.totp.manualEntry": "¿No puedes escanearlo? Introduce esta clave en la aplicación:",
   "login.totp.qrCode": "Código QR para registrar en tu aplicación de autenticación",
+  "login.totp.rememberDevice": "Recordar este dispositivo durante 30 días",
   "login.totp.verify": "Verificar",
   "login.totp.verifyHint": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
   "mcpServers.addServer": "+ Añadir servidor",

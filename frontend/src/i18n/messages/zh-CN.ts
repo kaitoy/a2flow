@@ -916,6 +916,7 @@ export const zhCN = {
     "此账户已启用双因素认证。请用 Google Authenticator、Microsoft Authenticator 或 FreeOTP 等身份验证器应用扫描二维码，然后输入其显示的 6 位验证码。",
   "login.totp.manualEntry": "无法扫描？请在应用中输入以下密钥：",
   "login.totp.qrCode": "用于在身份验证器应用中注册的二维码",
+  "login.totp.rememberDevice": "在 30 天内记住此设备",
   "login.totp.verify": "验证",
   "login.totp.verifyHint": "请输入身份验证器应用中显示的 6 位验证码。",
   "mcpServers.addServer": "+ 添加服务器",

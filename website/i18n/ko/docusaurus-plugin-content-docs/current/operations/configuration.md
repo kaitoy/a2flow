@@ -89,7 +89,7 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 | `SESSION_IDLE_TIMEOUT_SECONDS` | `28800`(8시간) | 요청마다 연장되는 유휴 타임아웃입니다. 인증된 요청은 세션의 마지막 활동 시각을 갱신하는데, 갱신은 최대 5분에 한 번(이 값의 절반이 더 짧으면 그 간격에 한 번)이므로 세션이 그만큼 일찍 끝날 수 있습니다. 이 시간보다 오래 유휴 상태로 둔 세션은 거부되고 삭제됩니다 |
 | `SESSION_COOKIE_SECURE` | `APP_BASE_URL`이 `https://`로 시작하면 `true`, 아니면 `false` | 세션 및 CSRF 쿠키에 `Secure`(HTTPS 전용)를 표시합니다. 그 기본값을 바꿀 때만 설정합니다 |
 
-쿠키 자체는 세션 쿠키(`Max-Age`/`Expires` 없음)이므로 브라우저를 닫을 때도 지워집니다. 브라우저는 프런트엔드와 같은 오리진으로 백엔드에 접근하므로(`/api/*`가 리버스 프록시 또는 프런트엔드 자체에서 경로 기준으로 백엔드로 라우팅됩니다) 쿠키는 퍼스트 파티가 되고 `SameSite=Lax`가 문제없이 적용됩니다.
+쿠키 자체는 세션 쿠키(`Max-Age`/`Expires` 없음)이므로 브라우저를 닫을 때도 지워집니다. 유일한 예외는 사용자가 [기억](../guides/users-and-groups.md#remembering-a-device)하도록 선택한 브라우저의 쿠키로, 30일 동안 유지됩니다. 이 쿠키에도 `SESSION_COOKIE_SECURE`가 적용됩니다. 브라우저는 프런트엔드와 같은 오리진으로 백엔드에 접근하므로(`/api/*`가 리버스 프록시 또는 프런트엔드 자체에서 경로 기준으로 백엔드로 라우팅됩니다) 쿠키는 퍼스트 파티가 되고 `SameSite=Lax`가 문제없이 적용됩니다.
 
 ## CORS {#cors}
 

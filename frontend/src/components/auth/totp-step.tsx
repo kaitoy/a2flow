@@ -4,6 +4,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { FormField } from "@/components/admin/form-field";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { AsyncStatus } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
@@ -16,6 +17,9 @@ export interface TotpStepProps {
   /** The code typed so far. */
   code: string;
   onCodeChange: (code: string) => void;
+  /** Whether this browser is to skip the code for the next 30 days. */
+  rememberDevice: boolean;
+  onRememberDeviceChange: (remember: boolean) => void;
   /** Status of the surrounding form's submission. */
   status: AsyncStatus;
   /** Goes back to the password fields. */
@@ -26,10 +30,19 @@ export interface TotpStepProps {
  * The fields the sign-in card shows once the password is accepted and an
  * authenticator code is still needed. In `enroll` mode it first shows the QR
  * code (and the secret as text, for typing in by hand) that any TOTP app --
- * Google Authenticator, Microsoft Authenticator, FreeOTP -- registers. The
- * submit button submits the surrounding {@link AuthCard} form.
+ * Google Authenticator, Microsoft Authenticator, FreeOTP -- registers. A
+ * checkbox offers to remember this browser. The submit button submits the
+ * surrounding {@link AuthCard} form.
  */
-export function TotpStep({ challenge, code, onCodeChange, status, onBack }: TotpStepProps) {
+export function TotpStep({
+  challenge,
+  code,
+  onCodeChange,
+  rememberDevice,
+  onRememberDeviceChange,
+  status,
+  onBack,
+}: TotpStepProps) {
   const t = useT();
   const enroll = challenge.mode === "enroll";
   return (
@@ -71,6 +84,12 @@ export function TotpStep({ challenge, code, onCodeChange, status, onBack }: Totp
           autoFocus
         />
       </FormField>
+      <Checkbox
+        label={t("login.totp.rememberDevice")}
+        data-testid="login-totp-remember"
+        checked={rememberDevice}
+        onChange={(e) => onRememberDeviceChange(e.target.checked)}
+      />
       <Button
         type="submit"
         variant="primary"

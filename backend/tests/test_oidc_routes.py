@@ -7,7 +7,6 @@ cipher are replaced.
 
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from http.cookies import Morsel, SimpleCookie
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -26,6 +25,7 @@ from models.tenant import Tenant
 from models.user import SYSTEM_USER_ID
 from models.user_group import UserGroup
 from services.oidc_login import STATE_COOKIE_NAME, OidcLoginService
+from tests._cookies import set_cookies
 from tests._engine import make_test_engine
 from tests._oidc_fake import CLIENT_ID, ISSUER, FakeIdp
 from tests._seed import seed_users
@@ -108,14 +108,6 @@ def set_app_base_url(monkeypatch: pytest.MonkeyPatch, url: str) -> None:
     """Point the deployment's ``APP_BASE_URL`` at ``url``."""
     monkeypatch.setenv("APP_BASE_URL", url)
     get_settings.cache_clear()
-
-
-def set_cookies(resp: httpx.Response) -> dict[str, Morsel[str]]:
-    """Return the cookies a response sets, by name."""
-    jar: SimpleCookie = SimpleCookie()
-    for header in resp.headers.get_list("set-cookie"):
-        jar.load(header)
-    return dict(jar)
 
 
 async def start(c: Ctx, tenant: str = "acme") -> tuple[httpx.Response, str, str]:

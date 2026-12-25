@@ -89,7 +89,7 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 | `SESSION_IDLE_TIMEOUT_SECONDS` | `28800`（8 小时） | 滑动式空闲超时。已认证的请求会刷新会话的最后活动时间，但最多每 5 分钟刷新一次（如果此值的一半更短，则按其一半），因此会话可能最多提前这么长时间结束；空闲超过此时长的会话会被拒绝并删除 |
 | `SESSION_COOKIE_SECURE` | `APP_BASE_URL` 以 `https://` 开头时为 `true`，否则为 `false` | 为会话和 CSRF Cookie 加上 `Secure`（仅限 HTTPS）。仅在需要覆盖该默认值时设置 |
 
-这些 Cookie 本身是会话 Cookie（没有 `Max-Age`/`Expires`），因此关闭浏览器时也会被清除。浏览器通过与前端相同的源访问后端（`/api/*` 按路径路由到后端，由反向代理或前端自身完成），因此这些 Cookie 属于第一方 Cookie，`SameSite=Lax` 可以正常生效。
+这些 Cookie 本身是会话 Cookie（没有 `Max-Age`/`Expires`），因此关闭浏览器时也会被清除。唯一的例外是用户选择[记住](../guides/users-and-groups.md#remembering-a-device)的浏览器的 Cookie，它会保留 30 天，并且同样遵循 `SESSION_COOKIE_SECURE`。浏览器通过与前端相同的源访问后端（`/api/*` 按路径路由到后端，由反向代理或前端自身完成），因此这些 Cookie 属于第一方 Cookie，`SameSite=Lax` 可以正常生效。
 
 ## CORS {#cors}
 

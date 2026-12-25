@@ -112,6 +112,19 @@ The first time, the sign-in page shows a QR code once the password is accepted:
 
 From then on the page asks only for the code. Each code is accepted once, and only for about a minute and a half around the time the app shows it; if a code is refused, enter the next one. Enter the code within 5 minutes of the password, or sign in again from the start. **Back** returns to the password fields.
 
+### Remembering a device {#remembering-a-device}
+
+To skip the code on a device you use often, check **Remember this device for 30 days** before you click **Verify**. For the next 30 days that browser asks only for your password, even after you sign out. After that, enter a code and check the box again.
+
+Do not check it on a shared computer. A browser remembers one user at a time: if someone else checks the box in the same browser, it asks you for a code again.
+
+These make every device you had it remember ask for a code again:
+
+- Your password is changed, by you or by an admin.
+- Two-factor authentication is turned off, or you register a new app.
+
+Clearing a browser's cookies does the same for that browser. If you lose a remembered device, change your password.
+
 ### Turning it off, and a lost phone {#turning-it-off}
 
 To turn it off yourself, enter your **Current password** in the **Two-factor authentication** card and click **Turn off**. The registered app is removed with it.

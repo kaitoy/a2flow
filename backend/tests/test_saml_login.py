@@ -10,7 +10,6 @@ import base64
 import zlib
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from http.cookies import Morsel, SimpleCookie
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -29,6 +28,7 @@ from models.tenant import SsoProtocol, Tenant
 from models.user import SYSTEM_USER_ID, User
 from models.user_group import UserGroup
 from services.saml_login import STATE_COOKIE_NAME
+from tests._cookies import set_cookies
 from tests._engine import make_test_engine
 from tests._saml_fake import SSO_URL, FakeSamlIdp, new_signing_pair
 from tests._seed import seed_users
@@ -101,14 +101,6 @@ async def ctx(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Ctx, None]:
     finally:
         app.dependency_overrides.clear()
         await engine.dispose()
-
-
-def set_cookies(resp: httpx.Response) -> dict[str, Morsel[str]]:
-    """Return the cookies a response sets, by name."""
-    jar: SimpleCookie = SimpleCookie()
-    for header in resp.headers.get_list("set-cookie"):
-        jar.load(header)
-    return dict(jar)
 
 
 async def start(c: Ctx) -> tuple[httpx.Response, str, str]:

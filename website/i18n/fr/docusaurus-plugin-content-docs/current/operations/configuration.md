@@ -89,7 +89,7 @@ Une valeur définie après le chargement des données de démonstration ne modif
 | `SESSION_IDLE_TIMEOUT_SECONDS` | `28800` (8 heures) | Délai d'inactivité glissant. Les requêtes authentifiées actualisent l'heure de dernière activité de la session, au plus une fois toutes les 5 minutes (ou selon un intervalle égal à la moitié de cette valeur, s'il est plus court) ; une session peut donc se terminer jusqu'à cette durée plus tôt. Une session inactive plus longtemps que ce délai est rejetée et supprimée |
 | `SESSION_COOKIE_SECURE` | `true` si `APP_BASE_URL` commence par `https://`, sinon `false` | Marque les cookies de session et CSRF comme `Secure` (HTTPS uniquement). Ne la définissez que pour remplacer cette valeur par défaut |
 
-Les cookies eux-mêmes sont des cookies de session (sans `Max-Age` ni `Expires`) ; ils sont donc aussi effacés à la fermeture du navigateur. Le navigateur atteint le backend sur la même origine que le frontend (`/api/*` y est acheminé selon le chemin, soit par le proxy inverse, soit par le frontend lui-même) : les cookies sont donc de première partie et `SameSite=Lax` s'applique sans difficulté.
+Les cookies eux-mêmes sont des cookies de session (sans `Max-Age` ni `Expires`) ; ils sont donc aussi effacés à la fermeture du navigateur. Seule exception : le cookie d'un navigateur qu'un utilisateur a choisi de [mémoriser](../guides/users-and-groups.md#remembering-a-device), qui dure 30 jours ; `SESSION_COOKIE_SECURE` s'y applique aussi. Le navigateur atteint le backend sur la même origine que le frontend (`/api/*` y est acheminé selon le chemin, soit par le proxy inverse, soit par le frontend lui-même) : les cookies sont donc de première partie et `SameSite=Lax` s'applique sans difficulté.
 
 ## CORS {#cors}
 

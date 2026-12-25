@@ -112,6 +112,19 @@ La primera vez, la página de inicio de sesión muestra un código QR una vez ac
 
 A partir de entonces, la página solo pide el código. Cada código se acepta una sola vez y solo durante un minuto y medio, aproximadamente, alrededor del momento en que lo muestra la aplicación; si se rechaza un código, introduce el siguiente. Introduce el código en los 5 minutos siguientes a la contraseña o vuelve a iniciar sesión desde el principio. **Volver** regresa a los campos de contraseña.
 
+### Recordar un dispositivo {#remembering-a-device}
+
+Para no introducir el código en un dispositivo que usas a menudo, marca **Recordar este dispositivo durante 30 días** antes de hacer clic en **Verificar**. Durante los 30 días siguientes, ese navegador solo pide tu contraseña, incluso después de cerrar sesión. Pasado ese plazo, introduce un código y vuelve a marcar la casilla.
+
+No la marques en un ordenador compartido. Un navegador recuerda a un solo usuario a la vez: si otra persona marca la casilla en el mismo navegador, te vuelve a pedir un código.
+
+En estos casos, todos los dispositivos que hayas hecho recordar vuelven a pedir un código:
+
+- Tú o un administrador cambiáis tu contraseña.
+- Se desactiva la autenticación en dos pasos o registras una aplicación nueva.
+
+Borrar las cookies de un navegador tiene el mismo efecto en ese navegador. Si pierdes un dispositivo recordado, cambia tu contraseña.
+
 ### Desactivarla, y un teléfono perdido {#turning-it-off}
 
 Para desactivarla tú mismo, introduce tu **Contraseña actual** en la tarjeta **Autenticación en dos pasos** y haz clic en **Desactivar**. La aplicación registrada se elimina con ella.

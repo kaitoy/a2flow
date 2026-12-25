@@ -112,6 +112,19 @@ La première fois, la page de connexion affiche un code QR une fois le mot de pa
 
 Ensuite, la page ne demande plus que le code. Chaque code n'est accepté qu'une fois, et seulement pendant environ une minute et demie autour du moment où l'application l'affiche ; si un code est refusé, saisissez le suivant. Saisissez le code dans les 5 minutes qui suivent le mot de passe, sinon reconnectez-vous depuis le début. **Retour** revient aux champs du mot de passe.
 
+### Mémoriser un appareil {#remembering-a-device}
+
+Pour ne plus saisir de code sur un appareil que vous utilisez souvent, cochez **Mémoriser cet appareil pendant 30 jours** avant de cliquer sur **Vérifier**. Pendant les 30 jours suivants, ce navigateur ne demande que votre mot de passe, même après une déconnexion. Passé ce délai, saisissez un code et cochez de nouveau la case.
+
+Ne la cochez pas sur un ordinateur partagé. Un navigateur ne mémorise qu'un utilisateur à la fois : si quelqu'un d'autre coche la case dans le même navigateur, un code vous est de nouveau demandé.
+
+Dans les cas suivants, tous les appareils que vous avez fait mémoriser demandent de nouveau un code :
+
+- Votre mot de passe est changé, par vous ou par un administrateur.
+- L'authentification à deux facteurs est désactivée, ou vous enregistrez une nouvelle application.
+
+Effacer les cookies d'un navigateur a le même effet pour ce navigateur. Si vous perdez un appareil mémorisé, changez votre mot de passe.
+
 ### La désactiver, et un téléphone perdu {#turning-it-off}
 
 Pour la désactiver vous-même, saisissez votre **Mot de passe actuel** dans la carte **Authentification à deux facteurs** et cliquez sur **Désactiver**. L'application enregistrée est supprimée en même temps.

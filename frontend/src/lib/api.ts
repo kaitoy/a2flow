@@ -675,10 +675,13 @@ export async function login(
 /**
  * Finish a sign-in {@link login} answered with a `totpChallenge`, with the
  * code the authenticator app shows. Sets the session and CSRF cookies and
- * returns the user; a wrong code is `INVALID_TOTP_CODE`.
+ * returns the user; a wrong code is `INVALID_TOTP_CODE`. With `rememberDevice`
+ * the backend also sets a cookie that lets this browser skip the code for 30 days.
  */
-export async function loginTotp(code: string): Promise<User> {
-  return unwrap(sdk.loginTotpApiV1AuthLoginTotpPost({ body: { code } })) as Promise<User>;
+export async function loginTotp(code: string, rememberDevice: boolean): Promise<User> {
+  return unwrap(
+    sdk.loginTotpApiV1AuthLoginTotpPost({ body: { code, rememberDevice } })
+  ) as Promise<User>;
 }
 
 /**
