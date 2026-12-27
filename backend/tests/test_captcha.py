@@ -346,3 +346,54 @@ async def test_recaptcha_enterprise_url_encodes_project_id_and_requires_it() -> 
 
     with pytest.raises(CaptchaUnavailableError):
         await verifier.verify(_recaptcha_config(project_id=None), "tok")
+
+
+async def test_string_provider_and_mode_are_coerced() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        if "recaptchaenterprise.googleapis.com" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "tokenProperties": {
+                        "valid": True,
+                        "action": RECAPTCHA_SIGNUP_ACTION,
+                    },
+                    "riskAnalysis": {"score": 0.4},
+                },
+            )
+        return httpx.Response(200, json={"success": True})
+
+    verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
+    uncoerced_turnstile: Any = "turnstile"
+    await verifier.verify(_turnstile_config(provider=uncoerced_turnstile), "tok")
+    assert len(captured) == 1
+    assert (
+        str(captured[0].url)
+        == "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+    )
+
+    uncoerced_recap: Any = "recaptcha_enterprise"
+    uncoerced_score: Any = "score"
+    with pytest.raises(CaptchaFailedError):
+        await verifier.verify(
+            _recaptcha_config(provider=uncoerced_recap, recaptcha_mode=uncoerced_score),
+            "tok",
+        )
+
+
+async def test_unsupported_provider_fails_closed() -> None:
+    called = False
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called = True
+        return httpx.Response(200, json={"success": True})
+
+    verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
+    unknown_provider: Any = "unknown"
+    with pytest.raises(CaptchaUnavailableError):
+        await verifier.verify(_turnstile_config(provider=unknown_provider), "tok")
+    assert called is False

@@ -159,19 +159,30 @@ class CaptchaVerifier:
             CaptchaUnavailableError: If the provider cannot be reached, returns
                 a non-2xx status, or returns invalid JSON.
         """
-        if config.provider is CaptchaProvider.none:
+        try:
+            provider = CaptchaProvider(config.provider)
+        except ValueError as exc:
+            raise CaptchaUnavailableError(
+                f"unsupported CAPTCHA provider: {config.provider!r}"
+            ) from exc
+
+        if provider == CaptchaProvider.none:
             return
         if not token or not token.strip():
             raise CaptchaFailedError()
 
         client_ip = _public_ip(remote_ip)
-        if config.provider is CaptchaProvider.turnstile:
+        if provider == CaptchaProvider.turnstile:
             await self._verify_turnstile(config, token, client_ip)
-        elif config.provider is CaptchaProvider.hcaptcha:
+        elif provider == CaptchaProvider.hcaptcha:
             await self._verify_hcaptcha(config, token, client_ip)
-        elif config.provider is CaptchaProvider.recaptcha_enterprise:
+        elif provider == CaptchaProvider.recaptcha_enterprise:
             await self._verify_recaptcha_enterprise(
                 config, token, client_ip, user_agent
+            )
+        else:
+            raise CaptchaUnavailableError(
+                f"unhandled CAPTCHA provider: {provider.value}"
             )
 
     async def _post_and_parse_json(
@@ -294,7 +305,14 @@ class CaptchaVerifier:
         ):
             raise CaptchaFailedError()
 
-        if config.recaptcha_mode is RecaptchaMode.score:
+        try:
+            mode = RecaptchaMode(config.recaptcha_mode)
+        except ValueError as exc:
+            raise CaptchaUnavailableError(
+                f"unsupported reCAPTCHA mode: {config.recaptcha_mode!r}"
+            ) from exc
+
+        if mode == RecaptchaMode.score:
             risk = payload.get("riskAnalysis")
             score = risk.get("score") if isinstance(risk, dict) else None
             if (
@@ -303,6 +321,8 @@ class CaptchaVerifier:
                 or float(score) < config.min_score
             ):
                 raise CaptchaFailedError()
+        elif mode != RecaptchaMode.checkbox:
+            raise CaptchaUnavailableError(f"unhandled reCAPTCHA mode: {mode.value}")
 
 
 @lru_cache(maxsize=1)
