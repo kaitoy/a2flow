@@ -21,6 +21,12 @@ const CONFIGURED = {
   smtpFromName: "A2Flow",
   smtpPasswordSet: true,
   vaultAddr: "https://vault.example.com:8200",
+  captchaProvider: "none",
+  captchaSiteKey: null,
+  captchaSecretKeySet: false,
+  captchaProjectId: null,
+  captchaRecaptchaMode: "checkbox",
+  captchaMinScore: 0.5,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
   createdBy: "",
@@ -548,5 +554,185 @@ describe("SystemSettingsPage tenant limit", () => {
 
     expect(await screen.findByText(/whole number of at least 1/i)).toBeInTheDocument();
     expect(captured.body).toBeNull();
+  });
+});
+
+describe("SystemSettingsPage CAPTCHA", () => {
+  /** Serve `settings` and capture the PATCH body the page sends. */
+  function capturePatch(settings: object) {
+    const captured: { body: Record<string, unknown> | null } = { body: null };
+    server.use(
+      http.get(`${BASE}/api/v1/system-settings`, () => envelope(settings)),
+      http.patch(`${BASE}/api/v1/system-settings`, async ({ request }) => {
+        captured.body = (await request.json()) as Record<string, unknown>;
+        return envelope(settings);
+      })
+    );
+    return captured;
+  }
+
+  async function pickProvider(label: string) {
+    const trigger = await screen.findByTestId("system-settings-captcha-provider");
+    await userEvent.click(trigger);
+    await userEvent.click(await screen.findByRole("option", { name: label }));
+  }
+
+  it("defaults to None and hides provider-specific fields", async () => {
+    capturePatch(CONFIGURED);
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: /captcha/i })).toBeInTheDocument();
+    expect(screen.getByTestId("system-settings-captcha-provider")).toHaveTextContent("None");
+    expect(screen.queryByTestId("system-settings-captcha-site-key")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("system-settings-captcha-secret-key")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("system-settings-captcha-project-id")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("system-settings-captcha-recaptcha-mode")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("system-settings-captcha-min-score")).not.toBeInTheDocument();
+  });
+
+  it("validates and saves Cloudflare Turnstile settings", async () => {
+    const captured = capturePatch(CONFIGURED);
+    renderPage();
+
+    await pickProvider("Cloudflare Turnstile");
+    const siteKey = screen.getByTestId("system-settings-captcha-site-key");
+    const secretKey = screen.getByTestId("system-settings-captcha-secret-key");
+    expect(screen.queryByTestId("system-settings-captcha-project-id")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(await screen.findByText(/site key is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/secret key is required/i)).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+
+    await userEvent.type(siteKey, "0xturnstile-site");
+    await userEvent.type(secretKey, "0xturnstile-secret");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(captured.body).not.toBeNull());
+    expect(captured.body).toMatchObject({
+      captchaProvider: "turnstile",
+      captchaSiteKey: "0xturnstile-site",
+      captchaSecretKey: "0xturnstile-secret",
+    });
+  });
+
+  it("validates minimum score and saves Google Cloud reCAPTCHA Enterprise settings", async () => {
+    const captured = capturePatch(CONFIGURED);
+    renderPage();
+
+    await pickProvider("Google Cloud reCAPTCHA Enterprise");
+    const siteKey = screen.getByTestId("system-settings-captcha-site-key");
+    const apiKey = screen.getByTestId("system-settings-captcha-secret-key");
+    const projectId = screen.getByTestId("system-settings-captcha-project-id");
+    expect(screen.getByLabelText("API Key")).toBe(apiKey);
+    expect(screen.queryByTestId("system-settings-captcha-min-score")).not.toBeInTheDocument();
+
+    const keyType = screen.getByTestId("system-settings-captcha-recaptcha-mode");
+    expect(within(keyType).getByRole("tab", { name: "Checkbox" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+
+    await userEvent.click(within(keyType).getByRole("tab", { name: "Score-based" }));
+    const minScore = await screen.findByTestId("system-settings-captcha-min-score");
+
+    await userEvent.type(siteKey, "recaptcha-site-key");
+    await userEvent.type(apiKey, "recaptcha-api-key");
+    await userEvent.type(projectId, "my-gcp-project");
+    await userEvent.clear(minScore);
+    await userEvent.type(minScore, "1.5");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByText(/between 0 and 1/i)).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+
+    await userEvent.clear(minScore);
+    await userEvent.type(minScore, "0.7");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(captured.body).not.toBeNull());
+    expect(captured.body).toMatchObject({
+      captchaProvider: "recaptcha_enterprise",
+      captchaSiteKey: "recaptcha-site-key",
+      captchaSecretKey: "recaptcha-api-key",
+      captchaProjectId: "my-gcp-project",
+      captchaRecaptchaMode: "score",
+      captchaMinScore: 0.7,
+    });
+  });
+
+  it("omits a saved Turnstile secret on save, and requires a new secret when switching to hCaptcha", async () => {
+    const withTurnstile = {
+      ...CONFIGURED,
+      captchaProvider: "turnstile",
+      captchaSiteKey: "saved-turnstile-site",
+      captchaSecretKeySet: true,
+    };
+    const captured = capturePatch(withTurnstile);
+    renderPage();
+
+    const secretKey = await screen.findByTestId("system-settings-captcha-secret-key");
+    expect(secretKey).toHaveValue("");
+    expect(secretKey).toHaveAttribute("placeholder", expect.stringContaining("Saved"));
+
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(captured.body).not.toBeNull());
+    expect(captured.body).not.toHaveProperty("captchaSecretKey");
+    expect(captured.body).toMatchObject({
+      captchaProvider: "turnstile",
+      captchaSiteKey: "saved-turnstile-site",
+    });
+
+    captured.body = null;
+    await pickProvider("hCaptcha");
+    expect(screen.getByTestId("system-settings-captcha-secret-key")).not.toHaveAttribute(
+      "placeholder",
+      expect.stringContaining("Saved")
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByText(/new secret key/i)).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+  });
+
+  it("clears CAPTCHA settings after confirmation and resets fields", async () => {
+    const withTurnstile = {
+      ...CONFIGURED,
+      captchaProvider: "turnstile",
+      captchaSiteKey: "saved-turnstile-site",
+      captchaSecretKeySet: true,
+    };
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.get(`${BASE}/api/v1/system-settings`, () => envelope(withTurnstile)),
+      http.patch(`${BASE}/api/v1/system-settings`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return envelope(CONFIGURED);
+      })
+    );
+
+    const { store: pageStore } = renderPage();
+    await screen.findByTestId("system-settings-captcha-site-key");
+    await userEvent.click(screen.getByTestId("system-settings-captcha-clear"));
+    const dialog = await screen.findByRole("dialog", { name: /clear captcha settings/i });
+    await userEvent.click(within(dialog).getByTestId("confirm-dialog-confirm"));
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toEqual({
+      captchaProvider: "none",
+      captchaSiteKey: null,
+      captchaSecretKey: null,
+      captchaProjectId: null,
+      captchaRecaptchaMode: "checkbox",
+      captchaMinScore: 0.5,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("system-settings-captcha-provider")).toHaveTextContent("None")
+    );
+    expect(screen.queryByTestId("system-settings-captcha-site-key")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(pageStore.getState().toast.items.at(-1)?.message).toBe("CAPTCHA settings cleared")
+    );
   });
 });

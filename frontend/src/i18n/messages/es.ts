@@ -877,6 +877,10 @@ export const es = {
   "errors.SUMMARIZATION_FAILED": "No se pudo generar el resumen.",
   "errors.INVALID_SIGNUP_LINK":
     "Este enlace de registro no es válido o ha caducado. Vuelve a registrarte.",
+  "errors.CAPTCHA_FAILED":
+    "La verificación CAPTCHA falló. Completa el desafío e inténtalo de nuevo.",
+  "errors.CAPTCHA_UNAVAILABLE":
+    "La verificación CAPTCHA no está disponible en este momento. Inténtalo de nuevo más tarde.",
   "errors.TOO_MANY_SIGNUP_REQUESTS":
     "Se acaba de enviar un correo de confirmación a esta dirección. Espera un minuto e inténtalo de nuevo.",
   "errors.TENANT_LIMIT_REACHED": "Se ha alcanzado el número máximo de Tenants.",
@@ -1160,6 +1164,8 @@ export const es = {
   "signup.passwordHint": "Entre 12 y 72 caracteres.",
   "signup.tenantAddress": "Dirección del tenant",
   "signup.title": "Crea tu cuenta de A2Flow",
+  "signup.captcha.loadError":
+    "No se pudo cargar el widget CAPTCHA. Comprueba tu conexión o las extensiones del navegador e inténtalo de nuevo.",
   "signup.usernameHint": "Entre 3 y 64 letras, dígitos, puntos, guiones o guiones bajos.",
   "status.allowed": "permitido",
   "status.api_error": "error de API",
@@ -1191,6 +1197,53 @@ export const es = {
   "status.unclassified": "sin clasificar",
   "systemSettings.aNewTenantStartsWithThisChoiceIncluding":
     "Un Tenant nuevo empieza con esta opción, también el que se crea mediante el registro. Un superadministrador puede cambiarla después en la página del Tenant. Los Tenants existentes no cambian.",
+  "systemSettings.captcha.title": "CAPTCHA de registro",
+  "systemSettings.captcha.provider": "Proveedor de CAPTCHA",
+  "systemSettings.captcha.providerHint":
+    "Exige a los visitantes completar un CAPTCHA antes de crear una cuenta mediante el registro automático. Déjalo en Ninguno para deshabilitarlo.",
+  "systemSettings.captcha.providerNone": "Ninguno",
+  "systemSettings.captcha.providerTurnstile": "Cloudflare Turnstile",
+  "systemSettings.captcha.providerHcaptcha": "hCaptcha",
+  "systemSettings.captcha.providerRecaptchaEnterprise": "Google Cloud reCAPTCHA Enterprise",
+  "systemSettings.captcha.siteKey": "Clave del sitio",
+  "systemSettings.captcha.siteKeyHint": "Clave pública que se muestra en el widget de registro.",
+  "systemSettings.captcha.siteKeyRequired":
+    "La clave del sitio es obligatoria cuando CAPTCHA está habilitado",
+  "systemSettings.captcha.secretKey": "Clave secreta",
+  "systemSettings.captcha.secretKeyHint":
+    "Se almacena cifrada en el servidor y se usa para verificar los tokens. Nunca se envía de vuelta al navegador.",
+  "systemSettings.captcha.secretKeyRequired":
+    "La clave secreta es obligatoria cuando CAPTCHA está habilitado",
+  "systemSettings.captcha.secretKeyRequiredOnSwitch":
+    "Introduce una nueva clave secreta al cambiar de proveedor de CAPTCHA",
+  "systemSettings.captcha.apiKey": "Clave de API",
+  "systemSettings.captcha.apiKeyHint":
+    "Clave de API de Google Cloud con permiso para reCAPTCHA Enterprise. Se almacena cifrada en el servidor y nunca se envía de vuelta al navegador.",
+  "systemSettings.captcha.apiKeyRequired":
+    "La clave de API es obligatoria para Google Cloud reCAPTCHA Enterprise",
+  "systemSettings.captcha.apiKeyRequiredOnSwitch":
+    "Introduce una nueva clave de API al cambiar de proveedor de CAPTCHA",
+  "systemSettings.captcha.projectId": "ID de proyecto de Google Cloud",
+  "systemSettings.captcha.projectIdHint":
+    "El ID de proyecto de Google Cloud propietario de la clave del sitio de reCAPTCHA Enterprise.",
+  "systemSettings.captcha.projectIdRequired":
+    "El ID de proyecto de Google Cloud es obligatorio para reCAPTCHA Enterprise",
+  "systemSettings.captcha.recaptchaMode": "Tipo de clave",
+  "systemSettings.captcha.recaptchaModeCheckbox": "Casilla de verificación",
+  "systemSettings.captcha.recaptchaModeScore": "Basada en puntuación",
+  "systemSettings.captcha.recaptchaModeCheckboxHint":
+    "Los visitantes completan un desafío interactivo de casilla de verificación.",
+  "systemSettings.captcha.recaptchaModeScoreHint":
+    "Las solicitudes se puntúan en silencio de 0.0 (probablemente automatizada) a 1.0 (probablemente humana).",
+  "systemSettings.captcha.minScore": "Puntuación mínima",
+  "systemSettings.captcha.minScoreHint":
+    "Puntuación de 0 a 1 necesaria para pasar la verificación (predeterminada: 0.5).",
+  "systemSettings.captcha.minScoreRange": "La puntuación mínima debe ser un número entre 0 y 1",
+  "systemSettings.captcha.clearButton": "Borrar configuración de CAPTCHA",
+  "systemSettings.captcha.clearDialogTitle": "Borrar configuración de CAPTCHA",
+  "systemSettings.captcha.clearDialogDescription":
+    "Esto deshabilita el CAPTCHA de registro y borra la clave del sitio, la clave secreta y el ID de proyecto de Google Cloud almacenados. Esta acción no se puede deshacer.",
+  "systemSettings.captcha.cleared": "Configuración de CAPTCHA borrada",
   "systemSettings.clear": "Borrar",
   "systemSettings.clearSmtpSettings": "Borrar la configuración SMTP",
   "systemSettings.clearSmtpSettings2": "Borrar la configuración SMTP",

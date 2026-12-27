@@ -853,6 +853,10 @@ export const en = {
   "errors.SUMMARIZATION_FAILED": "The summary could not be generated.",
   "errors.INVALID_SIGNUP_LINK":
     "This sign-up link is invalid or has expired. Please sign up again.",
+  "errors.CAPTCHA_FAILED":
+    "CAPTCHA verification failed. Please complete the challenge and try again.",
+  "errors.CAPTCHA_UNAVAILABLE":
+    "CAPTCHA verification is currently unavailable. Please try again later.",
   "errors.TOO_MANY_SIGNUP_REQUESTS":
     "A confirmation email was just sent to this address. Wait a minute and try again.",
   "errors.TENANT_LIMIT_REACHED": "The maximum number of tenants has been reached.",
@@ -1123,6 +1127,8 @@ export const en = {
   "signup.passwordHint": "12 to 72 characters.",
   "signup.tenantAddress": "Tenant address",
   "signup.title": "Create your A2Flow account",
+  "signup.captcha.loadError":
+    "Could not load the CAPTCHA widget. Check your connection or browser extensions and try again.",
   "signup.usernameHint": "3 to 64 letters, digits, dots, hyphens, or underscores.",
   "status.allowed": "allowed",
   "status.api_error": "api error",
@@ -1154,6 +1160,51 @@ export const en = {
   "status.unclassified": "unclassified",
   "systemSettings.aNewTenantStartsWithThisChoiceIncluding":
     "A new tenant starts with this choice, including one created through sign-up. A Super Admin can change it on the tenant's page afterwards. Existing tenants are not changed.",
+  "systemSettings.captcha.title": "Sign-up CAPTCHA",
+  "systemSettings.captcha.provider": "CAPTCHA Provider",
+  "systemSettings.captcha.providerHint":
+    "Require visitors to complete a CAPTCHA before creating an account through self-service sign-up. Leave as None to disable.",
+  "systemSettings.captcha.providerNone": "None",
+  "systemSettings.captcha.providerTurnstile": "Cloudflare Turnstile",
+  "systemSettings.captcha.providerHcaptcha": "hCaptcha",
+  "systemSettings.captcha.providerRecaptchaEnterprise": "Google Cloud reCAPTCHA Enterprise",
+  "systemSettings.captcha.siteKey": "Site Key",
+  "systemSettings.captcha.siteKeyHint": "Public key rendered in the sign-up page widget.",
+  "systemSettings.captcha.siteKeyRequired": "Site key is required when CAPTCHA is enabled",
+  "systemSettings.captcha.secretKey": "Secret Key",
+  "systemSettings.captcha.secretKeyHint":
+    "Stored encrypted on the server and used to verify tokens. Never sent back to the browser.",
+  "systemSettings.captcha.secretKeyRequired": "Secret key is required when CAPTCHA is enabled",
+  "systemSettings.captcha.secretKeyRequiredOnSwitch":
+    "Enter a new secret key when switching CAPTCHA providers",
+  "systemSettings.captcha.apiKey": "API Key",
+  "systemSettings.captcha.apiKeyHint":
+    "Google Cloud API key with reCAPTCHA Enterprise permission. Stored encrypted on the server and never sent back to the browser.",
+  "systemSettings.captcha.apiKeyRequired":
+    "API key is required for Google Cloud reCAPTCHA Enterprise",
+  "systemSettings.captcha.apiKeyRequiredOnSwitch":
+    "Enter a new API key when switching CAPTCHA providers",
+  "systemSettings.captcha.projectId": "Google Cloud Project ID",
+  "systemSettings.captcha.projectIdHint":
+    "The Google Cloud project ID that owns the reCAPTCHA Enterprise site key.",
+  "systemSettings.captcha.projectIdRequired":
+    "Google Cloud project ID is required for reCAPTCHA Enterprise",
+  "systemSettings.captcha.recaptchaMode": "Key Type",
+  "systemSettings.captcha.recaptchaModeCheckbox": "Checkbox",
+  "systemSettings.captcha.recaptchaModeScore": "Score-based",
+  "systemSettings.captcha.recaptchaModeCheckboxHint":
+    "Visitors complete an interactive checkbox challenge.",
+  "systemSettings.captcha.recaptchaModeScoreHint":
+    "Requests are scored silently from 0.0 (likely automated) to 1.0 (likely human).",
+  "systemSettings.captcha.minScore": "Minimum Score",
+  "systemSettings.captcha.minScoreHint":
+    "Score from 0 to 1 required to pass verification (default 0.5).",
+  "systemSettings.captcha.minScoreRange": "Minimum score must be a number between 0 and 1",
+  "systemSettings.captcha.clearButton": "Clear CAPTCHA settings",
+  "systemSettings.captcha.clearDialogTitle": "Clear CAPTCHA Settings",
+  "systemSettings.captcha.clearDialogDescription":
+    "This disables sign-up CAPTCHA and clears the stored site key, secret key, and Google Cloud project ID. This cannot be undone.",
+  "systemSettings.captcha.cleared": "CAPTCHA settings cleared",
   "systemSettings.clear": "Clear",
   "systemSettings.clearSmtpSettings": "Clear SMTP settings",
   "systemSettings.clearSmtpSettings2": "Clear SMTP Settings",

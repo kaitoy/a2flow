@@ -853,6 +853,10 @@ export const ja = {
   "errors.SUMMARIZATION_FAILED": "要約を生成できませんでした。",
   "errors.INVALID_SIGNUP_LINK":
     "このサインアップのリンクは無効か、期限が切れています。もう一度サインアップしてください。",
+  "errors.CAPTCHA_FAILED":
+    "CAPTCHA の認証に失敗しました。チャレンジを完了してからもう一度お試しください。",
+  "errors.CAPTCHA_UNAVAILABLE":
+    "CAPTCHA の認証は現在利用できません。しばらくしてからもう一度お試しください。",
   "errors.TOO_MANY_SIGNUP_REQUESTS":
     "このアドレスには確認メールを送ったばかりです。1 分ほど待ってからやり直してください。",
   "errors.TENANT_LIMIT_REACHED": "テナント数が上限に達しています。",
@@ -1122,6 +1126,8 @@ export const ja = {
   "signup.passwordHint": "12〜72 文字。",
   "signup.tenantAddress": "テナントのアドレス",
   "signup.title": "A2Flow のアカウントを作成",
+  "signup.captcha.loadError":
+    "CAPTCHA ウィジェットを読み込めませんでした。接続環境やブラウザの拡張機能を確認して、もう一度お試しください。",
   "signup.usernameHint": "3〜64 文字の英数字、ドット、ハイフン、アンダースコア。",
   "status.allowed": "許可",
   "status.api_error": "API エラー",
@@ -1153,6 +1159,51 @@ export const ja = {
   "status.unclassified": "未分類",
   "systemSettings.aNewTenantStartsWithThisChoiceIncluding":
     "新しいテナントは、サインアップで作られるものも含め、この選択で始まります。あとから上位管理者がテナントのページで変えられます。既存のテナントは変わりません。",
+  "systemSettings.captcha.title": "サインアップ時の CAPTCHA",
+  "systemSettings.captcha.provider": "CAPTCHA プロバイダー",
+  "systemSettings.captcha.providerHint":
+    "セルフサービスサインアップでアカウントを作成する前に、訪問者に CAPTCHA の完了を求めます。無効にするには「なし」のままにしてください。",
+  "systemSettings.captcha.providerNone": "なし",
+  "systemSettings.captcha.providerTurnstile": "Cloudflare Turnstile",
+  "systemSettings.captcha.providerHcaptcha": "hCaptcha",
+  "systemSettings.captcha.providerRecaptchaEnterprise": "Google Cloud reCAPTCHA Enterprise",
+  "systemSettings.captcha.siteKey": "サイトキー",
+  "systemSettings.captcha.siteKeyHint": "サインアップ画面のウィジェットで使用する公開キーです。",
+  "systemSettings.captcha.siteKeyRequired": "CAPTCHA を有効にするにはサイトキーが必須です",
+  "systemSettings.captcha.secretKey": "シークレットキー",
+  "systemSettings.captcha.secretKeyHint":
+    "サーバー上で暗号化して保存され、トークンの検証に使用します。ブラウザーには送り返されません。",
+  "systemSettings.captcha.secretKeyRequired": "CAPTCHA を有効にするにはシークレットキーが必須です",
+  "systemSettings.captcha.secretKeyRequiredOnSwitch":
+    "CAPTCHA プロバイダーを切り替えるときは、新しいシークレットキーを入力してください",
+  "systemSettings.captcha.apiKey": "API キー",
+  "systemSettings.captcha.apiKeyHint":
+    "reCAPTCHA Enterprise の権限を持つ Google Cloud API キーです。サーバー上で暗号化して保存され、ブラウザーには送り返されません。",
+  "systemSettings.captcha.apiKeyRequired":
+    "Google Cloud reCAPTCHA Enterprise には API キーが必須です",
+  "systemSettings.captcha.apiKeyRequiredOnSwitch":
+    "CAPTCHA プロバイダーを切り替えるときは、新しい API キーを入力してください",
+  "systemSettings.captcha.projectId": "Google Cloud プロジェクト ID",
+  "systemSettings.captcha.projectIdHint":
+    "reCAPTCHA Enterprise のサイトキーを所有する Google Cloud プロジェクト ID です。",
+  "systemSettings.captcha.projectIdRequired":
+    "reCAPTCHA Enterprise には Google Cloud プロジェクト ID が必須です",
+  "systemSettings.captcha.recaptchaMode": "キーの種類",
+  "systemSettings.captcha.recaptchaModeCheckbox": "チェックボックス",
+  "systemSettings.captcha.recaptchaModeScore": "スコアベース",
+  "systemSettings.captcha.recaptchaModeCheckboxHint":
+    "訪問者は対話型のチェックボックスチャレンジを完了します。",
+  "systemSettings.captcha.recaptchaModeScoreHint":
+    "リクエストは 0.0（自動化されている可能性が高い）〜 1.0（人間の可能性が高い）のスコアで自動的に判定されます。",
+  "systemSettings.captcha.minScore": "最小スコア",
+  "systemSettings.captcha.minScoreHint":
+    "検証を通過するために必要な 0〜1 のスコアです（デフォルト: 0.5）。",
+  "systemSettings.captcha.minScoreRange": "最小スコアは 0 から 1 の間の数値にしてください",
+  "systemSettings.captcha.clearButton": "CAPTCHA 設定をクリア",
+  "systemSettings.captcha.clearDialogTitle": "CAPTCHA 設定をクリア",
+  "systemSettings.captcha.clearDialogDescription":
+    "サインアップ時の CAPTCHA を無効にし、保存されたサイトキー、シークレットキー、Google Cloud プロジェクト ID をクリアします。この操作は取り消せません。",
+  "systemSettings.captcha.cleared": "CAPTCHA 設定をクリアしました",
   "systemSettings.clear": "クリア",
   "systemSettings.clearSmtpSettings": "SMTP 設定をクリア",
   "systemSettings.clearSmtpSettings2": "SMTP 設定をクリア",

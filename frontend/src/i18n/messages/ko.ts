@@ -843,6 +843,9 @@ export const ko = {
   "errors.SKILL_NOT_READY": "스킬에 아직 게시된 리비전이 없습니다.",
   "errors.SUMMARIZATION_FAILED": "요약을 생성할 수 없습니다.",
   "errors.INVALID_SIGNUP_LINK": "이 가입 링크는 유효하지 않거나 만료되었습니다. 다시 가입하세요.",
+  "errors.CAPTCHA_FAILED": "CAPTCHA 인증에 실패했습니다. 인증을 완료한 후 다시 시도해 주세요.",
+  "errors.CAPTCHA_UNAVAILABLE":
+    "현재 CAPTCHA 인증을 사용할 수 없습니다. 나중에 다시 시도해 주세요.",
   "errors.TOO_MANY_SIGNUP_REQUESTS":
     "이 주소로 방금 확인 이메일을 보냈습니다. 1분 정도 기다린 후 다시 시도하세요.",
   "errors.TENANT_LIMIT_REACHED": "테넌트 수가 최대치에 도달했습니다.",
@@ -1106,6 +1109,8 @@ export const ko = {
   "signup.passwordHint": "12~72자.",
   "signup.tenantAddress": "테넌트 주소",
   "signup.title": "A2Flow 계정 만들기",
+  "signup.captcha.loadError":
+    "CAPTCHA 위젯을 불러올 수 없습니다. 연결 상태나 브라우저 확장 프로그램을 확인한 후 다시 시도해 주세요.",
   "signup.usernameHint": "3~64자의 영문자, 숫자, 점, 하이픈, 밑줄.",
   "status.allowed": "허용됨",
   "status.api_error": "API 오류",
@@ -1137,6 +1142,50 @@ export const ko = {
   "status.unclassified": "미분류",
   "systemSettings.aNewTenantStartsWithThisChoiceIncluding":
     "새 테넌트는 가입으로 만들어지는 경우를 포함해 이 선택으로 시작합니다. 이후 슈퍼 관리자가 테넌트 페이지에서 바꿀 수 있습니다. 기존 테넌트는 바뀌지 않습니다.",
+  "systemSettings.captcha.title": "가입 CAPTCHA",
+  "systemSettings.captcha.provider": "CAPTCHA 제공업체",
+  "systemSettings.captcha.providerHint":
+    "방문자가 셀프 서비스 가입으로 계정을 만들기 전에 CAPTCHA를 완료하도록 요구합니다. 비활성화하려면 '없음'으로 두세요.",
+  "systemSettings.captcha.providerNone": "없음",
+  "systemSettings.captcha.providerTurnstile": "Cloudflare Turnstile",
+  "systemSettings.captcha.providerHcaptcha": "hCaptcha",
+  "systemSettings.captcha.providerRecaptchaEnterprise": "Google Cloud reCAPTCHA Enterprise",
+  "systemSettings.captcha.siteKey": "사이트 키",
+  "systemSettings.captcha.siteKeyHint": "가입 화면 위젯에 표시되는 공개 키입니다.",
+  "systemSettings.captcha.siteKeyRequired": "CAPTCHA를 사용할 때는 사이트 키가 필요합니다",
+  "systemSettings.captcha.secretKey": "시크릿 키",
+  "systemSettings.captcha.secretKeyHint":
+    "서버에 암호화되어 저장되며 토큰 검증에 사용됩니다. 브라우저로 다시 전송되지 않습니다.",
+  "systemSettings.captcha.secretKeyRequired": "CAPTCHA를 사용할 때는 시크릿 키가 필요합니다",
+  "systemSettings.captcha.secretKeyRequiredOnSwitch":
+    "CAPTCHA 제공업체를 변경할 때는 새 시크릿 키를 입력하세요",
+  "systemSettings.captcha.apiKey": "API 키",
+  "systemSettings.captcha.apiKeyHint":
+    "reCAPTCHA Enterprise 권한이 있는 Google Cloud API 키입니다. 서버에 암호화되어 저장되며 브라우저로 다시 전송되지 않습니다.",
+  "systemSettings.captcha.apiKeyRequired":
+    "Google Cloud reCAPTCHA Enterprise에는 API 키가 필요합니다",
+  "systemSettings.captcha.apiKeyRequiredOnSwitch":
+    "CAPTCHA 제공업체를 변경할 때는 새 API 키를 입력하세요",
+  "systemSettings.captcha.projectId": "Google Cloud 프로젝트 ID",
+  "systemSettings.captcha.projectIdHint":
+    "reCAPTCHA Enterprise 사이트 키를 소유한 Google Cloud 프로젝트 ID입니다.",
+  "systemSettings.captcha.projectIdRequired":
+    "reCAPTCHA Enterprise에는 Google Cloud 프로젝트 ID가 필요합니다",
+  "systemSettings.captcha.recaptchaMode": "키 유형",
+  "systemSettings.captcha.recaptchaModeCheckbox": "체크박스",
+  "systemSettings.captcha.recaptchaModeScore": "점수 기반",
+  "systemSettings.captcha.recaptchaModeCheckboxHint": "방문자가 대화형 체크박스 인증을 완료합니다.",
+  "systemSettings.captcha.recaptchaModeScoreHint":
+    "요청을 0.0(자동화 가능성 높음)에서 1.0(사람 가능성 높음) 사이의 점수로 조용히 평가합니다.",
+  "systemSettings.captcha.minScore": "최소 점수",
+  "systemSettings.captcha.minScoreHint":
+    "검증을 통과하는 데 필요한 0~1 사이의 점수입니다(기본값: 0.5).",
+  "systemSettings.captcha.minScoreRange": "최소 점수는 0에서 1 사이의 숫자여야 합니다",
+  "systemSettings.captcha.clearButton": "CAPTCHA 설정 지우기",
+  "systemSettings.captcha.clearDialogTitle": "CAPTCHA 설정 지우기",
+  "systemSettings.captcha.clearDialogDescription":
+    "가입 CAPTCHA를 비활성화하고 저장된 사이트 키, 시크릿 키, Google Cloud 프로젝트 ID를 지웁니다. 이 작업은 취소할 수 없습니다.",
+  "systemSettings.captcha.cleared": "CAPTCHA 설정을 지웠습니다",
   "systemSettings.clear": "지우기",
   "systemSettings.clearSmtpSettings": "SMTP 설정 지우기",
   "systemSettings.clearSmtpSettings2": "SMTP 설정 지우기",

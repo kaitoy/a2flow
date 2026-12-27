@@ -9,12 +9,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Settings2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { AdminPageContainer } from "@/components/admin/admin-page-container";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AuditMeta, type AuditMetaProps } from "@/components/admin/audit-meta";
 import { Breadcrumbs } from "@/components/admin/breadcrumbs";
+import {
+  CaptchaSettingsFields,
+  CLEARED_CAPTCHA_BODY,
+  captchaShape,
+  EMPTY_CAPTCHA_VALUES,
+  refineCaptcha,
+  toCaptchaBody,
+  toCaptchaFormValues,
+} from "@/components/admin/captcha-settings-fields";
 import { FormField } from "@/components/admin/form-field";
 import { FormLayout } from "@/components/admin/form-layout";
 import { FormSkeleton } from "@/components/admin/form-skeleton";
@@ -35,6 +44,7 @@ import { zSystemSettingsUpdate } from "@/generated/api/zod.gen";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
 import {
+  type CaptchaProvider,
   getSystemSettings,
   type SmtpSecurity,
   SUPPRESS_FORBIDDEN_TOAST,
@@ -83,7 +93,11 @@ function validateOptional(
  * already stored decides whether leaving the field blank is acceptable, and the
  * value itself is never sent to the client.
  */
-function buildSchema(passwordSet: boolean) {
+function buildSchema(
+  passwordSet: boolean,
+  captchaSecretSet: boolean,
+  savedCaptchaProvider: CaptchaProvider
+) {
   return z
     .object({
       smtpEnabled: z.boolean(),
@@ -100,6 +114,7 @@ function buildSchema(passwordSet: boolean) {
       privacyPolicyUrl: z.string(),
       defaultTenantLlmMode: z.enum(["system_default", "super_admin", "tenant_admin"]),
       ...llmShape,
+      ...captchaShape,
     })
     .superRefine((values, ctx) => {
       validateOptional(values.smtpHost, zSystemSettingsUpdate.shape.smtpHost, ctx, "smtpHost");
@@ -189,6 +204,12 @@ function buildSchema(passwordSet: boolean) {
           message: "systemSettings.documentConversionsPerTenantMustBeAWhole",
         });
       }
+
+      refineCaptcha(
+        values,
+        { secretSaved: captchaSecretSet, savedProvider: savedCaptchaProvider },
+        ctx
+      );
     });
 }
 
@@ -227,6 +248,7 @@ function toFormValues(settings: Partial<SystemSettings>): FormValues {
     privacyPolicyUrl: settings.privacyPolicyUrl ?? "",
     defaultTenantLlmMode: settings.defaultTenantLlmMode ?? "system_default",
     ...toLlmFormValues(settings),
+    ...toCaptchaFormValues(settings),
   };
 }
 
@@ -252,6 +274,7 @@ function toBody(values: FormValues): SystemSettingsUpdate {
     privacyPolicyUrl: values.privacyPolicyUrl || null,
     defaultTenantLlmMode: values.defaultTenantLlmMode,
     ...toLlmBody(values),
+    ...toCaptchaBody(values),
   };
   if (values.smtpPassword !== "") {
     body.smtpPassword = values.smtpPassword;
@@ -296,18 +319,28 @@ export default function SystemSettingsPage() {
   const [passwordSet, setPasswordSet] = useState(false);
   // Whether an LLM API key is stored; drives only the placeholder.
   const [llmKeySet, setLlmKeySet] = useState(false);
+  // Whether a CAPTCHA secret/API key is stored and which provider owns it.
+  const [captchaSecretSet, setCaptchaSecretSet] = useState(false);
+  const [savedCaptchaProvider, setSavedCaptchaProvider] = useState<CaptchaProvider>("none");
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [confirmClearCaptchaOpen, setConfirmClearCaptchaOpen] = useState(false);
 
   const save = useAsyncAction({ showDone: false });
   const test = useAsyncAction();
   const clear = useAsyncAction({ showDone: false });
-  const schema = useMemo(() => buildSchema(passwordSet), [passwordSet]);
+  const clearCaptcha = useAsyncAction({ showDone: false });
+  const schema = useMemo(
+    () => buildSchema(passwordSet, captchaSecretSet, savedCaptchaProvider),
+    [passwordSet, captchaSecretSet, savedCaptchaProvider]
+  );
 
   const {
     register,
     handleSubmit,
     reset,
     getValues,
+    setValue,
+    clearErrors,
     control,
     formState: { errors },
   } = useForm({
@@ -316,11 +349,16 @@ export default function SystemSettingsPage() {
     defaultValues: toFormValues({}),
   });
 
+  const captchaProvider = useWatch({ control, name: "captchaProvider" });
+  const captchaRecaptchaMode = useWatch({ control, name: "captchaRecaptchaMode" });
+
   useEffect(() => {
     getSystemSettings(SUPPRESS_FORBIDDEN_TOAST)
       .then((settings) => {
         setPasswordSet(settings.smtpPasswordSet ?? false);
         setLlmKeySet(settings.llmApiKeySet ?? false);
+        setCaptchaSecretSet(settings.captchaSecretKeySet ?? false);
+        setSavedCaptchaProvider(settings.captchaProvider ?? "none");
         reset(toFormValues(settings));
         setAudit({
           createdBy: settings.createdBy,
@@ -341,6 +379,8 @@ export default function SystemSettingsPage() {
         const saved = await updateSystemSettings(toBody(values));
         setPasswordSet(saved.smtpPasswordSet ?? false);
         setLlmKeySet(saved.llmApiKeySet ?? false);
+        setCaptchaSecretSet(saved.captchaSecretKeySet ?? false);
+        setSavedCaptchaProvider(saved.captchaProvider ?? "none");
         // The password is write-only, so the field goes back to blank: what is
         // stored is reported by the placeholder, not by the input's value.
         reset(toFormValues(saved));
@@ -370,6 +410,22 @@ export default function SystemSettingsPage() {
         setPasswordSet(saved.smtpPasswordSet ?? false);
         reset({ ...getValues(), ...EMPTY_SMTP_VALUES });
         dispatch(showToast({ message: t("systemSettings.smtpSettingsCleared") }));
+      });
+    } catch {
+      // Failure toast is shown globally by api.ts; nothing else to do here.
+    }
+  }
+
+  async function executeClearCaptcha() {
+    setConfirmClearCaptchaOpen(false);
+    try {
+      await clearCaptcha.run(async () => {
+        const saved = await updateSystemSettings(CLEARED_CAPTCHA_BODY);
+        setCaptchaSecretSet(saved.captchaSecretKeySet ?? false);
+        setSavedCaptchaProvider(saved.captchaProvider ?? "none");
+        clearErrors(["captchaSiteKey", "captchaSecretKey", "captchaProjectId", "captchaMinScore"]);
+        reset({ ...getValues(), ...EMPTY_CAPTCHA_VALUES });
+        dispatch(showToast({ message: t("systemSettings.captcha.cleared") }));
       });
     } catch {
       // Failure toast is shown globally by api.ts; nothing else to do here.
@@ -510,6 +566,52 @@ export default function SystemSettingsPage() {
 
           <hr className="border-outline-variant" />
 
+          <CaptchaSettingsFields
+            provider={captchaProvider}
+            onProviderChange={(value) => {
+              setValue("captchaProvider", value, { shouldDirty: true });
+              clearErrors([
+                "captchaSiteKey",
+                "captchaSecretKey",
+                "captchaProjectId",
+                "captchaMinScore",
+              ]);
+            }}
+            siteKey={register("captchaSiteKey")}
+            secretKey={register("captchaSecretKey")}
+            projectId={register("captchaProjectId")}
+            recaptchaMode={captchaRecaptchaMode}
+            onRecaptchaModeChange={(value) => {
+              setValue("captchaRecaptchaMode", value, { shouldDirty: true });
+              clearErrors("captchaMinScore");
+            }}
+            minScore={register("captchaMinScore")}
+            secretSaved={captchaSecretSet}
+            savedProvider={savedCaptchaProvider}
+            errors={{
+              captchaSiteKey: errors.captchaSiteKey?.message,
+              captchaSecretKey: errors.captchaSecretKey?.message,
+              captchaProjectId: errors.captchaProjectId?.message,
+              captchaMinScore: errors.captchaMinScore?.message,
+            }}
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="danger"
+              data-testid="system-settings-captcha-clear"
+              onClick={() => setConfirmClearCaptchaOpen(true)}
+              disabled={clearCaptcha.inFlight}
+              status={clearCaptcha.status}
+              pendingLabel={t("systemSettings.clearing")}
+            >
+              {t("systemSettings.captcha.clearButton")}
+            </Button>
+          </div>
+
+          <hr className="border-outline-variant" />
+
           <Checkbox
             label={t("systemSettings.sendNotificationsByEmail")}
             {...register("smtpEnabled")}
@@ -643,6 +745,14 @@ export default function SystemSettingsPage() {
         description={t("systemSettings.thisClearsTheSmtpHostCredentialsAnd")}
         onConfirm={executeClear}
         onCancel={() => setConfirmClearOpen(false)}
+        confirmLabel={t("systemSettings.clear")}
+      />
+      <ConfirmDialog
+        open={confirmClearCaptchaOpen}
+        title={t("systemSettings.captcha.clearDialogTitle")}
+        description={t("systemSettings.captcha.clearDialogDescription")}
+        onConfirm={executeClearCaptcha}
+        onCancel={() => setConfirmClearCaptchaOpen(false)}
         confirmLabel={t("systemSettings.clear")}
       />
     </AdminPageContainer>
