@@ -2,15 +2,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FormField } from "@/components/admin/form-field";
 import { AuthCard } from "@/components/auth/auth-card";
+import { CaptchaWidget, type CaptchaWidgetHandle } from "@/components/auth/captcha-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useT } from "@/i18n/provider";
-import { getLoginOptions, signup } from "@/lib/api";
+import { type CaptchaPublicConfig, getLoginOptions, signup } from "@/lib/api";
+import { useAppDispatch } from "@/store/hooks";
+import { showToast } from "@/store/toastSlice";
 
 /** The form's fields, named as the sign-up request names them. */
 const EMPTY_FORM = { email: "", username: "", firstName: "", lastName: "", password: "" };
@@ -28,22 +31,38 @@ const EMPTY_FORM = { email: "", username: "", firstName: "", lastName: "", passw
 export default function SignupPage() {
   const t = useT();
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const [allowed, setAllowed] = useState(false);
   const [privacyPolicyUrl, setPrivacyPolicyUrl] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState<CaptchaPublicConfig | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const captchaRef = useRef<CaptchaWidgetHandle>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const submit = useAsyncAction({ showDone: false });
 
+  const isScoreMode =
+    captcha?.provider === "recaptcha_enterprise" && captcha.recaptchaMode === "score";
+  const captchaRequired = captcha !== null && !isScoreMode;
+
   useEffect(() => {
     let cancelled = false;
     getLoginOptions(window.location.hostname)
-      .catch(() => ({ signup: false, privacyPolicyUrl: null }))
-      .then(({ signup: offered = false, privacyPolicyUrl: policy = null }) => {
-        if (cancelled) return;
-        setPrivacyPolicyUrl(policy);
-        if (offered) setAllowed(true);
-        else router.replace("/login");
-      });
+      .catch(() => ({ signup: false, privacyPolicyUrl: null, captcha: null }))
+      .then(
+        ({
+          signup: offered = false,
+          privacyPolicyUrl: policy = null,
+          captcha: captchaConfig = null,
+        }) => {
+          if (cancelled) return;
+          setPrivacyPolicyUrl(policy);
+          setCaptcha(captchaConfig);
+          if (offered) setAllowed(true);
+          else router.replace("/login");
+        }
+      );
     return () => {
       cancelled = true;
     };
@@ -54,14 +73,34 @@ export default function SignupPage() {
       e.preventDefault();
       try {
         await submit.run(async () => {
-          await signup(form);
+          if (isScoreMode) {
+            let token: string;
+            try {
+              if (!captchaRef.current) {
+                throw new Error("CAPTCHA widget is not mounted");
+              }
+              token = await captchaRef.current.execute();
+            } catch {
+              dispatch(showToast({ message: t("signup.captcha.loadError"), variant: "error" }));
+              return;
+            }
+            await signup({ ...form, captchaToken: token });
+          } else if (captcha !== null) {
+            await signup({ ...form, captchaToken });
+          } else {
+            await signup(form);
+          }
           setSentTo(form.email);
         });
       } catch {
-        // Failure toast is shown globally by api.ts; nothing else to do here.
+        // Failure toast is shown globally by api.ts; reset single-use CAPTCHA token.
+        if (captcha !== null) {
+          setCaptchaToken(null);
+          setResetKey((k) => k + 1);
+        }
       }
     },
-    [form, submit.run]
+    [captcha, captchaToken, dispatch, form, isScoreMode, submit.run, t]
   );
 
   /** Bind one form field to its `<input>`. */
@@ -120,10 +159,18 @@ export default function SignupPage() {
             />
             <p className="mt-1 text-xs text-on-surface-variant">{t("signup.passwordHint")}</p>
           </FormField>
+          {captcha && (
+            <CaptchaWidget
+              ref={captchaRef}
+              config={captcha}
+              onTokenChange={setCaptchaToken}
+              resetKey={resetKey}
+            />
+          )}
           <Button
             type="submit"
             variant="primary"
-            disabled={submit.inFlight}
+            disabled={submit.inFlight || (captchaRequired && !captchaToken)}
             status={submit.status}
             pendingLabel={t("signup.creatingAccount")}
             className="w-full"

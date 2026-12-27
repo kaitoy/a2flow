@@ -12,3 +12,11 @@
  * value replaces the handler's, so `/api-doc` sends the whole policy itself.
  */
 export const BASE_CSP = "img-src 'self' data: blob:; media-src 'self' data: blob:";
+
+/**
+ * Content-Security-Policy scoped strictly to `/signup`. Extends {@link BASE_CSP}
+ * with the image hosts used by Cloudflare Turnstile, hCaptcha, and Google Cloud
+ * reCAPTCHA Enterprise while preserving `media-src 'self' data: blob:`.
+ */
+export const SIGNUP_CSP =
+  "img-src 'self' data: blob: https://challenges.cloudflare.com https://hcaptcha.com https://*.hcaptcha.com https://www.google.com https://www.gstatic.com; media-src 'self' data: blob:";
