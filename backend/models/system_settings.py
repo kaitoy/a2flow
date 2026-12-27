@@ -17,6 +17,10 @@ sign-in and sign-up pages link to so visitors can read how their name and email
 address are used. That one field is public: the unauthenticated login-options
 route returns it.
 
+It also holds the optional **CAPTCHA** configuration used to protect
+self-service sign-up (Cloudflare Turnstile, hCaptcha, or Google Cloud reCAPTCHA
+Enterprise). ``captcha_provider`` defaults to ``none`` so deployments opt in.
+
 The record is **platform-scoped, not tenant-scoped**: it inherits
 :class:`~models.base.BaseEntity` alone, the same shape as
 :class:`~models.tenant.Tenant`, and only a ``super_admin`` may read or write it.
@@ -24,14 +28,14 @@ Exactly one row ever exists — its primary key is pinned to
 :data:`SYSTEM_SETTINGS_ID` and a check constraint makes that a database
 invariant rather than a convention.
 
-``smtp_password`` follows the write-only pattern of
-:class:`models.secret.Secret.entries` and :class:`models.user.User.password`: it
-is stored as Fernet ciphertext (encrypted in
-:class:`services.system_settings.SystemSettingsService`, never by the
-repository) and never serialized to a client. Responses use
-:class:`SystemSettingsRead`, which replaces it with the bare
-``smtp_password_set`` flag so the admin UI can tell "a password is stored" from
-"no password is stored" without receiving either one.
+``smtp_password``, ``llm_api_key``, and ``captcha_secret_key`` follow the
+write-only pattern of :class:`models.secret.Secret.entries` and
+:class:`models.user.User.password`: they are stored as Fernet ciphertext
+(encrypted in :class:`services.system_settings.SystemSettingsService`, never by
+the repository) and never serialized to a client. Responses use
+:class:`SystemSettingsRead`, which replaces each with a bare ``*_set`` flag so
+the admin UI can tell "a secret is stored" from "no secret is stored" without
+receiving either one.
 """
 
 from enum import StrEnum
@@ -42,6 +46,8 @@ from sqlalchemy import CheckConstraint
 from sqlmodel import Field, SQLModel
 from sqlmodel._compat import SQLModelConfig
 
+from infrastructure.captcha import CaptchaProvider as CaptchaProvider
+from infrastructure.captcha import RecaptchaMode as RecaptchaMode
 from models.base import BaseEntity
 from models.constraints import PersonName, PrivateHttpUrl, ShortText, SmtpHost
 from models.tenant import LlmMode
@@ -60,6 +66,9 @@ DEFAULT_SMTP_PORT = 587
 #: How many knowledge documents one tenant may have converting at once on each
 #: server process, until a ``super_admin`` sets another number.
 DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT = 2
+
+#: Default minimum acceptable risk score for reCAPTCHA Enterprise score mode.
+DEFAULT_CAPTCHA_MIN_SCORE = 0.5
 
 
 class SmtpSecurity(StrEnum):
@@ -136,15 +145,33 @@ class SystemSettingsUpdate(SQLModel):
     #: because the server never fetches it (an intranet page is fine) and its
     #: ``http(s)://`` pattern keeps a ``javascript:`` URL out of the link.
     privacy_policy_url: PrivateHttpUrl | None = None
+    #: CAPTCHA provider protecting self-service sign-up. ``null`` is ignored:
+    #: the column cannot be empty.
+    captcha_provider: CaptchaProvider | None = None
+    #: Public site key rendered by the client-side CAPTCHA widget.
+    captcha_site_key: ShortText | None = None
+    #: Provider secret or Google Cloud API key, write-only like
+    #: ``smtp_password`` (an empty string keeps the stored key, ``null``
+    #: clears it).
+    captcha_secret_key: str | None = Field(default=None, max_length=4096)
+    #: Google Cloud project ID required when ``captcha_provider`` is
+    #: ``recaptcha_enterprise``.
+    captcha_project_id: ShortText | None = None
+    #: Assessment mode for Google Cloud reCAPTCHA Enterprise. ``null`` is
+    #: ignored: the column cannot be empty.
+    captcha_recaptcha_mode: RecaptchaMode | None = None
+    #: Minimum acceptable risk score (``0.0`` to ``1.0``) for reCAPTCHA
+    #: Enterprise score mode. ``null`` is ignored: the column cannot be empty.
+    captcha_min_score: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class SystemSettings(SystemSettingsUpdate, BaseEntity, table=True):
     """The single, database-persisted row of platform-wide settings.
 
     Not tenant-scoped: these settings apply to every tenant on the deployment.
-    ``smtp_password`` and ``llm_api_key`` hold Fernet ciphertext and are never
-    exposed through the API — every route responds with
-    :class:`SystemSettingsRead`.
+    ``smtp_password``, ``llm_api_key``, and ``captcha_secret_key`` hold Fernet
+    ciphertext and are never exposed through the API — every route responds
+    with :class:`SystemSettingsRead`.
     """
 
     __tablename__ = "system_settings"
@@ -166,14 +193,23 @@ class SystemSettings(SystemSettingsUpdate, BaseEntity, table=True):
     default_tenant_llm_mode: LlmMode = LlmMode.system_default
     #: Redeclared non-nullable, with the default a fresh deployment starts at.
     knowledge_conversions_per_tenant: int = DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT
+    #: CAPTCHA is opt-in: disabled until an operator chooses a provider.
+    captcha_provider: CaptchaProvider = CaptchaProvider.none
+    #: Fernet ciphertext, longer than the plaintext the update payload caps, so
+    #: redeclared without that cap.
+    captcha_secret_key: str | None = None
+    #: Redeclared non-nullable: checkbox mode is the default for reCAPTCHA Enterprise.
+    captcha_recaptcha_mode: RecaptchaMode = RecaptchaMode.checkbox
+    #: Redeclared non-nullable, with the default score threshold.
+    captcha_min_score: float = DEFAULT_CAPTCHA_MIN_SCORE
 
 
 class SystemSettingsRead(BaseEntity):
-    """Read view of the system settings, excluding the SMTP password and LLM key.
+    """Read view of the system settings, excluding write-only secrets.
 
-    ``smtp_password_set`` and ``llm_api_key_set`` report only whether a secret
-    is stored, so the admin UI can show the field as already configured
-    without ever receiving the value — the same shape as
+    ``smtp_password_set``, ``llm_api_key_set``, and ``captcha_secret_key_set``
+    report only whether a secret is stored, so the admin UI can show each field
+    as already configured without ever receiving the value — the same shape as
     :attr:`models.secret.SecretRead.keys`.
     """
 
@@ -195,6 +231,13 @@ class SystemSettingsRead(BaseEntity):
     knowledge_conversions_per_tenant: int = DEFAULT_KNOWLEDGE_CONVERSIONS_PER_TENANT
     default_tenant_llm_mode: LlmMode = LlmMode.system_default
     privacy_policy_url: str | None = None
+    captcha_provider: CaptchaProvider = CaptchaProvider.none
+    captcha_site_key: str | None = None
+    #: Whether a CAPTCHA secret key is stored. The key itself is never serialized.
+    captcha_secret_key_set: bool = False
+    captcha_project_id: str | None = None
+    captcha_recaptcha_mode: RecaptchaMode = RecaptchaMode.checkbox
+    captcha_min_score: float = DEFAULT_CAPTCHA_MIN_SCORE
 
     @classmethod
     def from_settings(cls, settings: SystemSettings) -> "SystemSettingsRead":
@@ -204,12 +247,15 @@ class SystemSettingsRead(BaseEntity):
             settings: The persisted (or default, unsaved) settings row.
 
         Returns:
-            A read view carrying every field except ``smtp_password`` and
-            ``llm_api_key``, plus the ``smtp_password_set`` and
-            ``llm_api_key_set`` flags derived from them.
+            A read view carrying every field except ``smtp_password``,
+            ``llm_api_key``, and ``captcha_secret_key``, plus the corresponding
+            ``*_set`` flags derived from them.
         """
         return cls(
-            **settings.model_dump(exclude={"smtp_password", "llm_api_key"}),
+            **settings.model_dump(
+                exclude={"smtp_password", "llm_api_key", "captcha_secret_key"}
+            ),
             smtp_password_set=bool(settings.smtp_password),
             llm_api_key_set=bool(settings.llm_api_key),
+            captcha_secret_key_set=bool(settings.captcha_secret_key),
         )

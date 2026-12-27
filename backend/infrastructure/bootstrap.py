@@ -60,6 +60,17 @@ _SYSTEM_SETTINGS_ENV_GROUPS: dict[str, dict[str, str]] = {
     "MAX_TENANTS": {
         "max_tenants": "max_tenants",
     },
+    "CAPTCHA_*": {
+        field: field
+        for field in (
+            "captcha_provider",
+            "captcha_site_key",
+            "captcha_secret_key",
+            "captcha_project_id",
+            "captcha_recaptcha_mode",
+            "captcha_min_score",
+        )
+    },
 }
 
 
@@ -94,9 +105,9 @@ async def apply_system_settings_env_overrides(session: AsyncSession) -> None:
     """Apply whichever system-settings env vars are set onto the settings row.
 
     Covers ``SMTP_*``, ``SYSTEM_DEFAULT_LLM_*``, ``DEFAULT_TENANT_LLM_MODE``,
-    and ``MAX_TENANTS``. Runs on every startup, not just the first: an operator
+    ``MAX_TENANTS``, and ``CAPTCHA_*``. Runs on every startup, not just the first: an operator
     may add or rotate a variable on a later deploy (e.g. changing
-    ``SMTP_PASSWORD`` or ``SYSTEM_DEFAULT_LLM_API_KEY``), and that should reach
+    ``SMTP_PASSWORD``, ``SYSTEM_DEFAULT_LLM_API_KEY``, or ``CAPTCHA_SECRET_KEY``), and that should reach
     the database without a manual admin-UI edit. The flip side is that a set
     variable wins over what was saved on the System Settings screen, at the next
     restart.
@@ -111,8 +122,8 @@ async def apply_system_settings_env_overrides(session: AsyncSession) -> None:
     ``exclude_unset=True`` handling — the same mechanism the admin UI's
     partial PATCH already relies on — leaves every other field, including
     anything configured by hand through the admin UI, untouched. The service
-    encrypts ``SMTP_PASSWORD`` and ``SYSTEM_DEFAULT_LLM_API_KEY`` on the way
-    in, exactly as for a screen save.
+    encrypts ``SMTP_PASSWORD``, ``SYSTEM_DEFAULT_LLM_API_KEY``, and
+    ``CAPTCHA_SECRET_KEY`` on the way in, exactly as for a screen save.
 
     ``SMTP_ENABLED`` is never inferred from the presence of the other
     ``SMTP_*`` variables; it must be set explicitly, matching the opt-in
@@ -206,9 +217,9 @@ async def rotate_master_key(
     """Re-encrypt every master-key ciphertext under the current master key.
 
     Runs only while ``SECRET_ENCRYPTION_KEY_FALLBACKS`` lists previous keys:
-    the wrapped data key of every tenant, the SMTP password and LLM API key in
-    system settings, the MCP certificate authority's private key, and every
-    user's TOTP secret. A value
+    the wrapped data key of every tenant, the SMTP password, LLM API key, and
+    CAPTCHA secret key in system settings, the MCP certificate authority's
+    private key, and every user's TOTP secret. A value
     already under the current key is left alone, so a restart before the
     fallbacks are removed rewrites nothing. A value no configured key decrypts
     is logged and left as it is -- it was unreadable already.
@@ -254,6 +265,7 @@ async def rotate_master_key(
     if settings is not None:
         rotate(settings, "smtp_password", "The SMTP password")
         rotate(settings, "llm_api_key", "The platform LLM API key")
+        rotate(settings, "captcha_secret_key", "The CAPTCHA secret key")
     for ca in (await session.exec(select(MCPCertificateAuthority))).all():
         rotate(ca, "private_key_encrypted", f"The key of certificate authority {ca.id}")
     users = select(User).where(col(User.totp_secret).is_not(None))

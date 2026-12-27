@@ -340,6 +340,18 @@ class Settings(BaseSettings):
         smtp_password: SMTP relay password.
         smtp_from_email: "From" address on outgoing notification email.
         smtp_from_name: "From" display name on outgoing notification email.
+        captcha_provider: Optional sign-up CAPTCHA provider (``none``,
+            ``turnstile``, ``hcaptcha``, or ``recaptcha_enterprise``), applied
+            to ``system_settings`` on every startup by
+            ``bootstrap.apply_system_settings_env_overrides``.
+        captcha_site_key: Public CAPTCHA widget site key.
+        captcha_secret_key: Provider secret or Google Cloud API key, stored
+            encrypted.
+        captcha_project_id: Google Cloud project ID for reCAPTCHA Enterprise.
+        captcha_recaptcha_mode: Evaluation mode for reCAPTCHA Enterprise
+            (``checkbox`` or ``score``).
+        captcha_min_score: Minimum acceptable risk score (``0.0`` to ``1.0``)
+            for reCAPTCHA Enterprise score mode.
         email_worker_in_process: Whether the API process also drains the
             outgoing-email queue. True by default so a plain ``uvicorn main:app``
             delivers mail with nothing else running; a deployment that runs the
@@ -469,6 +481,13 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from_email: str | None = None
     smtp_from_name: str | None = None
+
+    captcha_provider: str | None = None
+    captcha_site_key: str | None = None
+    captcha_secret_key: str | None = None
+    captcha_project_id: str | None = None
+    captcha_recaptcha_mode: str | None = None
+    captcha_min_score: float | None = None
 
     email_worker_in_process: bool = True
     session_runner_concurrency: int = Field(default=4, ge=1)
@@ -667,11 +686,17 @@ class Settings(BaseSettings):
         "system_default_llm_api_key",
         "default_tenant_llm_mode",
         "max_tenants",
+        "captcha_provider",
+        "captcha_site_key",
+        "captcha_secret_key",
+        "captcha_project_id",
+        "captcha_recaptcha_mode",
+        "captcha_min_score",
         mode="before",
     )
     @classmethod
     def _blank_system_settings_env_is_unset(cls, value: Any) -> Any:
-        """Treat an empty ``SMTP_*`` / ``SYSTEM_DEFAULT_LLM_*`` value as unset, not a parse/shape error.
+        """Treat an empty ``SMTP_*`` / ``SYSTEM_DEFAULT_LLM_*`` / ``CAPTCHA_*`` value as unset, not a parse/shape error.
 
         A deploy template (docker-compose, a Kubernetes ConfigMap) commonly
         emits every declared env var, blank, when a feature exists but isn't

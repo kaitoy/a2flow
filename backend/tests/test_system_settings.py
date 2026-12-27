@@ -614,3 +614,290 @@ async def test_an_empty_llm_model_is_rejected(settings_client: AsyncClient) -> N
         "VALIDATION_ERROR",
         422,
     )
+
+
+# ---------- CAPTCHA ----------
+
+
+async def test_captcha_defaults_to_none_and_secret_is_write_only(
+    settings_client: AsyncClient,
+) -> None:
+    body = assert_ok(await settings_client.get(_PATH))
+    assert body["captchaProvider"] == "none"
+    assert body["captchaSiteKey"] is None
+    assert body["captchaSecretKeySet"] is False
+    assert body["captchaProjectId"] is None
+    assert body["captchaRecaptchaMode"] == "checkbox"
+    assert body["captchaMinScore"] == 0.5
+    assert "captchaSecretKey" not in body
+
+
+async def test_captcha_turnstile_save_keep_and_clear_secret(
+    settings_client: AsyncClient,
+) -> None:
+    from dependencies.singletons import get_secret_cipher
+
+    body = assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "site-key-123",
+                "captchaSecretKey": "secret-key-456",
+            },
+        )
+    )
+    assert body["captchaProvider"] == "turnstile"
+    assert body["captchaSiteKey"] == "site-key-123"
+    assert body["captchaSecretKeySet"] is True
+    assert "captchaSecretKey" not in body
+    assert "secret-key-456" not in str(body)
+
+    stored = await _stored_settings(settings_client)
+    assert stored.captcha_secret_key is not None
+    assert stored.captcha_secret_key != "secret-key-456"
+    assert get_secret_cipher().decrypt(stored.captcha_secret_key) == "secret-key-456"
+    original_ciphertext = stored.captcha_secret_key
+
+    kept_empty = assert_ok(
+        await settings_client.patch(
+            _PATH, json={"captchaSecretKey": "", "captchaSiteKey": "site-key-updated"}
+        )
+    )
+    assert kept_empty["captchaSecretKeySet"] is True
+    assert kept_empty["captchaSiteKey"] == "site-key-updated"
+    assert (await _stored_settings(settings_client)).captcha_secret_key == (
+        original_ciphertext
+    )
+
+    kept_omitted = assert_ok(await settings_client.patch(_PATH, json={"smtpPort": 25}))
+    assert kept_omitted["captchaSecretKeySet"] is True
+    assert (await _stored_settings(settings_client)).captcha_secret_key == (
+        original_ciphertext
+    )
+
+    cleared = assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={"captchaProvider": "none", "captchaSecretKey": None},
+        )
+    )
+    assert cleared["captchaProvider"] == "none"
+    assert cleared["captchaSecretKeySet"] is False
+    assert (await _stored_settings(settings_client)).captcha_secret_key is None
+
+
+async def test_captcha_validation_requires_fields_per_provider(
+    settings_client: AsyncClient,
+) -> None:
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSecretKey": "secret-key-456",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaSiteKey" in err["details"]["reason"]
+
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "site-key-123",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaSecretKey" in err["details"]["reason"]
+
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "recaptcha_enterprise",
+                "captchaSiteKey": "rc-site",
+                "captchaSecretKey": "rc-secret",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaProjectId" in err["details"]["reason"]
+
+    for bad_score in (-0.1, 1.1):
+        assert_err(
+            await settings_client.patch(_PATH, json={"captchaMinScore": bad_score}),
+            code="VALIDATION_ERROR",
+            status=422,
+        )
+
+
+async def test_switching_active_captcha_providers_requires_fresh_keys(
+    settings_client: AsyncClient,
+) -> None:
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "turnstile-site",
+                "captchaSecretKey": "turnstile-secret",
+            },
+        )
+    )
+
+    assert_err(
+        await settings_client.patch(_PATH, json={"captchaProvider": "hcaptcha"}),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={"captchaProvider": "hcaptcha", "captchaSiteKey": "new-site"},
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+
+    switched = assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "hcaptcha",
+                "captchaSiteKey": "new-site",
+                "captchaSecretKey": "new-secret",
+            },
+        )
+    )
+    assert switched["captchaProvider"] == "hcaptcha"
+    assert switched["captchaSiteKey"] == "new-site"
+    assert switched["captchaSecretKeySet"] is True
+
+
+async def test_resolve_captcha_fails_closed_on_decryption_error(
+    settings_client: AsyncClient,
+) -> None:
+    from dependencies.singletons import get_secret_cipher
+    from infrastructure.database import get_session
+    from main import app
+    from repositories.exceptions import CaptchaUnavailableError
+    from repositories.system_settings import SqlSystemSettingsRepository
+    from services.system_settings import SystemSettingsService
+
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "site-key-123",
+                "captchaSecretKey": "secret-key-456",
+            },
+        )
+    )
+
+    session_factory = app.dependency_overrides[get_session]
+    async for session in session_factory():
+        stored = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+        assert stored is not None
+        stored.captcha_secret_key = "not-valid-fernet-ciphertext"
+        session.add(stored)
+        await session.commit()
+
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        with pytest.raises(CaptchaUnavailableError):
+            await service.resolve_captcha()
+        break
+
+
+async def test_public_captcha_returns_config_only_when_enabled_and_complete(
+    settings_client: AsyncClient,
+) -> None:
+    from dependencies.singletons import get_secret_cipher
+    from infrastructure.captcha import CaptchaPublicConfig, RecaptchaMode
+    from infrastructure.database import get_session
+    from main import app
+    from repositories.system_settings import SqlSystemSettingsRepository
+    from services.system_settings import SystemSettingsService
+
+    session_factory = app.dependency_overrides[get_session]
+    async for session in session_factory():
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        assert await service.public_captcha() is None
+        break
+
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "ts-site",
+                "captchaSecretKey": "ts-secret",
+            },
+        )
+    )
+    async for session in session_factory():
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        assert await service.public_captcha() == CaptchaPublicConfig(
+            provider="turnstile",
+            site_key="ts-site",
+            recaptcha_mode=None,
+        )
+        break
+
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "hcaptcha",
+                "captchaSiteKey": "hc-site",
+                "captchaSecretKey": "hc-secret",
+            },
+        )
+    )
+    async for session in session_factory():
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        assert await service.public_captcha() == CaptchaPublicConfig(
+            provider="hcaptcha",
+            site_key="hc-site",
+            recaptcha_mode=None,
+        )
+        break
+
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "recaptcha_enterprise",
+                "captchaSiteKey": "rc-site",
+                "captchaSecretKey": "rc-secret",
+                "captchaProjectId": "gcp-project",
+                "captchaRecaptchaMode": "score",
+                "captchaMinScore": 0.7,
+            },
+        )
+    )
+    async for session in session_factory():
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        assert await service.public_captcha() == CaptchaPublicConfig(
+            provider="recaptcha_enterprise",
+            site_key="rc-site",
+            recaptcha_mode=RecaptchaMode.score,
+        )
+        break

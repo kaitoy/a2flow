@@ -523,6 +523,12 @@ def _blank_system_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SYSTEM_DEFAULT_LLM_API_KEY",
         "DEFAULT_TENANT_LLM_MODE",
         "MAX_TENANTS",
+        "CAPTCHA_PROVIDER",
+        "CAPTCHA_SITE_KEY",
+        "CAPTCHA_SECRET_KEY",
+        "CAPTCHA_PROJECT_ID",
+        "CAPTCHA_RECAPTCHA_MODE",
+        "CAPTCHA_MIN_SCORE",
     ):
         monkeypatch.setenv(name, "")
 
@@ -886,3 +892,83 @@ async def test_rotate_master_key_does_nothing_without_fallbacks(
         assert (
             await rotate_master_key(session, SecretCipher(Fernet.generate_key())) == 0
         )
+
+
+# ---------- apply_system_settings_env_overrides: CAPTCHA_* ----------
+
+
+async def test_apply_system_settings_env_overrides_applies_captcha_group(
+    settings_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("CAPTCHA_PROVIDER", "turnstile")
+    monkeypatch.setenv("CAPTCHA_SITE_KEY", "ts-site-key")
+    monkeypatch.setenv("CAPTCHA_SECRET_KEY", "ts-secret-value")
+
+    await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.captcha_provider == "turnstile"
+    assert row.captcha_site_key == "ts-site-key"
+    assert row.captcha_secret_key is not None
+    assert row.captcha_secret_key != "ts-secret-value"
+    assert get_secret_cipher().decrypt(row.captcha_secret_key) == "ts-secret-value"
+    original_ciphertext = row.captcha_secret_key
+
+    # Blank CAPTCHA_* vars leave stored settings untouched.
+    monkeypatch.setenv("CAPTCHA_PROVIDER", "")
+    monkeypatch.setenv("CAPTCHA_SITE_KEY", "")
+    monkeypatch.setenv("CAPTCHA_SECRET_KEY", "")
+    monkeypatch.setenv("CAPTCHA_PROJECT_ID", "")
+    monkeypatch.setenv("CAPTCHA_RECAPTCHA_MODE", "")
+    monkeypatch.setenv("CAPTCHA_MIN_SCORE", "")
+    await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.captcha_provider == "turnstile"
+    assert row.captcha_site_key == "ts-site-key"
+    assert row.captcha_secret_key == original_ciphertext
+
+    # Invalid CAPTCHA_MIN_SCORE logs warning without secret and keeps other groups working.
+    monkeypatch.setenv("CAPTCHA_SECRET_KEY", "never-log-this-captcha-secret")
+    monkeypatch.setenv("CAPTCHA_MIN_SCORE", "2.0")
+    monkeypatch.setenv("MAX_TENANTS", "42")
+    with caplog.at_level(logging.WARNING, logger=_BOOTSTRAP_LOGGER):
+        await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.captcha_secret_key == original_ciphertext
+    assert row.captcha_min_score == 0.5
+    assert row.max_tenants == 42
+    assert "CAPTCHA_*" in caplog.text
+    assert "captcha_min_score" in caplog.text
+    assert "never-log-this-captcha-secret" not in caplog.text
+
+
+async def test_rotate_master_key_reencrypts_captcha_secret_key(
+    engine: AsyncEngine,
+) -> None:
+    old_key, new_key = Fernet.generate_key(), Fernet.generate_key()
+    old = SecretCipher(old_key)
+    rotating = SecretCipher(new_key, [old_key])
+    new_only = SecretCipher(new_key)
+
+    async with AsyncSession(engine) as session:
+        await seed_system_settings(session)
+        settings = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+        assert settings is not None
+        settings.captcha_secret_key = old.encrypt("captcha-secret-under-old-key")
+        session.add(settings)
+        await session.commit()
+
+        assert await rotate_master_key(session, rotating) == 1
+
+        settings = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+        assert settings is not None
+        assert settings.captcha_secret_key is not None
+        assert (
+            new_only.decrypt(settings.captcha_secret_key)
+            == "captcha-secret-under-old-key"
+        )
+        assert await rotate_master_key(session, rotating) == 0

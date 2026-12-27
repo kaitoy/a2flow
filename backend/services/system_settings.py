@@ -2,26 +2,34 @@
 
 Holds the two rules the router must not repeat and the repository must not see:
 
-* **Encryption.** ``smtp_password`` reaches the repository as Fernet ciphertext
-  and never as plaintext, the same split :class:`services.secret.SecretService`
-  uses. An empty submitted value means "keep the stored ciphertext", so the
-  admin UI can render the field blank without wiping the saved password on
-  every save; an explicit ``null`` clears it instead, for a deliberate
-  "clear the password" action.
+* **Encryption.** ``smtp_password``, ``llm_api_key``, and ``captcha_secret_key``
+  reach the repository as Fernet ciphertext and never as plaintext, the same
+  split :class:`services.secret.SecretService` uses. An empty submitted value
+  means "keep the stored ciphertext", so the admin UI can render each field
+  blank without wiping the saved secret on every save; an explicit ``null``
+  clears it instead, for a deliberate "clear the secret" action.
 * **Merged-result validation.** A PATCH body alone cannot tell whether the
-  resulting configuration is usable — enabling delivery requires a host and a
-  sender address that may already be stored. Only the service can compute the
-  merge, so :class:`SystemSettingsValidationError` is raised here rather than by
-  a model validator.
+  resulting configuration is usable — enabling delivery or CAPTCHA requires
+  fields that may already be stored. Only the service can compute the merge,
+  so :class:`SystemSettingsValidationError` is raised here rather than by a
+  model validator.
 
 :meth:`SystemSettingsService.resolve_smtp` is the read side of the same split:
 it decrypts once and hands back an :class:`~infrastructure.email_sender.SmtpConfig`,
 or ``None`` when delivery is switched off or not configured — which is how every
-caller decides not to send.
+caller decides not to send. :meth:`SystemSettingsService.resolve_captcha`
+returns a decrypted :class:`~infrastructure.captcha.CaptchaConfig` or ``None``
+when disabled, and fails closed with :class:`CaptchaUnavailableError` if
+enabled but incomplete or undecryptable.
 """
 
 import logging
 
+from infrastructure.captcha import (
+    CaptchaConfig,
+    CaptchaProvider,
+    CaptchaPublicConfig,
+)
 from infrastructure.email_sender import SmtpConfig
 from infrastructure.secret_cipher import SecretCipher
 from models.system_settings import (
@@ -30,7 +38,11 @@ from models.system_settings import (
     SystemSettingsRead,
     SystemSettingsUpdate,
 )
-from repositories.exceptions import NotFoundError, SystemSettingsValidationError
+from repositories.exceptions import (
+    CaptchaUnavailableError,
+    NotFoundError,
+    SystemSettingsValidationError,
+)
 from repositories.system_settings import SystemSettingsRepository
 from services.llm_settings import prepare_llm_fields
 
@@ -73,8 +85,9 @@ class SystemSettingsService:
         """Apply a partial update, encrypting the password and validating the result.
 
         Args:
-            data: Fields to apply. An unset or empty ``smtp_password`` keeps the
-                stored ciphertext; an explicit ``None`` clears it.
+            data: Fields to apply. An unset or empty ``smtp_password``,
+                ``llm_api_key``, or ``captcha_secret_key`` keeps the stored
+                ciphertext; an explicit ``None`` clears it.
             user_id: The acting user, recorded as ``updated_by``.
 
         Returns:
@@ -82,7 +95,7 @@ class SystemSettingsService:
 
         Raises:
             SystemSettingsValidationError: If the merged result would enable
-                delivery without a usable configuration.
+                email delivery or CAPTCHA without a usable configuration.
             NotFoundError: If the settings row is missing.
         """
         current = await self.get()
@@ -97,8 +110,20 @@ class SystemSettingsService:
                 payload["smtp_password"] = self._cipher.encrypt(password)
             elif password is not None:
                 payload.pop("smtp_password")
+        if "captcha_secret_key" in payload:
+            captcha_secret = payload["captcha_secret_key"]
+            if captcha_secret:
+                payload["captcha_secret_key"] = self._cipher.encrypt(captcha_secret)
+            elif captcha_secret is not None:
+                payload.pop("captcha_secret_key")
         # Non-nullable columns: an explicit null means "leave as is".
-        for field in ("default_tenant_llm_mode", "knowledge_conversions_per_tenant"):
+        for field in (
+            "default_tenant_llm_mode",
+            "knowledge_conversions_per_tenant",
+            "captcha_provider",
+            "captcha_recaptcha_mode",
+            "captcha_min_score",
+        ):
             if payload.get(field, 0) is None:
                 payload.pop(field)
         prepare_llm_fields(payload, self._cipher)
@@ -119,15 +144,110 @@ class SystemSettingsService:
         return settings.privacy_policy_url if settings else None
 
     def to_read(self, settings: SystemSettings) -> SystemSettingsRead:
-        """Project the settings row onto its password-free read view.
+        """Project the settings row onto its secret-free read view.
 
         Args:
             settings: The persisted settings row.
 
         Returns:
-            The read view carrying ``smtp_password_set`` in place of the password.
+            The read view carrying ``*_set`` flags in place of stored secrets.
         """
         return SystemSettingsRead.from_settings(settings)
+
+    async def public_captcha(self) -> CaptchaPublicConfig | None:
+        """Return the public CAPTCHA widget configuration when enabled and complete.
+
+        Returns:
+            A :class:`~infrastructure.captcha.CaptchaPublicConfig` when the
+            settings row exists, ``captcha_provider`` is not ``none``, and the
+            provider's required fields (including a stored secret key) are
+            present; otherwise ``None``.
+        """
+        settings = await self._repo.get()
+        if (
+            settings is None
+            or settings.captcha_provider == CaptchaProvider.none
+            or not settings.captcha_site_key
+            or not settings.captcha_secret_key
+        ):
+            return None
+        if settings.captcha_provider == CaptchaProvider.turnstile:
+            return CaptchaPublicConfig(
+                provider="turnstile",
+                site_key=settings.captcha_site_key,
+                recaptcha_mode=None,
+            )
+        if settings.captcha_provider == CaptchaProvider.hcaptcha:
+            return CaptchaPublicConfig(
+                provider="hcaptcha",
+                site_key=settings.captcha_site_key,
+                recaptcha_mode=None,
+            )
+        if settings.captcha_provider == CaptchaProvider.recaptcha_enterprise:
+            if not settings.captcha_project_id:
+                return None
+            return CaptchaPublicConfig(
+                provider="recaptcha_enterprise",
+                site_key=settings.captcha_site_key,
+                recaptcha_mode=settings.captcha_recaptcha_mode,
+            )
+        return None
+
+    async def resolve_captcha(self) -> CaptchaConfig | None:
+        """Return a decrypted CAPTCHA verification configuration, or ``None``.
+
+        Fails closed whenever CAPTCHA is enabled: missing required fields or an
+        undecryptable secret key logs an ``ERROR`` and raises
+        :class:`CaptchaUnavailableError` instead of returning ``None``.
+
+        Returns:
+            The resolved :class:`~infrastructure.captcha.CaptchaConfig`, or
+            ``None`` when the settings row is missing or ``captcha_provider``
+            is :attr:`~infrastructure.captcha.CaptchaProvider.none`.
+
+        Raises:
+            CaptchaUnavailableError: If CAPTCHA is enabled but required fields
+                are missing or the stored secret key cannot be decrypted.
+        """
+        settings = await self._repo.get()
+        if settings is None or settings.captcha_provider == CaptchaProvider.none:
+            return None
+        if not settings.captcha_site_key or not settings.captcha_secret_key:
+            logger.error(
+                "CAPTCHA provider %s is enabled but site key or secret key is missing.",
+                settings.captcha_provider.value,
+            )
+            raise CaptchaUnavailableError(
+                "CAPTCHA is enabled but site key or secret key is missing"
+            )
+        if (
+            settings.captcha_provider == CaptchaProvider.recaptcha_enterprise
+            and not settings.captcha_project_id
+        ):
+            logger.error(
+                "CAPTCHA provider recaptcha_enterprise is enabled but project ID is missing."
+            )
+            raise CaptchaUnavailableError(
+                "reCAPTCHA Enterprise is enabled but project ID is missing"
+            )
+        try:
+            secret_key = self._cipher.decrypt(settings.captcha_secret_key)
+        except ValueError as exc:
+            logger.error(
+                "Stored CAPTCHA secret key could not be decrypted; sign-up "
+                "verification fails closed until it is set again."
+            )
+            raise CaptchaUnavailableError(
+                "stored CAPTCHA secret key could not be decrypted"
+            ) from exc
+        return CaptchaConfig(
+            provider=settings.captcha_provider,
+            site_key=settings.captcha_site_key,
+            secret_key=secret_key,
+            project_id=settings.captcha_project_id or None,
+            recaptcha_mode=settings.captcha_recaptcha_mode,
+            min_score=settings.captcha_min_score,
+        )
 
     async def resolve_smtp(self) -> SmtpConfig | None:
         """Return a ready-to-send SMTP configuration, or ``None`` if unavailable.
@@ -166,31 +286,61 @@ class SystemSettingsService:
 
 
 def _assert_usable(current: SystemSettings, payload: dict[str, object]) -> None:
-    """Reject an update whose merged result would enable unusable email delivery.
+    """Reject an update whose merged result would leave enabled features unusable.
 
     Args:
         current: The stored settings row before the update.
-        payload: The fields the caller actually set, password already encrypted.
+        payload: The fields the caller actually set, secrets already encrypted.
 
     Raises:
-        SystemSettingsValidationError: If delivery would be enabled without a
-            relay host or sender address, or with a username but no password.
+        SystemSettingsValidationError: If SMTP or CAPTCHA would be enabled
+            without its required fields, or if switching active CAPTCHA
+            providers omits fresh keys.
     """
 
     def merged(field: str) -> object:
         return payload[field] if field in payload else getattr(current, field)
 
-    if not merged("smtp_enabled"):
+    if merged("smtp_enabled"):
+        if not merged("smtp_host"):
+            raise SystemSettingsValidationError(
+                "smtpHost is required when email delivery is enabled"
+            )
+        if not merged("smtp_from_email"):
+            raise SystemSettingsValidationError(
+                "smtpFromEmail is required when email delivery is enabled"
+            )
+        if merged("smtp_username") and not merged("smtp_password"):
+            raise SystemSettingsValidationError(
+                "smtpPassword is required when smtpUsername is set"
+            )
+
+    provider = merged("captcha_provider")
+    if provider == CaptchaProvider.none:
         return
-    if not merged("smtp_host"):
+    if (
+        current.captcha_provider != CaptchaProvider.none
+        and provider != current.captcha_provider
+    ):
+        if not payload.get("captcha_site_key"):
+            raise SystemSettingsValidationError(
+                "captchaSiteKey must be provided when switching CAPTCHA providers"
+            )
+        if not payload.get("captcha_secret_key"):
+            raise SystemSettingsValidationError(
+                "captchaSecretKey must be provided when switching CAPTCHA providers"
+            )
+    if not merged("captcha_site_key"):
         raise SystemSettingsValidationError(
-            "smtpHost is required when email delivery is enabled"
+            "captchaSiteKey is required when CAPTCHA is enabled"
         )
-    if not merged("smtp_from_email"):
+    if not merged("captcha_secret_key"):
         raise SystemSettingsValidationError(
-            "smtpFromEmail is required when email delivery is enabled"
+            "captchaSecretKey is required when CAPTCHA is enabled"
         )
-    if merged("smtp_username") and not merged("smtp_password"):
+    if provider == CaptchaProvider.recaptcha_enterprise and not merged(
+        "captcha_project_id"
+    ):
         raise SystemSettingsValidationError(
-            "smtpPassword is required when smtpUsername is set"
+            "captchaProjectId is required for Google Cloud reCAPTCHA Enterprise"
         )

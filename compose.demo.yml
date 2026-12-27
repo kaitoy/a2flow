@@ -98,6 +98,13 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?set SMTP_FROM_EMAIL in .env}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
+      # Optional sign-up CAPTCHA (applied to System Settings on startup when set).
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-}
+      CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+      CAPTCHA_PROJECT_ID: ${CAPTCHA_PROJECT_ID:-}
+      CAPTCHA_RECAPTCHA_MODE: ${CAPTCHA_RECAPTCHA_MODE:-}
+      CAPTCHA_MIN_SCORE: ${CAPTCHA_MIN_SCORE:-}
       # No system LLM, whatever .env says: a tenant runs on the key its admin
       # registers, never on the operator's bill.
       SYSTEM_DEFAULT_LLM_MODEL: ""
