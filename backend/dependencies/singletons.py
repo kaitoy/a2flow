@@ -17,6 +17,8 @@ from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from config import Settings
 from config import get_settings as get_settings
 from infrastructure.agent import AgentRegistry
+from infrastructure.captcha import CaptchaVerifier
+from infrastructure.captcha import get_captcha_verifier as get_captcha_verifier
 from infrastructure.database import ASYNC_DB_URL, DB_URL, is_sqlite_url, pool_kwargs
 from infrastructure.email_sender import SmtpEmailSender
 from infrastructure.email_sender import get_email_sender as get_email_sender
@@ -60,4 +62,5 @@ SkillManagerDep = Annotated[SkillManager, Depends(get_skill_manager)]
 SecretCipherDep = Annotated[SecretCipher, Depends(get_secret_cipher)]
 EmailSenderDep = Annotated[SmtpEmailSender, Depends(get_email_sender)]
 OidcClientDep = Annotated[OidcClient, Depends(get_oidc_client)]
+CaptchaVerifierDep = Annotated[CaptchaVerifier, Depends(get_captcha_verifier)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]

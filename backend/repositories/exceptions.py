@@ -157,6 +157,51 @@ class InvalidSignupLinkError(HttpMappedError):
         )
 
 
+class CaptchaFailedError(HttpMappedError):
+    """Raised when a submitted CAPTCHA token is missing, invalid, or rejected.
+
+    Mapped to HTTP 422 with the ``CAPTCHA_FAILED`` error code.
+    """
+
+    code = "CAPTCHA_FAILED"
+    http_status = 422
+
+    def __init__(self) -> None:
+        """Initialize the error with its fixed message."""
+        super().__init__("CAPTCHA verification failed. Please try again.")
+
+
+class CaptchaUnavailableError(HttpMappedError):
+    """Raised when the configured CAPTCHA provider cannot be reached or errors out.
+
+    Mapped to HTTP 502 with the ``CAPTCHA_UNAVAILABLE`` error code. The public
+    message is fixed and never quotes upstream responses or credentials; the
+    internal ``detail`` is logged server-side via :meth:`log`.
+    """
+
+    code = "CAPTCHA_UNAVAILABLE"
+    http_status = 502
+
+    def __init__(self, detail: str) -> None:
+        """Initialize the error with an internal diagnostic detail.
+
+        Args:
+            detail: Server-side diagnostic text; never contains tokens or keys.
+        """
+        self.detail = detail
+        super().__init__(f"CAPTCHA verification unavailable: {detail}")
+
+    def public_message(self) -> str:
+        """Return the fixed client-facing message; the detail is only logged."""
+        return (
+            "CAPTCHA verification is temporarily unavailable. Please try again later."
+        )
+
+    def log(self) -> None:
+        """Log the internal detail server-side."""
+        logger.warning("CAPTCHA verification unavailable: %s", self.detail)
+
+
 class InvalidCurrentPasswordError(HttpMappedError):
     """Raised when a password change is refused because the current password is wrong.
 
