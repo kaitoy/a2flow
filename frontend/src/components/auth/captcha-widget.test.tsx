@@ -318,4 +318,202 @@ describe("CaptchaWidget", () => {
       appendSpy.mockRestore();
     }
   });
+
+  it("handles reCAPTCHA Enterprise checkbox when ready stub loads before render is attached", async () => {
+    const appended: HTMLScriptElement[] = [];
+    const appendSpy = vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (node instanceof HTMLScriptElement) appended.push(node);
+      return node;
+    });
+
+    try {
+      const readyCallbacks: Array<() => void> = [];
+      const readyMock = vi.fn((cb: () => void) => {
+        readyCallbacks.push(cb);
+      });
+      let captured: WidgetCallbacks | undefined;
+      const renderMock = vi.fn((_el: HTMLElement, opts: WidgetCallbacks) => {
+        captured = opts;
+        return 99;
+      });
+      const onTokenChange = vi.fn();
+
+      render(
+        <CaptchaWidget
+          config={{
+            provider: "recaptcha_enterprise",
+            siteKey: "rc-checkbox-async",
+            recaptchaMode: "checkbox",
+          }}
+          onTokenChange={onTokenChange}
+          resetKey={0}
+        />
+      );
+
+      expect(appended).toHaveLength(1);
+      expect(appended[0].src).toBe(
+        "https://www.google.com/recaptcha/enterprise.js?render=explicit"
+      );
+
+      // Only the `ready` stub exists when enterprise.js fires its load event.
+      window.grecaptcha = { enterprise: { ready: readyMock } };
+      await act(async () => {
+        appended[0].dispatchEvent(new Event("load"));
+      });
+
+      await waitFor(() => expect(readyMock).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId("captcha-load-error")).not.toBeInTheDocument();
+
+      // Attach `render` asynchronously and flush queued ready callbacks.
+      await act(async () => {
+        window.grecaptcha = {
+          enterprise: {
+            ready: readyMock,
+            render: renderMock,
+            reset: vi.fn(),
+          },
+        };
+        for (const cb of readyCallbacks.splice(0)) cb();
+      });
+
+      expect(renderMock).toHaveBeenCalledTimes(1);
+      expect(captured?.sitekey).toBe("rc-checkbox-async");
+      expect(captured?.action).toBe("signup");
+      act(() => captured?.callback("async-checkbox-tok"));
+      expect(onTokenChange).toHaveBeenLastCalledWith("async-checkbox-tok");
+      expect(screen.queryByTestId("captcha-load-error")).not.toBeInTheDocument();
+    } finally {
+      appendSpy.mockRestore();
+    }
+  });
+
+  it("handles reCAPTCHA Enterprise score mode when ready stub loads before execute is attached", async () => {
+    const appended: HTMLScriptElement[] = [];
+    const appendSpy = vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (node instanceof HTMLScriptElement) appended.push(node);
+      return node;
+    });
+
+    try {
+      const readyCallbacks: Array<() => void> = [];
+      const readyMock = vi.fn((cb: () => void) => {
+        readyCallbacks.push(cb);
+      });
+      const executeMock = vi.fn().mockResolvedValue("async-score-tok");
+      const ref = createRef<CaptchaWidgetHandle>();
+
+      render(
+        <CaptchaWidget
+          ref={ref}
+          config={{
+            provider: "recaptcha_enterprise",
+            siteKey: "rc-score-async",
+            recaptchaMode: "score",
+          }}
+          onTokenChange={vi.fn()}
+          resetKey={0}
+        />
+      );
+
+      expect(appended).toHaveLength(1);
+      expect(appended[0].src).toBe(
+        "https://www.google.com/recaptcha/enterprise.js?render=rc-score-async"
+      );
+
+      // Only the `ready` stub exists when enterprise.js fires its load event.
+      window.grecaptcha = { enterprise: { ready: readyMock } };
+      await act(async () => {
+        appended[0].dispatchEvent(new Event("load"));
+      });
+      expect(screen.queryByTestId("captcha-load-error")).not.toBeInTheDocument();
+
+      const pending = ref.current?.execute();
+      await waitFor(() => expect(readyMock).toHaveBeenCalledTimes(1));
+
+      // Attach `execute` asynchronously and flush queued ready callbacks.
+      await act(async () => {
+        window.grecaptcha = {
+          enterprise: {
+            ready: readyMock,
+            execute: executeMock,
+          },
+        };
+        for (const cb of readyCallbacks.splice(0)) cb();
+      });
+
+      const token = await pending;
+      expect(token).toBe("async-score-tok");
+      expect(executeMock).toHaveBeenCalledWith("rc-score-async", { action: "signup" });
+      expect(screen.queryByTestId("captcha-load-error")).not.toBeInTheDocument();
+    } finally {
+      appendSpy.mockRestore();
+    }
+  });
+
+  it("shows inline load error when reCAPTCHA ready resolves without render", async () => {
+    const readyMock = vi.fn((cb: () => void) => cb());
+    window.grecaptcha = {
+      enterprise: {
+        ready: readyMock,
+      },
+    };
+
+    render(
+      <CaptchaWidget
+        config={{
+          provider: "recaptcha_enterprise",
+          siteKey: "rc-missing-render",
+          recaptchaMode: "checkbox",
+        }}
+        onTokenChange={vi.fn()}
+        resetKey={0}
+      />
+    );
+
+    expect(await screen.findByTestId("captcha-load-error")).toHaveTextContent(
+      en["signup.captcha.loadError"]
+    );
+    expect(readyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("evicts script cache entry when script loads without initializing the provider", async () => {
+    const appended: HTMLScriptElement[] = [];
+    const appendSpy = vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (node instanceof HTMLScriptElement) appended.push(node);
+      return node;
+    });
+
+    try {
+      const first = render(
+        <CaptchaWidget
+          config={{ provider: "turnstile", siteKey: "ts-uninit", recaptchaMode: null }}
+          onTokenChange={vi.fn()}
+          resetKey={0}
+        />
+      );
+      expect(appended).toHaveLength(1);
+      await act(async () => {
+        appended[0].dispatchEvent(new Event("load"));
+      });
+      expect(await screen.findByTestId("captcha-load-error")).toHaveTextContent(
+        en["signup.captcha.loadError"]
+      );
+      first.unmount();
+
+      const second = render(
+        <CaptchaWidget
+          config={{ provider: "turnstile", siteKey: "ts-uninit", recaptchaMode: null }}
+          onTokenChange={vi.fn()}
+          resetKey={0}
+        />
+      );
+      expect(appended).toHaveLength(2);
+      await act(async () => {
+        appended[1].dispatchEvent(new Event("error"));
+      });
+      second.unmount();
+    } finally {
+      appendSpy.mockRestore();
+    }
+  });
 });

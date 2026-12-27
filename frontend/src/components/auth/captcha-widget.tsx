@@ -25,9 +25,9 @@ interface HCaptchaApi {
 
 interface RecaptchaEnterpriseApi {
   ready(callback: () => void): void;
-  render(container: HTMLElement, options: Record<string, unknown>): CaptchaWidgetId;
-  reset(widgetId?: CaptchaWidgetId): void;
-  execute(siteKey: string, options: { action: string }): Promise<string>;
+  render?(container: HTMLElement, options: Record<string, unknown>): CaptchaWidgetId;
+  reset?(widgetId?: CaptchaWidgetId): void;
+  execute?(siteKey: string, options: { action: string }): Promise<string>;
 }
 
 declare global {
@@ -86,13 +86,8 @@ function isProviderReady(config: CaptchaPublicConfig): boolean {
       return typeof window.turnstile?.render === "function";
     case "hcaptcha":
       return typeof window.hcaptcha?.render === "function";
-    case "recaptcha_enterprise": {
-      const enterprise = window.grecaptcha?.enterprise;
-      if (typeof enterprise?.ready !== "function") return false;
-      return config.recaptchaMode === "score"
-        ? typeof enterprise.execute === "function"
-        : typeof enterprise.render === "function";
-    }
+    case "recaptcha_enterprise":
+      return typeof window.grecaptcha?.enterprise?.ready === "function";
   }
 }
 
@@ -129,8 +124,10 @@ function loadScript(src: string): Promise<void> {
 /** Ensure the active CAPTCHA provider script is loaded and its global API exists. */
 async function ensureProviderLoaded(config: CaptchaPublicConfig): Promise<void> {
   if (isProviderReady(config)) return;
-  await loadScript(getScriptUrl(config));
+  const src = getScriptUrl(config);
+  await loadScript(src);
   if (!isProviderReady(config)) {
+    scriptPromises.delete(src);
     throw new Error(`CAPTCHA provider ${config.provider} did not initialize`);
   }
 }
@@ -187,7 +184,13 @@ export const CaptchaWidget = forwardRef<CaptchaWidgetHandle, CaptchaWidgetProps>
             const token = await new Promise<string>((resolve, reject) => {
               enterprise.ready(() => {
                 Promise.resolve()
-                  .then(() => enterprise.execute(siteKey, { action: RECAPTCHA_SIGNUP_ACTION }))
+                  .then(() => {
+                    const current = window.grecaptcha?.enterprise ?? enterprise;
+                    if (typeof current.execute !== "function") {
+                      throw new Error("reCAPTCHA Enterprise execute() unavailable");
+                    }
+                    return current.execute(siteKey, { action: RECAPTCHA_SIGNUP_ACTION });
+                  })
                   .then((value) => {
                     if (typeof value !== "string" || value.length === 0) {
                       reject(new Error("Empty CAPTCHA token"));
@@ -236,10 +239,19 @@ export const CaptchaWidget = forwardRef<CaptchaWidgetHandle, CaptchaWidgetProps>
             const enterprise = window.grecaptcha.enterprise;
             enterprise.ready(() => {
               if (cancelled || !containerRef.current) return;
-              widgetIdRef.current = enterprise.render(containerRef.current, {
-                ...baseOptions,
-                action: RECAPTCHA_SIGNUP_ACTION,
-              });
+              const current = window.grecaptcha?.enterprise ?? enterprise;
+              if (typeof current.render !== "function") {
+                setLoadError(true);
+                return;
+              }
+              try {
+                widgetIdRef.current = current.render(containerRef.current, {
+                  ...baseOptions,
+                  action: RECAPTCHA_SIGNUP_ACTION,
+                });
+              } catch {
+                setLoadError(true);
+              }
             });
           } else {
             setLoadError(true);
@@ -270,7 +282,7 @@ export const CaptchaWidget = forwardRef<CaptchaWidgetHandle, CaptchaWidgetProps>
         } else if (provider === "hcaptcha") {
           window.hcaptcha?.reset(widgetId);
         } else if (provider === "recaptcha_enterprise") {
-          window.grecaptcha?.enterprise?.reset(widgetId);
+          window.grecaptcha?.enterprise?.reset?.(widgetId);
         }
       }
       onTokenChangeRef.current(null);
