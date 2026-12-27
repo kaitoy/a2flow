@@ -476,11 +476,18 @@ describe("CaptchaWidget", () => {
     expect(readyMock).toHaveBeenCalledTimes(1);
   });
 
-  it("evicts script cache entry when script loads without initializing the provider", async () => {
+  it("evicts script cache entry and removes dead script when load does not initialize provider", async () => {
     const appended: HTMLScriptElement[] = [];
     const appendSpy = vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
       if (node instanceof HTMLScriptElement) appended.push(node);
       return node;
+    });
+    const origQuerySelectorAll = document.head.querySelectorAll.bind(document.head);
+    const querySpy = vi.spyOn(document.head, "querySelectorAll").mockImplementation((selector) => {
+      if (selector === "script") {
+        return [...appended] as unknown as NodeListOf<HTMLScriptElement>;
+      }
+      return origQuerySelectorAll(selector);
     });
 
     try {
@@ -492,12 +499,15 @@ describe("CaptchaWidget", () => {
         />
       );
       expect(appended).toHaveLength(1);
+      const deadScript = appended[0];
+      const removeSpy = vi.spyOn(deadScript, "remove");
       await act(async () => {
-        appended[0].dispatchEvent(new Event("load"));
+        deadScript.dispatchEvent(new Event("load"));
       });
       expect(await screen.findByTestId("captcha-load-error")).toHaveTextContent(
         en["signup.captcha.loadError"]
       );
+      expect(removeSpy).toHaveBeenCalledTimes(1);
       first.unmount();
 
       const second = render(
@@ -508,11 +518,13 @@ describe("CaptchaWidget", () => {
         />
       );
       expect(appended).toHaveLength(2);
+      expect(appended[1]).not.toBe(deadScript);
       await act(async () => {
         appended[1].dispatchEvent(new Event("error"));
       });
       second.unmount();
     } finally {
+      querySpy.mockRestore();
       appendSpy.mockRestore();
     }
   });

@@ -110,12 +110,27 @@ class SystemSettingsService:
                 payload["smtp_password"] = self._cipher.encrypt(password)
             elif password is not None:
                 payload.pop("smtp_password")
+        if "captcha_site_key" in payload and isinstance(
+            payload["captcha_site_key"], str
+        ):
+            payload["captcha_site_key"] = payload["captcha_site_key"].strip() or None
+        if "captcha_project_id" in payload and isinstance(
+            payload["captcha_project_id"], str
+        ):
+            payload["captcha_project_id"] = (
+                payload["captcha_project_id"].strip() or None
+            )
         if "captcha_secret_key" in payload:
             captcha_secret = payload["captcha_secret_key"]
-            if captcha_secret:
-                payload["captcha_secret_key"] = self._cipher.encrypt(captcha_secret)
-            elif captcha_secret is not None:
-                payload.pop("captcha_secret_key")
+            if isinstance(captcha_secret, str):
+                if captcha_secret != "" and not captcha_secret.strip():
+                    raise SystemSettingsValidationError(
+                        "captchaSecretKey cannot be blank"
+                    )
+                if captcha_secret:
+                    payload["captcha_secret_key"] = self._cipher.encrypt(captcha_secret)
+                else:
+                    payload.pop("captcha_secret_key")
         # Non-nullable columns: an explicit null means "leave as is".
         for field in (
             "default_tenant_llm_mode",
@@ -164,31 +179,31 @@ class SystemSettingsService:
             present; otherwise ``None``.
         """
         settings = await self._repo.get()
-        if (
-            settings is None
-            or settings.captcha_provider == CaptchaProvider.none
-            or not settings.captcha_site_key
-            or not settings.captcha_secret_key
-        ):
+        if settings is None or settings.captcha_provider == CaptchaProvider.none:
+            return None
+        site_key = (settings.captcha_site_key or "").strip()
+        secret_ciphertext = (settings.captcha_secret_key or "").strip()
+        if not site_key or not secret_ciphertext:
             return None
         if settings.captcha_provider == CaptchaProvider.turnstile:
             return CaptchaPublicConfig(
                 provider="turnstile",
-                site_key=settings.captcha_site_key,
+                site_key=site_key,
                 recaptcha_mode=None,
             )
         if settings.captcha_provider == CaptchaProvider.hcaptcha:
             return CaptchaPublicConfig(
                 provider="hcaptcha",
-                site_key=settings.captcha_site_key,
+                site_key=site_key,
                 recaptcha_mode=None,
             )
         if settings.captcha_provider == CaptchaProvider.recaptcha_enterprise:
-            if not settings.captcha_project_id:
+            project_id = (settings.captcha_project_id or "").strip()
+            if not project_id:
                 return None
             return CaptchaPublicConfig(
                 provider="recaptcha_enterprise",
-                site_key=settings.captcha_site_key,
+                site_key=site_key,
                 recaptcha_mode=settings.captcha_recaptcha_mode,
             )
         return None
@@ -212,7 +227,9 @@ class SystemSettingsService:
         settings = await self._repo.get()
         if settings is None or settings.captcha_provider == CaptchaProvider.none:
             return None
-        if not settings.captcha_site_key or not settings.captcha_secret_key:
+        site_key = (settings.captcha_site_key or "").strip()
+        secret_ciphertext = (settings.captcha_secret_key or "").strip()
+        if not site_key or not secret_ciphertext:
             logger.error(
                 "CAPTCHA provider %s is enabled but site key or secret key is missing.",
                 settings.captcha_provider.value,
@@ -220,9 +237,10 @@ class SystemSettingsService:
             raise CaptchaUnavailableError(
                 "CAPTCHA is enabled but site key or secret key is missing"
             )
+        project_id = (settings.captcha_project_id or "").strip() or None
         if (
             settings.captcha_provider == CaptchaProvider.recaptcha_enterprise
-            and not settings.captcha_project_id
+            and project_id is None
         ):
             logger.error(
                 "CAPTCHA provider recaptcha_enterprise is enabled but project ID is missing."
@@ -231,7 +249,7 @@ class SystemSettingsService:
                 "reCAPTCHA Enterprise is enabled but project ID is missing"
             )
         try:
-            secret_key = self._cipher.decrypt(settings.captcha_secret_key)
+            secret_key = self._cipher.decrypt(secret_ciphertext)
         except ValueError as exc:
             logger.error(
                 "Stored CAPTCHA secret key could not be decrypted; sign-up "
@@ -240,11 +258,17 @@ class SystemSettingsService:
             raise CaptchaUnavailableError(
                 "stored CAPTCHA secret key could not be decrypted"
             ) from exc
+        if not secret_key.strip():
+            logger.error(
+                "Stored CAPTCHA secret key is blank; sign-up verification fails "
+                "closed until it is set again."
+            )
+            raise CaptchaUnavailableError("stored CAPTCHA secret key is blank")
         return CaptchaConfig(
             provider=settings.captcha_provider,
-            site_key=settings.captcha_site_key,
+            site_key=site_key,
             secret_key=secret_key,
-            project_id=settings.captcha_project_id or None,
+            project_id=project_id,
             recaptcha_mode=settings.captcha_recaptcha_mode,
             min_score=settings.captcha_min_score,
         )
@@ -285,6 +309,11 @@ class SystemSettingsService:
         )
 
 
+def _has_text(value: object) -> bool:
+    """Return True when ``value`` is a string with non-whitespace characters."""
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _assert_usable(current: SystemSettings, payload: dict[str, object]) -> None:
     """Reject an update whose merged result would leave enabled features unusable.
 
@@ -322,24 +351,24 @@ def _assert_usable(current: SystemSettings, payload: dict[str, object]) -> None:
         current.captcha_provider != CaptchaProvider.none
         and provider != current.captcha_provider
     ):
-        if not payload.get("captcha_site_key"):
+        if not _has_text(payload.get("captcha_site_key")):
             raise SystemSettingsValidationError(
                 "captchaSiteKey must be provided when switching CAPTCHA providers"
             )
-        if not payload.get("captcha_secret_key"):
+        if not _has_text(payload.get("captcha_secret_key")):
             raise SystemSettingsValidationError(
                 "captchaSecretKey must be provided when switching CAPTCHA providers"
             )
-    if not merged("captcha_site_key"):
+    if not _has_text(merged("captcha_site_key")):
         raise SystemSettingsValidationError(
             "captchaSiteKey is required when CAPTCHA is enabled"
         )
-    if not merged("captcha_secret_key"):
+    if not _has_text(merged("captcha_secret_key")):
         raise SystemSettingsValidationError(
             "captchaSecretKey is required when CAPTCHA is enabled"
         )
-    if provider == CaptchaProvider.recaptcha_enterprise and not merged(
-        "captcha_project_id"
+    if provider == CaptchaProvider.recaptcha_enterprise and not _has_text(
+        merged("captcha_project_id")
     ):
         raise SystemSettingsValidationError(
             "captchaProjectId is required for Google Cloud reCAPTCHA Enterprise"

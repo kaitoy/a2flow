@@ -569,7 +569,15 @@ export default function SystemSettingsPage() {
           <CaptchaSettingsFields
             provider={captchaProvider}
             onProviderChange={(value) => {
+              const prev = captchaProvider;
               setValue("captchaProvider", value, { shouldDirty: true });
+              if (prev !== "none" && value !== "none" && value !== prev) {
+                setValue("captchaSiteKey", "", { shouldDirty: true });
+                setValue("captchaSecretKey", "", { shouldDirty: true });
+              }
+              if (prev === "recaptcha_enterprise" && value !== "recaptcha_enterprise") {
+                setValue("captchaProjectId", "", { shouldDirty: true });
+              }
               clearErrors([
                 "captchaSiteKey",
                 "captchaSecretKey",

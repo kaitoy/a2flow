@@ -146,7 +146,7 @@ export function toCaptchaBody(values: CaptchaFormValues): CaptchaBody {
     captchaRecaptchaMode: values.captchaRecaptchaMode,
     captchaMinScore,
   };
-  if (values.captchaSecretKey !== "") {
+  if (values.captchaSecretKey.trim() !== "") {
     body.captchaSecretKey = values.captchaSecretKey;
   }
   return body;
@@ -196,7 +196,8 @@ export function refineCaptcha(
     }
   }
 
-  if (values.captchaSecretKey !== "") {
+  const secretKey = values.captchaSecretKey.trim();
+  if (secretKey !== "") {
     const result = zSystemSettingsUpdate.shape.captchaSecretKey.safeParse(values.captchaSecretKey);
     if (!result.success) {
       ctx.addIssue({
@@ -213,7 +214,7 @@ export function refineCaptcha(
         ? "systemSettings.captcha.apiKeyRequiredOnSwitch"
         : "systemSettings.captcha.secretKeyRequiredOnSwitch",
     });
-  } else if (!secretSaved) {
+  } else if (!secretSaved || values.captchaSecretKey !== "") {
     ctx.addIssue({
       code: "custom",
       path: ["captchaSecretKey"],

@@ -1039,3 +1039,87 @@ async def test_public_captcha_returns_config_only_when_enabled_and_complete(
             )
             assert await service.public_captcha() is None
             break
+
+
+async def test_captcha_whitespace_only_fields_are_rejected(
+    settings_client: AsyncClient,
+) -> None:
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "   ",
+                "captchaSecretKey": "valid-secret",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaSiteKey" in err["details"]["reason"]
+
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "valid-site",
+                "captchaSecretKey": "   ",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaSecretKey" in err["details"]["reason"]
+
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "recaptcha_enterprise",
+                "captchaSiteKey": "valid-site",
+                "captchaSecretKey": "valid-secret",
+                "captchaProjectId": "   ",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaProjectId" in err["details"]["reason"]
+
+
+async def test_resolve_and_public_captcha_fail_closed_on_blank_stored_values(
+    settings_client: AsyncClient,
+) -> None:
+    from dependencies.singletons import get_secret_cipher
+    from infrastructure.captcha import CaptchaProvider
+    from infrastructure.database import get_session
+    from main import app
+    from repositories.exceptions import CaptchaUnavailableError
+    from repositories.system_settings import SqlSystemSettingsRepository
+    from services.system_settings import SystemSettingsService
+
+    session_factory = app.dependency_overrides[get_session]
+    for provider, site_key, secret_plain, project_id in (
+        ("turnstile", "   ", "real-secret", None),
+        ("turnstile", "real-site", "   ", None),
+        ("recaptcha_enterprise", "real-site", "real-secret", "   "),
+    ):
+        async for session in session_factory():
+            stored = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+            assert stored is not None
+            stored.captcha_provider = CaptchaProvider(provider)
+            stored.captcha_site_key = site_key
+            stored.captcha_secret_key = get_secret_cipher().encrypt(secret_plain)
+            stored.captcha_project_id = project_id
+            session.add(stored)
+            await session.commit()
+
+            service = SystemSettingsService(
+                SqlSystemSettingsRepository(session), get_secret_cipher()
+            )
+            if secret_plain.strip():
+                assert await service.public_captcha() is None
+            with pytest.raises(CaptchaUnavailableError):
+                await service.resolve_captcha()
+            break

@@ -685,13 +685,83 @@ describe("SystemSettingsPage CAPTCHA", () => {
 
     captured.body = null;
     await pickProvider("hCaptcha");
+    expect(screen.getByTestId("system-settings-captcha-site-key")).toHaveValue("");
+    expect(screen.getByTestId("system-settings-captcha-secret-key")).toHaveValue("");
     expect(screen.getByTestId("system-settings-captcha-secret-key")).not.toHaveAttribute(
       "placeholder",
       expect.stringContaining("Saved")
     );
     await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
 
+    expect(await screen.findByText(/site key is required/i)).toBeInTheDocument();
     expect(await screen.findByText(/new secret key/i)).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+  });
+
+  it("clears project ID when switching away from reCAPTCHA Enterprise", async () => {
+    const withRecaptcha = {
+      ...CONFIGURED,
+      captchaProvider: "recaptcha_enterprise",
+      captchaSiteKey: "saved-rc-site",
+      captchaSecretKeySet: true,
+      captchaProjectId: "saved-gcp-project",
+      captchaRecaptchaMode: "score",
+      captchaMinScore: 0.6,
+    };
+    const captured = capturePatch(withRecaptcha);
+    renderPage();
+
+    expect(await screen.findByTestId("system-settings-captcha-project-id")).toHaveValue(
+      "saved-gcp-project"
+    );
+    await pickProvider("Cloudflare Turnstile");
+    expect(screen.getByTestId("system-settings-captcha-site-key")).toHaveValue("");
+    expect(screen.getByTestId("system-settings-captcha-secret-key")).toHaveValue("");
+
+    await userEvent.type(screen.getByTestId("system-settings-captcha-site-key"), "ts-site");
+    await userEvent.type(screen.getByTestId("system-settings-captcha-secret-key"), "ts-secret");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(captured.body).not.toBeNull());
+    expect(captured.body).toMatchObject({
+      captchaProvider: "turnstile",
+      captchaSiteKey: "ts-site",
+      captchaSecretKey: "ts-secret",
+      captchaProjectId: null,
+    });
+  });
+
+  it("rejects whitespace-only CAPTCHA keys and project ID", async () => {
+    const captured = capturePatch(CONFIGURED);
+    renderPage();
+
+    await pickProvider("Google Cloud reCAPTCHA Enterprise");
+    await userEvent.type(screen.getByTestId("system-settings-captcha-site-key"), "   ");
+    await userEvent.type(screen.getByTestId("system-settings-captcha-secret-key"), "   ");
+    await userEvent.type(screen.getByTestId("system-settings-captcha-project-id"), "   ");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByText(/site key is required/i)).toBeInTheDocument();
+    expect(await screen.findByText(/api key is required/i)).toBeInTheDocument();
+    expect(await screen.findByText(/project id is required/i)).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+  });
+
+  it("rejects a whitespace-only secret key even when one is already saved", async () => {
+    const withTurnstile = {
+      ...CONFIGURED,
+      captchaProvider: "turnstile",
+      captchaSiteKey: "saved-turnstile-site",
+      captchaSecretKeySet: true,
+    };
+    const captured = capturePatch(withTurnstile);
+    renderPage();
+
+    const secretKey = await screen.findByTestId("system-settings-captcha-secret-key");
+    await userEvent.type(secretKey, "   ");
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByText(/secret key is required/i)).toBeInTheDocument();
     expect(captured.body).toBeNull();
   });
 

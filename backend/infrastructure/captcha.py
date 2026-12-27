@@ -13,7 +13,9 @@ exclusively via the ``x-goog-api-key`` request header.
 """
 
 import ipaddress
-from dataclasses import dataclass
+import logging
+import math
+from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import lru_cache
 from typing import Any, Literal
@@ -27,6 +29,8 @@ from repositories.exceptions import CaptchaFailedError, CaptchaUnavailableError
 
 #: Action name expected on reCAPTCHA Enterprise sign-up assessments.
 RECAPTCHA_SIGNUP_ACTION = "signup"
+
+logger = logging.getLogger(__name__)
 
 _TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 _HCAPTCHA_VERIFY_URL = "https://api.hcaptcha.com/siteverify"
@@ -85,7 +89,7 @@ class CaptchaConfig:
 
     provider: CaptchaProvider
     site_key: str
-    secret_key: str
+    secret_key: str = field(repr=False)
     project_id: str | None = None
     recaptcha_mode: RecaptchaMode = RecaptchaMode.checkbox
     min_score: float = 0.5
@@ -239,6 +243,11 @@ class CaptchaVerifier:
             json=body,
         )
         if payload.get("success") is not True:
+            logger.warning(
+                "%s CAPTCHA verification rejected (error-codes=%s)",
+                CaptchaProvider.turnstile.value,
+                payload.get("error-codes"),
+            )
             raise CaptchaFailedError()
 
     async def _verify_hcaptcha(
@@ -262,6 +271,11 @@ class CaptchaVerifier:
             data=form,
         )
         if payload.get("success") is not True:
+            logger.warning(
+                "%s CAPTCHA verification rejected (error-codes=%s)",
+                CaptchaProvider.hcaptcha.value,
+                payload.get("error-codes"),
+            )
             raise CaptchaFailedError()
 
     async def _verify_recaptcha_enterprise(
@@ -303,6 +317,21 @@ class CaptchaVerifier:
             or token_props.get("valid") is not True
             or token_props.get("action") != RECAPTCHA_SIGNUP_ACTION
         ):
+            if isinstance(token_props, dict):
+                valid = token_props.get("valid")
+                invalid_reason = token_props.get("invalidReason")
+                action = token_props.get("action")
+            else:
+                valid = None
+                invalid_reason = None
+                action = None
+            logger.warning(
+                "recaptcha_enterprise verification rejected "
+                "(valid=%s, invalidReason=%s, action=%s)",
+                valid,
+                invalid_reason,
+                action,
+            )
             raise CaptchaFailedError()
 
         try:
@@ -318,8 +347,14 @@ class CaptchaVerifier:
             if (
                 not isinstance(score, int | float)
                 or isinstance(score, bool)
+                or not math.isfinite(float(score))
                 or float(score) < config.min_score
             ):
+                logger.warning(
+                    "recaptcha_enterprise score rejected (score=%s, min_score=%s)",
+                    score,
+                    config.min_score,
+                )
                 raise CaptchaFailedError()
         elif mode != RecaptchaMode.checkbox:
             raise CaptchaUnavailableError(f"unhandled reCAPTCHA mode: {mode.value}")

@@ -7,9 +7,10 @@
  * data to that host with no click. Scripts and styles are left to the browser
  * defaults, except on `/api-doc`, which adds its own `script-src`.
  *
- * `next.config.ts` sends this on every path but `/api-doc`. A route handler
- * cannot extend a header that `next.config.ts` sets, because the config's
- * value replaces the handler's, so `/api-doc` sends the whole policy itself.
+ * `next.config.ts` sends this on every path except `/api-doc` and `/signup`. A
+ * route handler cannot extend a header that `next.config.ts` sets, because the
+ * config's value replaces the handler's, so `/api-doc` sends its full policy
+ * itself and `/signup` uses {@link SIGNUP_CSP}.
  */
 export const BASE_CSP = "img-src 'self' data: blob:; media-src 'self' data: blob:";
 

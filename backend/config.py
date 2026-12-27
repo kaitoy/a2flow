@@ -351,7 +351,10 @@ class Settings(BaseSettings):
         captcha_recaptcha_mode: Evaluation mode for reCAPTCHA Enterprise
             (``checkbox`` or ``score``).
         captcha_min_score: Minimum acceptable risk score (``0.0`` to ``1.0``)
-            for reCAPTCHA Enterprise score mode.
+            for reCAPTCHA Enterprise score mode. Kept as a raw string so a
+            non-numeric value is warned and skipped by
+            ``bootstrap.apply_system_settings_env_overrides`` instead of
+            aborting startup.
         email_worker_in_process: Whether the API process also drains the
             outgoing-email queue. True by default so a plain ``uvicorn main:app``
             delivers mail with nothing else running; a deployment that runs the
@@ -487,7 +490,7 @@ class Settings(BaseSettings):
     captcha_secret_key: str | None = None
     captcha_project_id: str | None = None
     captcha_recaptcha_mode: str | None = None
-    captcha_min_score: float | None = None
+    captcha_min_score: str | None = None
 
     email_worker_in_process: bool = True
     session_runner_concurrency: int = Field(default=4, ge=1)

@@ -127,6 +127,9 @@ async function ensureProviderLoaded(config: CaptchaPublicConfig): Promise<void> 
   const src = getScriptUrl(config);
   await loadScript(src);
   if (!isProviderReady(config)) {
+    for (const script of document.head.querySelectorAll("script")) {
+      if (script.src === src) script.remove();
+    }
     scriptPromises.delete(src);
     throw new Error(`CAPTCHA provider ${config.provider} did not initialize`);
   }

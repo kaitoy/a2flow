@@ -16,6 +16,7 @@ from infrastructure.captcha import (
     CaptchaPublicConfig,
     CaptchaVerifier,
     RecaptchaMode,
+    _public_ip,
 )
 from repositories.exceptions import CaptchaFailedError, CaptchaUnavailableError
 
@@ -83,7 +84,9 @@ async def test_turnstile_success_and_global_ip_forwarded() -> None:
     }
 
 
-async def test_turnstile_rejected_raises_captcha_failed() -> None:
+async def test_turnstile_rejected_raises_captcha_failed(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
@@ -91,11 +94,19 @@ async def test_turnstile_rejected_raises_captcha_failed() -> None:
         )
 
     verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
-    with pytest.raises(CaptchaFailedError) as exc_info:
+    with (
+        caplog.at_level(logging.WARNING, logger="infrastructure.captcha"),
+        pytest.raises(CaptchaFailedError) as exc_info,
+    ):
         await verifier.verify(_turnstile_config(), "bad-token")
 
     assert exc_info.value.code == "CAPTCHA_FAILED"
     assert exc_info.value.http_status == 422
+    assert "turnstile" in caplog.text
+    assert "error-codes" in caplog.text
+    assert "invalid-input-response" in caplog.text
+    assert "bad-token" not in caplog.text
+    assert "turnstile-secret-key" not in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -134,13 +145,23 @@ async def test_non_global_ips_are_omitted(remote_ip: str | None) -> None:
     assert "userIpAddress" not in recaptcha_body["event"]
 
 
-async def test_hcaptcha_sends_form_encoded_with_sitekey_and_verifies() -> None:
+async def test_hcaptcha_sends_form_encoded_with_sitekey_and_verifies(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     captured: list[httpx.Request] = []
     should_succeed = True
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured.append(request)
-        return httpx.Response(200, json={"success": should_succeed})
+        if should_succeed:
+            return httpx.Response(200, json={"success": True})
+        return httpx.Response(
+            200,
+            json={
+                "success": False,
+                "error-codes": ["invalid-or-already-seen-response"],
+            },
+        )
 
     verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
     await verifier.verify(
@@ -162,8 +183,15 @@ async def test_hcaptcha_sends_form_encoded_with_sitekey_and_verifies() -> None:
     }
 
     should_succeed = False
-    with pytest.raises(CaptchaFailedError):
+    with (
+        caplog.at_level(logging.WARNING, logger="infrastructure.captcha"),
+        pytest.raises(CaptchaFailedError),
+    ):
         await verifier.verify(_hcaptcha_config(), "hcap-token")
+    assert "hcaptcha" in caplog.text
+    assert "invalid-or-already-seen-response" in caplog.text
+    assert "hcap-token" not in caplog.text
+    assert "hcaptcha-secret-key" not in caplog.text
 
 
 async def test_recaptcha_enterprise_checkbox_passes_valid_action_and_uses_header_key() -> (
@@ -210,25 +238,43 @@ async def test_recaptcha_enterprise_checkbox_passes_valid_action_and_uses_header
 
 
 @pytest.mark.parametrize(
-    "token_props",
+    ("token_props", "expected_fragment"),
     [
-        {"valid": False, "action": RECAPTCHA_SIGNUP_ACTION},
-        {"valid": True, "action": "login"},
-        {},
+        (
+            {
+                "valid": False,
+                "invalidReason": "EXPIRED",
+                "action": RECAPTCHA_SIGNUP_ACTION,
+            },
+            "invalidReason=EXPIRED",
+        ),
+        ({"valid": True, "action": "login"}, "action=login"),
+        ({}, "valid=None"),
     ],
 )
 async def test_recaptcha_enterprise_rejects_invalid_token_or_action_mismatch(
     token_props: dict[str, Any],
+    expected_fragment: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"tokenProperties": token_props})
 
     verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
-    with pytest.raises(CaptchaFailedError):
+    with (
+        caplog.at_level(logging.WARNING, logger="infrastructure.captcha"),
+        pytest.raises(CaptchaFailedError),
+    ):
         await verifier.verify(_recaptcha_config(), "recap-token")
 
+    assert expected_fragment in caplog.text
+    assert "recap-token" not in caplog.text
+    assert "gcp-api-secret-key" not in caplog.text
 
-async def test_recaptcha_enterprise_score_mode_enforces_min_score() -> None:
+
+async def test_recaptcha_enterprise_score_mode_enforces_min_score(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     response_payload: dict[str, Any] = {
         "tokenProperties": {"valid": True, "action": RECAPTCHA_SIGNUP_ACTION},
         "riskAnalysis": {"score": 0.5},
@@ -243,12 +289,79 @@ async def test_recaptcha_enterprise_score_mode_enforces_min_score() -> None:
     await verifier.verify(config, "recap-token")
 
     response_payload["riskAnalysis"] = {"score": 0.49}
-    with pytest.raises(CaptchaFailedError):
+    with (
+        caplog.at_level(logging.WARNING, logger="infrastructure.captcha"),
+        pytest.raises(CaptchaFailedError),
+    ):
         await verifier.verify(config, "recap-token")
+    assert "score=0.49" in caplog.text
+    assert "min_score=0.5" in caplog.text
+    assert "recap-token" not in caplog.text
+    assert "gcp-api-secret-key" not in caplog.text
 
+    caplog.clear()
     response_payload["riskAnalysis"] = {}
-    with pytest.raises(CaptchaFailedError):
+    with (
+        caplog.at_level(logging.WARNING, logger="infrastructure.captcha"),
+        pytest.raises(CaptchaFailedError),
+    ):
         await verifier.verify(config, "recap-token")
+    assert "score=None" in caplog.text
+    assert "recap-token" not in caplog.text
+    assert "gcp-api-secret-key" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "raw_score",
+    [b"NaN", b"Infinity", b"-Infinity", b"true"],
+)
+async def test_recaptcha_enterprise_score_mode_rejects_non_finite_and_bool_scores(
+    raw_score: bytes,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        body = (
+            b'{"tokenProperties":{"valid":true,"action":"signup"},'
+            b'"riskAnalysis":{"score":' + raw_score + b"}}"
+        )
+        return httpx.Response(
+            200,
+            content=body,
+            headers={"content-type": "application/json"},
+        )
+
+    verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
+    config = _recaptcha_config(recaptcha_mode=RecaptchaMode.score, min_score=0.5)
+
+    with (
+        caplog.at_level(logging.WARNING, logger="infrastructure.captcha"),
+        pytest.raises(CaptchaFailedError),
+    ):
+        await verifier.verify(config, "recap-non-finite-token")
+
+    assert "recaptcha_enterprise score rejected" in caplog.text
+    assert "recap-non-finite-token" not in caplog.text
+    assert "gcp-api-secret-key" not in caplog.text
+
+
+def test_public_ip_rejects_ipv4_mapped_loopback() -> None:
+    assert _public_ip("::ffff:127.0.0.1") is None
+
+
+async def test_non_object_json_raises_unavailable() -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[])
+
+    verifier = CaptchaVerifier(transport=httpx.MockTransport(handler))
+    with pytest.raises(CaptchaUnavailableError):
+        await verifier.verify(_turnstile_config(), "tok")
+
+
+def test_captcha_config_hides_secret_from_repr_and_str() -> None:
+    secret = "ultra-secret-captcha-key-999"
+    config = _turnstile_config(secret_key=secret)
+    assert secret not in repr(config)
+    assert secret not in str(config)
 
 
 @pytest.mark.parametrize("failure_mode", ["http_500", "timeout", "bad_json"])

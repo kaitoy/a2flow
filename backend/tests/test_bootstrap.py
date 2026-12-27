@@ -954,6 +954,32 @@ async def test_apply_system_settings_env_overrides_applies_captcha_group(
     assert row.captcha_min_score == 0.0
 
 
+async def test_apply_system_settings_env_overrides_warns_and_skips_non_numeric_captcha_min_score(
+    settings_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("CAPTCHA_PROVIDER", "recaptcha_enterprise")
+    monkeypatch.setenv("CAPTCHA_SITE_KEY", "rc-site")
+    monkeypatch.setenv("CAPTCHA_SECRET_KEY", "never-log-non-numeric-secret")
+    monkeypatch.setenv("CAPTCHA_PROJECT_ID", "rc-project")
+    monkeypatch.setenv("CAPTCHA_MIN_SCORE", "abc")
+    monkeypatch.setenv("MAX_TENANTS", "17")
+
+    with caplog.at_level(logging.WARNING, logger=_BOOTSTRAP_LOGGER):
+        await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.captcha_provider == "none"
+    assert row.captcha_site_key is None
+    assert row.captcha_secret_key is None
+    assert row.captcha_min_score == 0.5
+    assert row.max_tenants == 17
+    assert "CAPTCHA_*" in caplog.text
+    assert "captcha_min_score" in caplog.text
+    assert "never-log-non-numeric-secret" not in caplog.text
+
+
 async def test_rotate_master_key_reencrypts_captcha_secret_key(
     engine: AsyncEngine,
 ) -> None:
