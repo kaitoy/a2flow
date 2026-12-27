@@ -16,7 +16,8 @@ import { filterList } from "./support/list.ts";
  *   a password set by an admin).
  * - website/docs/getting-started/sign-up.md — the sign-up form, its rules,
  *   the confirmation link and the tenant it creates.
- * - website/docs/guides/system-settings.md — "The privacy policy".
+ * - website/docs/guides/system-settings.md — "The privacy policy" and
+ *   "Sign-up CAPTCHA".
  */
 
 /** Submits the sign-in form without waiting for it to succeed. */
@@ -367,5 +368,64 @@ test("a privacy policy URL adds a link to the sign-in and sign-up pages", async 
     expect(refused.status).toBe(422);
   } finally {
     await root.call("PATCH", "/system-settings", { privacyPolicyUrl: null });
+  }
+});
+
+test("sign-up CAPTCHA can be configured, blocks sign-up without a token, and clears", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const root = await Api.root();
+  await root.signIn(browser);
+  try {
+    await app.open("/system-settings");
+    await screen.getByTestId("system-settings-captcha-provider").click();
+    await screen.getByTestId("system-settings-captcha-provider-option-turnstile").click();
+    await screen.getByTestId("system-settings-captcha-site-key").fill("e2e-turnstile-site-key");
+    await screen.getByTestId("system-settings-captcha-secret-key").fill("e2e-turnstile-secret-key");
+    await screen.getByTestId("system-settings-save").click();
+    await expect(toast(screen, /system settings updated/i)).toBeVisible({ timeout: 15_000 });
+
+    // Reload and confirm the site key persists while the secret key stays write-only.
+    await app.open("/system-settings");
+    await expect(screen.getByTestId("system-settings-captcha-site-key")).toHaveValue(
+      "e2e-turnstile-site-key",
+      { timeout: 15_000 }
+    );
+    const secretInput = screen.getByTestId("system-settings-captcha-secret-key");
+    await expect(secretInput).toHaveValue("");
+    await expect(secretInput).toHaveAttribute("placeholder", "Saved — leave empty to keep it");
+
+    // Calling sign-up without a CAPTCHA token is refused while CAPTCHA is enabled.
+    const blocked = await fetch(`${BASE_URL}/api/v1/auth/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: `${uniq("captcha")}@example.com`,
+        username: uniq("e2e-cap"),
+        firstName: "E2E",
+        lastName: "Captcha",
+        password: USER_PASSWORD,
+      }),
+    });
+    expect(blocked.status).toBe(422);
+    const payload = (await blocked.json()) as { error?: { code?: string } };
+    expect(payload.error?.code).toBe("CAPTCHA_FAILED");
+
+    await screen.getByTestId("system-settings-captcha-clear").click();
+    await screen.getByTestId("confirm-dialog-confirm").click();
+    await expect(toast(screen, /captcha settings cleared/i)).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByTestId("system-settings-captcha-provider")).toHaveText("None");
+    await expect(screen.getByTestId("system-settings-captcha-site-key")).toHaveCount(0);
+  } finally {
+    await root.call("PATCH", "/system-settings", {
+      captchaProvider: "none",
+      captchaSiteKey: null,
+      captchaSecretKey: null,
+      captchaProjectId: null,
+      captchaRecaptchaMode: "checkbox",
+      captchaMinScore: 0.5,
+    });
   }
 });

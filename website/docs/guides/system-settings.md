@@ -75,6 +75,23 @@ The LLM is the model every agent runs on, and the key it is reached with. What i
 
 A change reaches a run the next time its agent answers; nothing needs a restart. Like the mail settings, both fields can also be set from the server's environment, which is re-applied on every startup and overwrites what was typed here — see [LLM](../operations/configuration.md#llm). Setting up a provider is covered in [LLM configuration](../getting-started/llm-configuration.md).
 
+## Sign-up CAPTCHA {#captcha}
+
+A Super Admin can require visitors to complete a CAPTCHA before creating an account through [sign-up](../getting-started/sign-up.md). A fresh install starts with **CAPTCHA Provider** set to **None** (disabled).
+
+| Field | Purpose |
+|---|---|
+| **CAPTCHA Provider** | Choose **None**, **Cloudflare Turnstile**, **hCaptcha**, or **Google Cloud reCAPTCHA Enterprise**. |
+| **Site Key** | Public key rendered in the sign-up page widget. Required when a provider is selected. |
+| **Secret Key** / **API Key** | Shown as **Secret Key** for **Cloudflare Turnstile** and **hCaptcha**, and as **API Key** (a Google Cloud API key with reCAPTCHA Enterprise permission) for **Google Cloud reCAPTCHA Enterprise**. It is **write-only**, like the SMTP password: once stored the field shows blank with a "Saved — leave empty to keep it" placeholder, and saving with it left empty keeps the stored key. |
+| **Google Cloud Project ID** | Shown only for **Google Cloud reCAPTCHA Enterprise**. The Google Cloud project ID that owns the site key (required). |
+| **Key Type** | Shown only for **Google Cloud reCAPTCHA Enterprise**. Choose **Checkbox** (visitors complete an interactive checkbox challenge) or **Score-based** (requests are scored silently from 0.0 to 1.0). |
+| **Minimum Score** | Shown only for **Google Cloud reCAPTCHA Enterprise** when **Key Type** is **Score-based**. Score from 0 to 1 required to pass verification (default 0.5). |
+
+- Switching directly from one active provider to another requires entering a new **Secret Key** or **API Key**, so the previous provider's credential is not reused.
+- **Clear CAPTCHA settings** asks for confirmation, resets **CAPTCHA Provider** to **None**, clears the stored **Site Key**, **Secret Key** / **API Key**, and **Google Cloud Project ID**, and resets **Key Type** to **Checkbox** and **Minimum Score** to 0.5.
+- Like the mail and LLM settings, every field here can also be set from the server's environment, which is re-applied on every startup and overwrites what was typed here — see [CAPTCHA](../operations/configuration.md#captcha).
+
 ## Checking the configuration
 
 **Send test email** delivers a fixed test message using the *saved* settings, so a misconfiguration surfaces immediately rather than the next time a workflow raises a notification.

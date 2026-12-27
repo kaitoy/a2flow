@@ -75,6 +75,23 @@ LLM은 모든 에이전트가 실행되는 모델과 그 모델에 접속하는 
 
 변경 사항은 에이전트가 다음에 응답할 때부터 실행에 반영되며 재시작은 필요 없습니다. 알림 이메일 설정과 마찬가지로 두 필드 모두 서버 환경에서 설정할 수도 있으며, 환경의 값은 시작할 때마다 다시 적용되어 여기에 입력한 값을 덮어씁니다. [LLM](../operations/configuration.md#llm)을 참조하세요. 제공자 설정 방법은 [LLM 설정](../getting-started/llm-configuration.md)에서 설명합니다.
 
+## 가입 CAPTCHA {#captcha}
+
+슈퍼 관리자는 방문자가 [가입](../getting-started/sign-up.md)으로 계정을 만들기 전에 CAPTCHA를 완료하도록 요구할 수 있습니다. 새로 설치한 직후에는 **CAPTCHA 제공업체**가 **없음**(비활성화)으로 설정되어 있습니다.
+
+| 필드 | 용도 |
+|---|---|
+| **CAPTCHA 제공업체** | **없음**, **Cloudflare Turnstile**, **hCaptcha**, **Google Cloud reCAPTCHA Enterprise** 중에서 선택합니다. |
+| **사이트 키** | 가입 화면 위젯에 표시되는 공개 키입니다. 제공업체를 선택하면 필수입니다. |
+| **시크릿 키** / **API 키** | **Cloudflare Turnstile**과 **hCaptcha**에서는 **시크릿 키**로, **Google Cloud reCAPTCHA Enterprise**에서는 **API 키**(reCAPTCHA Enterprise 권한이 있는 Google Cloud API 키)로 표시됩니다. SMTP 비밀번호와 마찬가지로 **쓰기 전용**입니다. 저장되면 필드는 비어 있고 "저장됨 — 유지하려면 비워 두세요"라는 자리 표시자가 나타나며, 비워 둔 채 저장하면 저장된 키가 유지됩니다. |
+| **Google Cloud 프로젝트 ID** | **Google Cloud reCAPTCHA Enterprise**를 선택했을 때만 표시됩니다. 사이트 키를 소유한 Google Cloud 프로젝트 ID입니다(필수). |
+| **키 유형** | **Google Cloud reCAPTCHA Enterprise**를 선택했을 때만 표시됩니다. **체크박스**(방문자가 대화형 체크박스 인증을 완료) 또는 **점수 기반**(요청을 0.0에서 1.0 사이의 점수로 조용히 평가)을 선택합니다. |
+| **최소 점수** | **Google Cloud reCAPTCHA Enterprise**에서 **키 유형**이 **점수 기반**일 때만 표시됩니다. 검증을 통과하는 데 필요한 0~1 사이의 점수입니다(기본값: 0.5). |
+
+- 활성 제공업체에서 다른 제공업체로 바로 바꿀 때는 이전 제공업체의 자격 증명을 다시 쓰지 않도록 새 **시크릿 키** 또는 **API 키**를 입력해야 합니다.
+- **CAPTCHA 설정 지우기**는 확인을 거친 뒤 **CAPTCHA 제공업체**를 **없음**으로 되돌리고, 저장된 **사이트 키**, **시크릿 키** / **API 키**, **Google Cloud 프로젝트 ID**를 지우며, **키 유형**을 **체크박스**로, **최소 점수**를 0.5로 초기화합니다.
+- 메일 및 LLM 설정과 마찬가지로 이 섹션의 모든 필드도 서버 환경에서 설정할 수 있으며, 환경의 값은 시작할 때마다 다시 적용되어 여기에 입력한 값을 덮어씁니다. [CAPTCHA](../operations/configuration.md#captcha)를 참조하세요.
+
 ## 구성 확인 {#checking-the-configuration}
 
 **테스트 이메일 보내기**는 *저장된* 설정을 사용해 고정된 테스트 메시지를 전송하므로, 구성 오류가 다음에 워크플로가 알림을 발생시킬 때가 아니라 즉시 드러납니다.

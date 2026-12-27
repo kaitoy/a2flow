@@ -21,7 +21,7 @@ sequenceDiagram
 ```
 
 1. Ouvrez A2Flow à son adresse principale, et non à l'adresse propre d'un tenant, puis choisissez **Créer un compte** sous le formulaire de connexion.
-2. Renseignez **E-mail**, **Nom d'utilisateur**, **Prénom**, **Nom** et **Mot de passe**, puis choisissez **Créer le compte**. L'écran **Consultez vos e-mails** s'affiche. Rien n'a encore été créé.
+2. Renseignez **E-mail**, **Nom d'utilisateur**, **Prénom**, **Nom** et **Mot de passe**, validez le CAPTCHA si le déploiement l'exige (voir [CAPTCHA d'inscription](../guides/system-settings.md#captcha)), puis choisissez **Créer le compte**. L'écran **Consultez vos e-mails** s'affiche. Rien n'a encore été créé.
 3. Ouvrez le lien de l'e-mail envoyé par A2Flow. L'écran **Terminer l'inscription** s'ouvre ; choisissez le bouton **Terminer l'inscription**.
 4. L'écran **Bienvenue dans A2Flow** affiche votre nouveau **Tenant** et votre **Nom d'utilisateur**. Notez le tenant : il vous servira pour vous reconnecter.
 5. Choisissez **Continuer**. Vous êtes connecté en tant qu'**Administrateur** du tenant.

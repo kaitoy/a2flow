@@ -67,6 +67,23 @@ El registro envía a cada visitante un enlace de confirmación, así que tambié
 
 Así, cualquiera que llegue al despliegue y reciba correo puede crear tenants. Una dirección recibe como máximo un correo de confirmación por minuto, lo que impide usar el formulario para inundar el buzón de otra persona, pero el único otro límite es el **Número máximo de Tenants** de los [ajustes del sistema](../guides/system-settings.md#tenant-limit). Está vacío por defecto, lo que significa que no hay límite, así que fija uno antes de activar el registro donde un número ilimitado de tenants sería un problema.
 
+### CAPTCHA {#captcha}
+
+Estas variables configuran los mismos campos del CAPTCHA de registro que se editan en [Configuración del sistema](../guides/system-settings.md#captcha).
+
+| Variable | Valor predeterminado | Qué hace |
+|---|---|---|
+| `CAPTCHA_PROVIDER` | `none` | Proveedor opcional de CAPTCHA para el registro: `none`, `turnstile`, `hcaptcha` o `recaptcha_enterprise`. Se aplica en cada arranque, sobrescribiendo lo guardado en la pantalla; déjala sin definir o vacía para gestionarlo en la pantalla |
+| `CAPTCHA_SITE_KEY` | — | Clave del sitio pública que se muestra en el widget de la página de registro |
+| `CAPTCHA_SECRET_KEY` | — | Clave secreta del proveedor, o clave de API de Google Cloud para `recaptcha_enterprise`. Se guarda cifrada, nunca se registra y ninguna respuesta de la API la devuelve |
+| `CAPTCHA_PROJECT_ID` | — | ID de proyecto de Google Cloud propietario de la clave del sitio. Obligatorio cuando `CAPTCHA_PROVIDER` es `recaptcha_enterprise` |
+| `CAPTCHA_RECAPTCHA_MODE` | `checkbox` | Tipo de clave para `recaptcha_enterprise`: `checkbox` o `score` |
+| `CAPTCHA_MIN_SCORE` | `0.5` | Puntuación mínima (`0.0` a `1.0`) necesaria para pasar la verificación cuando `CAPTCHA_RECAPTCHA_MODE` es `score` |
+
+- **Se vuelven a aplicar en cada arranque** como un solo grupo en Configuración del sistema. Una variable definida sobrescribe lo que un administrador guardó en la pantalla, así que rotar una clave consiste en cambiarla y reiniciar. Una variable sin definir o vacía deja intacto su valor almacenado.
+- **Un valor con formato incorrecto o una combinación incompleta se registra como advertencia y se omite**, dejando intacta la configuración de CAPTCHA almacenada mientras la aplicación arranca igualmente. Los valores —incluidas las claves— nunca se registran.
+- **Detrás de un proxy inverso**, añade la dirección del proxy a `FORWARDED_ALLOW_IPS` (por defecto solo se confía en `127.0.0.1`) para que A2Flow vea la dirección IP pública del visitante y pueda enviarla al proveedor de CAPTCHA para la evaluación de riesgo.
+
 ## Datos de demostración {#demo-data}
 
 Un administrador carga los [datos de demostración](../getting-started/demo-data.md) en su tenant desde **Configuración de administrador**. Estas variables rellenan sus secretos cuando se cargan en el tenant **Default**; cualquier otro tenant recibe un marcador `REPLACE_ME` en cada uno, de modo que las credenciales propias del despliegue nunca llegan a otro tenant. Todas son opcionales: una sin definir también queda como marcador, que el administrador del tenant sustituye en la página **Secretos**.

@@ -67,6 +67,23 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 
 开启后，任何能访问该部署并能收到邮件的人都可以创建租户。同一地址每分钟最多收到一封确认邮件，因此无法利用该表单轰炸他人的邮箱，但除此之外的唯一限制是[系统设置](../guides/system-settings.md#tenant-limit)中的**租户数量上限**。它默认留空，表示不限制，因此在租户数量不受限会带来问题的环境中，请先设置上限再开启注册。
 
+### CAPTCHA {#captcha}
+
+这些变量配置与[系统设置](../guides/system-settings.md#captcha)中编辑的注册 CAPTCHA 相同的字段。
+
+| 变量 | 默认值 | 作用 |
+|---|---|---|
+| `CAPTCHA_PROVIDER` | `none` | 可选的注册 CAPTCHA 提供商：`none`、`turnstile`、`hcaptcha` 或 `recaptcha_enterprise`。每次启动时应用，覆盖界面中保存的值；未设置或留空则由界面管理 |
+| `CAPTCHA_SITE_KEY` | — | 在注册页面组件中渲染的公开站点密钥 |
+| `CAPTCHA_SECRET_KEY` | — | 提供商的秘密密钥，或 `recaptcha_enterprise` 使用的 Google Cloud API 密钥。加密存储，不会写入日志，也不会出现在任何 API 响应中 |
+| `CAPTCHA_PROJECT_ID` | — | 拥有该站点密钥的 Google Cloud 项目 ID。当 `CAPTCHA_PROVIDER` 为 `recaptcha_enterprise` 时必填 |
+| `CAPTCHA_RECAPTCHA_MODE` | `checkbox` | `recaptcha_enterprise` 的密钥类型：`checkbox` 或 `score` |
+| `CAPTCHA_MIN_SCORE` | `0.5` | 当 `CAPTCHA_RECAPTCHA_MODE` 为 `score` 时，通过验证所需的最低评分（`0.0` 到 `1.0`） |
+
+- **每次启动时重新应用**，作为一组写入系统设置。已设置的变量会覆盖管理员在界面中保存的值，因此轮换密钥只需修改变量并重启。未设置或留空的变量会保留已存储的值。
+- **格式错误的值或不完整的组合会记录一条警告并被跳过**，已存储的 CAPTCHA 设置保持不变，应用仍会启动。绝不会记录值本身（包括密钥）。
+- **在反向代理之后**，请在 `FORWARDED_ALLOW_IPS` 中列出代理的地址（默认只信任 `127.0.0.1`），以便 A2Flow 获取访问者的公网 IP 地址并将其传递给 CAPTCHA 提供商进行风险评分。
+
 ## 演示数据 {#demo-data}
 
 管理员在**管理员设置**中把[演示数据](../getting-started/demo-data.md)加载到自己的租户。这些变量仅在加载到 **Default** 租户时填入演示密钥；其他租户的每个密钥中都是 `REPLACE_ME` 占位符，因此部署自己的凭据绝不会流向其他租户。所有变量都是可选的：未设置的变量同样会成为占位符，由租户管理员在**密钥**页面替换。

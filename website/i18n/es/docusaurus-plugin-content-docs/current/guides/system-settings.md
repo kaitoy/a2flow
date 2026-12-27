@@ -75,6 +75,23 @@ El LLM es el modelo con el que se ejecuta cada agente y la clave con la que se a
 
 Un cambio llega a una ejecución la próxima vez que responde su agente; no hace falta reiniciar. Igual que los ajustes de correo, ambos campos también pueden fijarse desde el entorno del servidor, que se vuelve a aplicar en cada arranque y sobrescribe lo escrito aquí (consulta [LLM](../operations/configuration.md#llm)). La configuración de un proveedor se explica en [Configuración del LLM](../getting-started/llm-configuration.md).
 
+## CAPTCHA de registro {#captcha}
+
+Un superadministrador puede exigir a los visitantes completar un CAPTCHA antes de crear una cuenta mediante el [registro](../getting-started/sign-up.md). Una instalación nueva empieza con **Proveedor de CAPTCHA** establecido en **Ninguno** (deshabilitado).
+
+| Campo | Para qué sirve |
+|---|---|
+| **Proveedor de CAPTCHA** | Elige **Ninguno**, **Cloudflare Turnstile**, **hCaptcha** o **Google Cloud reCAPTCHA Enterprise**. |
+| **Clave del sitio** | Clave pública que se muestra en el widget de la pantalla de registro. Es obligatoria cuando se selecciona un proveedor. |
+| **Clave secreta** / **Clave de API** | Aparece como **Clave secreta** para **Cloudflare Turnstile** y **hCaptcha**, y como **Clave de API** (una clave de API de Google Cloud con permiso para reCAPTCHA Enterprise) para **Google Cloud reCAPTCHA Enterprise**. Es de **solo escritura**, igual que la contraseña SMTP: una vez guardada, el campo aparece vacío con el texto de ejemplo «Guardado: déjalo vacío para conservarlo», y guardar con el campo vacío conserva la clave almacenada. |
+| **ID de proyecto de Google Cloud** | Solo aparece para **Google Cloud reCAPTCHA Enterprise**. Es el ID de proyecto de Google Cloud propietario de la clave del sitio (obligatorio). |
+| **Tipo de clave** | Solo aparece para **Google Cloud reCAPTCHA Enterprise**. Elige **Casilla de verificación** (los visitantes completan un desafío interactivo de casilla de verificación) o **Basada en puntuación** (las solicitudes se puntúan en silencio de 0.0 a 1.0). |
+| **Puntuación mínima** | Solo aparece para **Google Cloud reCAPTCHA Enterprise** cuando **Tipo de clave** es **Basada en puntuación**. Puntuación de 0 a 1 necesaria para pasar la verificación (predeterminada: 0.5). |
+
+- Al cambiar directamente de un proveedor activo a otro es necesario introducir una nueva **Clave secreta** o **Clave de API**, para no reutilizar la credencial del proveedor anterior.
+- **Borrar configuración de CAPTCHA** pide confirmación, restablece **Proveedor de CAPTCHA** a **Ninguno**, borra la **Clave del sitio**, la **Clave secreta** / **Clave de API** y el **ID de proyecto de Google Cloud** almacenados, y restablece **Tipo de clave** a **Casilla de verificación** y **Puntuación mínima** a 0.5.
+- Igual que los ajustes de correo y de LLM, todos estos campos también se pueden definir desde el entorno del servidor, que se vuelve a aplicar en cada arranque y sobrescribe lo escrito aquí; consulta [CAPTCHA](../operations/configuration.md#captcha).
+
 ## Comprobar la configuración {#checking-the-configuration}
 
 **Enviar correo de prueba** entrega un mensaje de prueba fijo con la configuración *guardada*, de modo que un error de configuración se detecta de inmediato y no la próxima vez que un flujo de trabajo genere una notificación.

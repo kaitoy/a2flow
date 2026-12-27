@@ -21,7 +21,7 @@ sequenceDiagram
 ```
 
 1. Abre A2Flow en su dirección principal, no en la dirección propia de un tenant, y elige **Crear una cuenta** debajo del formulario de inicio de sesión.
-2. Rellena **Correo electrónico**, **Nombre de usuario**, **Nombre**, **Apellidos** y **Contraseña**, y elige **Crear cuenta**. Aparece la pantalla **Revisa tu correo**. Todavía no se ha creado nada.
+2. Rellena **Correo electrónico**, **Nombre de usuario**, **Nombre**, **Apellidos** y **Contraseña**, completa el CAPTCHA si el despliegue lo exige (consulta [CAPTCHA de registro](../guides/system-settings.md#captcha)) y elige **Crear cuenta**. Aparece la pantalla **Revisa tu correo**. Todavía no se ha creado nada.
 3. Abre el enlace del correo que te ha enviado A2Flow. Se abre la pantalla **Termina el registro**; elige **Completar el registro**.
 4. La pantalla **Te damos la bienvenida a A2Flow** muestra tu nuevo **Tenant** y tu **Nombre de usuario**. Apunta el tenant: lo necesitas para volver a iniciar sesión.
 5. Elige **Continuar**. Habrás iniciado sesión como **Administrador** del tenant.

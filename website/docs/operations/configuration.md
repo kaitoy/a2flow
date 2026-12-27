@@ -67,6 +67,23 @@ Sign-up mails each visitor a confirmation link, so it also needs `APP_BASE_URL` 
 
 Anyone who can reach the deployment and receive mail can then create tenants. One address gets at most one confirmation email a minute, which keeps the form from being used to flood someone's inbox, but the only other limit is the **Maximum Number of Tenants** in [System Settings](../guides/system-settings.md#tenant-limit). It is empty by default, meaning no limit, so set one before turning sign-up on anywhere an unbounded number of tenants would be a problem.
 
+### CAPTCHA {#captcha}
+
+These variables configure the same sign-up CAPTCHA fields edited under [System Settings](../guides/system-settings.md#captcha).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CAPTCHA_PROVIDER` | `none` | Optional sign-up CAPTCHA provider: `none`, `turnstile`, `hcaptcha`, or `recaptcha_enterprise`. Applied on every startup, overwriting what was saved on the screen; leave unset or blank to manage it on the screen instead |
+| `CAPTCHA_SITE_KEY` | — | Public site key rendered in the sign-up page widget |
+| `CAPTCHA_SECRET_KEY` | — | Provider secret key, or Google Cloud API key for `recaptcha_enterprise`. Stored encrypted, never logged, and never returned by any API response |
+| `CAPTCHA_PROJECT_ID` | — | Google Cloud project ID that owns the site key. Required when `CAPTCHA_PROVIDER` is `recaptcha_enterprise` |
+| `CAPTCHA_RECAPTCHA_MODE` | `checkbox` | Key type for `recaptcha_enterprise`: `checkbox` or `score` |
+| `CAPTCHA_MIN_SCORE` | `0.5` | Minimum score (`0.0` to `1.0`) required to pass verification when `CAPTCHA_RECAPTCHA_MODE` is `score` |
+
+- **Re-applied on every startup** as one group into System Settings. A variable that is set overwrites what an admin saved on the screen, so rotating a key is a change and restart. A variable left unset or blank leaves its stored value untouched.
+- **A malformed value or incomplete combination is logged as a warning and skipped**, leaving the stored CAPTCHA settings unchanged while the app still starts. Values — including keys — are never logged.
+- **Behind a reverse proxy**, list the proxy's address in `FORWARDED_ALLOW_IPS` (by default only `127.0.0.1` is trusted) so A2Flow sees the visitor's public IP address and can pass it to the CAPTCHA provider for risk scoring.
+
 ## Demo data {#demo-data}
 
 An admin loads the [demo data](../getting-started/demo-data.md) into their tenant from **Admin Settings**. These variables fill in its secrets when it is loaded into the **Default** tenant; every other tenant gets a `REPLACE_ME` placeholder in each, so the deployment's own credentials never reach another tenant. All are optional: an unset one is a placeholder too, which the tenant's admin replaces on the **Secrets** page.

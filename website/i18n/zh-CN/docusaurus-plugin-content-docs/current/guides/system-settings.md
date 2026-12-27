@@ -75,6 +75,23 @@ LLM 是每个代理所运行的模型，以及访问它所用的密钥。这里�
 
 更改会在代理下一次回复时对运行生效，无需重启。与邮件设置一样，这两个字段也可以通过服务器环境设置，环境中的值会在每次启动时重新应用并覆盖这里输入的值，详见 [LLM](../operations/configuration.md#llm)。提供商的设置方法见 [LLM 配置](../getting-started/llm-configuration.md)。
 
+## 注册 CAPTCHA {#captcha}
+
+超级管理员可以要求访问者在通过[注册](../getting-started/sign-up.md)创建账户前完成 CAPTCHA 验证。全新安装时，**CAPTCHA 提供商** 默认为 **无**（已停用）。
+
+| 字段 | 用途 |
+|---|---|
+| **CAPTCHA 提供商** | 选择 **无**、**Cloudflare Turnstile**、**hCaptcha** 或 **Google Cloud reCAPTCHA Enterprise**。 |
+| **站点密钥** | 在注册页面组件中渲染的公钥。选择提供商后必填。 |
+| **秘密密钥** / **API 密钥** | 对于 **Cloudflare Turnstile** 和 **hCaptcha** 显示为 **秘密密钥**；对于 **Google Cloud reCAPTCHA Enterprise** 显示为 **API 密钥**（具有 reCAPTCHA Enterprise 权限的 Google Cloud API 密钥）。与 SMTP 密码一样是**只写**的：保存后该字段显示为空白，并带有“已保存 — 留空则保留”占位提示，留空保存会保留已存储的密钥。 |
+| **Google Cloud 项目 ID** | 仅在选择 **Google Cloud reCAPTCHA Enterprise** 时显示。拥有该站点密钥的 Google Cloud 项目 ID（必填）。 |
+| **密钥类型** | 仅在选择 **Google Cloud reCAPTCHA Enterprise** 时显示。选择 **复选框**（访问者完成交互式复选框验证）或 **基于评分**（系统在后台静默为请求评分，范围为 0.0 到 1.0）。 |
+| **最低评分** | 仅在选择 **Google Cloud reCAPTCHA Enterprise** 且 **密钥类型** 为 **基于评分** 时显示。通过验证所需的 0 到 1 之间的评分（默认 0.5）。 |
+
+- 从一个已启用的提供商直接切换到另一个时，必须输入新的 **秘密密钥** 或 **API 密钥**，以免沿用上一个提供商的凭据。
+- **清除 CAPTCHA 设置** 会在确认后将 **CAPTCHA 提供商** 重置为 **无**，清除已保存的 **站点密钥**、**秘密密钥** / **API 密钥** 和 **Google Cloud 项目 ID**，并将 **密钥类型** 重置为 **复选框**、**最低评分** 重置为 0.5。
+- 与邮件和 LLM 设置一样，这里的每个字段也可以通过服务器环境设置，环境中的值会在每次启动时重新应用并覆盖此处输入的值，详见 [CAPTCHA](../operations/configuration.md#captcha)。
+
 ## 检查配置 {#checking-the-configuration}
 
 **发送测试邮件**会使用*已保存*的设置发送一封固定的测试邮件，这样配置错误会立即暴露，而不是等到下次工作流发出通知时才发现。

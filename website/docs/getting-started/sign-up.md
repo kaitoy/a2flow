@@ -21,7 +21,7 @@ sequenceDiagram
 ```
 
 1. Open A2Flow at its main address, not at a tenant's own address, and choose **Create an account** under the sign-in form.
-2. Fill in **Email**, **Username**, **First Name**, **Last Name** and **Password**, then choose **Create account**. The **Check your email** screen appears. Nothing has been created yet.
+2. Fill in **Email**, **Username**, **First Name**, **Last Name** and **Password**, complete the CAPTCHA if the deployment requires one (see [Sign-up CAPTCHA](../guides/system-settings.md#captcha)), then choose **Create account**. The **Check your email** screen appears. Nothing has been created yet.
 3. Open the link in the email A2Flow sent you. The **Finish signing up** screen opens; choose **Complete sign-up**.
 4. The **Welcome to A2Flow** screen shows your new **Tenant** and your **Username**. Write the tenant down: you need it to sign in again.
 5. Choose **Continue**. You are signed in as the tenant's **Admin**.

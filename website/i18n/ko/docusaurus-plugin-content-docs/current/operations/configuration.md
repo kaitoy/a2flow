@@ -67,6 +67,23 @@ DB_URL=postgresql://user:password@localhost:5432/a2flow
 
 켜면 배포에 접근하고 이메일을 받을 수 있는 누구나 테넌트를 만들 수 있습니다. 한 주소로 보내는 확인 이메일은 1분에 1통까지라서 양식으로 다른 사람의 메일함을 넘치게 할 수는 없지만, 그 밖의 제한은 [시스템 설정](../guides/system-settings.md#tenant-limit)의 **최대 테넌트 수**뿐입니다. 기본값은 비어 있으며 제한이 없다는 뜻이므로, 테넌트가 무제한으로 늘어나면 곤란한 환경에서는 가입을 켜기 전에 한도를 설정하세요.
 
+### CAPTCHA {#captcha}
+
+이 변수들은 [시스템 설정](../guides/system-settings.md#captcha)에서 편집하는 가입 CAPTCHA 필드와 같은 항목을 설정합니다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `CAPTCHA_PROVIDER` | `none` | 선택 사항인 가입 CAPTCHA 제공업체: `none`, `turnstile`, `hcaptcha`, `recaptcha_enterprise`. 시작할 때마다 적용되어 화면에 저장된 값을 덮어씁니다. 화면에서 관리하려면 설정하지 않거나 비워 둡니다 |
+| `CAPTCHA_SITE_KEY` | — | 가입 화면 위젯에 표시되는 공개 사이트 키 |
+| `CAPTCHA_SECRET_KEY` | — | 제공업체 시크릿 키, 또는 `recaptcha_enterprise`용 Google Cloud API 키. 암호화해 저장되며 로그에 남지 않고 어떤 API 응답에도 반환되지 않습니다 |
+| `CAPTCHA_PROJECT_ID` | — | 사이트 키를 소유한 Google Cloud 프로젝트 ID. `CAPTCHA_PROVIDER`가 `recaptcha_enterprise`일 때 필수입니다 |
+| `CAPTCHA_RECAPTCHA_MODE` | `checkbox` | `recaptcha_enterprise`의 키 유형: `checkbox` 또는 `score` |
+| `CAPTCHA_MIN_SCORE` | `0.5` | `CAPTCHA_RECAPTCHA_MODE`가 `score`일 때 검증을 통과하는 데 필요한 최소 점수(`0.0`~`1.0`) |
+
+- **시작할 때마다 다시 적용됩니다.** 하나의 그룹으로 시스템 설정에 기록됩니다. 설정된 변수는 관리자가 화면에서 저장한 값을 덮어쓰므로, 키를 교체하려면 변수를 바꾸고 다시 시작하면 됩니다. 설정하지 않았거나 비어 있는 변수는 저장된 값을 그대로 둡니다.
+- **형식이 잘못된 값이나 불완전한 조합은 경고로 기록하고 건너뜁니다.** 저장된 CAPTCHA 설정은 그대로 두고 앱은 계속 시작됩니다. 키를 포함한 값은 로그에 남지 않습니다.
+- **리버스 프록시 뒤에서는** 프록시 주소를 `FORWARDED_ALLOW_IPS`에 적어 두세요(기본값으로는 `127.0.0.1`만 신뢰합니다). 그러면 A2Flow가 방문자의 공인 IP 주소를 확인해 위험 점수 평가를 위해 CAPTCHA 제공업체에 전달할 수 있습니다.
+
 ## 데모 데이터 {#demo-data}
 
 관리자는 **관리자 설정**에서 자신의 테넌트에 [데모 데이터](../getting-started/demo-data.md)를 로드합니다. 이 변수들의 값은 **Default** 테넌트에 로드할 때만 데모 시크릿에 들어갑니다. 다른 테넌트에서는 모든 시크릿에 `REPLACE_ME` 자리표시자가 들어가므로, 배포 자체의 자격 증명이 다른 테넌트로 넘어가지 않습니다. 모두 선택 사항이며, 설정하지 않은 값도 자리표시자가 되어 테넌트 관리자가 **시크릿** 페이지에서 바꿉니다.
