@@ -945,6 +945,14 @@ async def test_apply_system_settings_env_overrides_applies_captcha_group(
     assert "captcha_min_score" in caplog.text
     assert "never-log-this-captcha-secret" not in caplog.text
 
+    # Zero is a valid lower bound and must be applied, not treated as unset.
+    monkeypatch.setenv("CAPTCHA_SECRET_KEY", "")
+    monkeypatch.setenv("CAPTCHA_MIN_SCORE", "0.0")
+    await _boot(settings_engine)
+
+    row = await _settings_row(settings_engine)
+    assert row.captcha_min_score == 0.0
+
 
 async def test_rotate_master_key_reencrypts_captcha_secret_key(
     engine: AsyncEngine,

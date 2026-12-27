@@ -765,6 +765,18 @@ async def test_switching_active_captcha_providers_requires_fresh_keys(
         code="INVALID_SYSTEM_SETTINGS",
         status=422,
     )
+    assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "hcaptcha",
+                "captchaSiteKey": "new-site",
+                "captchaSecretKey": "",
+            },
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
 
     switched = assert_ok(
         await settings_client.patch(
@@ -807,6 +819,106 @@ async def test_resolve_captcha_fails_closed_on_decryption_error(
         stored = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
         assert stored is not None
         stored.captcha_secret_key = "not-valid-fernet-ciphertext"
+        session.add(stored)
+        await session.commit()
+
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        with pytest.raises(CaptchaUnavailableError):
+            await service.resolve_captcha()
+        break
+
+
+async def test_captcha_min_score_zero_is_preserved_on_patch(
+    settings_client: AsyncClient,
+) -> None:
+    body = assert_ok(await settings_client.patch(_PATH, json={"captchaMinScore": 0.0}))
+    assert body["captchaMinScore"] == 0.0
+
+    kept = assert_ok(await settings_client.patch(_PATH, json={"captchaMinScore": None}))
+    assert kept["captchaMinScore"] == 0.0
+
+
+async def test_resolve_captcha_returns_decrypted_config_and_none_when_disabled(
+    settings_client: AsyncClient,
+) -> None:
+    from dependencies.singletons import get_secret_cipher
+    from infrastructure.captcha import CaptchaConfig, CaptchaProvider, RecaptchaMode
+    from infrastructure.database import get_session
+    from main import app
+    from repositories.system_settings import SqlSystemSettingsRepository
+    from services.system_settings import SystemSettingsService
+
+    session_factory = app.dependency_overrides[get_session]
+    async for session in session_factory():
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        assert await service.resolve_captcha() is None
+        break
+
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "recaptcha_enterprise",
+                "captchaSiteKey": "rc-site",
+                "captchaSecretKey": "rc-secret",
+                "captchaProjectId": "gcp-project-1",
+                "captchaRecaptchaMode": "score",
+                "captchaMinScore": 0.7,
+            },
+        )
+    )
+    async for session in session_factory():
+        service = SystemSettingsService(
+            SqlSystemSettingsRepository(session), get_secret_cipher()
+        )
+        assert await service.resolve_captcha() == CaptchaConfig(
+            provider=CaptchaProvider.recaptcha_enterprise,
+            site_key="rc-site",
+            secret_key="rc-secret",
+            project_id="gcp-project-1",
+            recaptcha_mode=RecaptchaMode.score,
+            min_score=0.7,
+        )
+        break
+
+
+@pytest.mark.parametrize(
+    ("provider", "site_key", "secret_key", "project_id"),
+    [
+        ("turnstile", None, "encrypted-secret", None),
+        ("turnstile", "ts-site", None, None),
+        ("recaptcha_enterprise", "rc-site", "encrypted-secret", None),
+    ],
+)
+async def test_resolve_captcha_fails_closed_when_required_fields_missing(
+    settings_client: AsyncClient,
+    provider: str,
+    site_key: str | None,
+    secret_key: str | None,
+    project_id: str | None,
+) -> None:
+    from dependencies.singletons import get_secret_cipher
+    from infrastructure.captcha import CaptchaProvider
+    from infrastructure.database import get_session
+    from main import app
+    from repositories.exceptions import CaptchaUnavailableError
+    from repositories.system_settings import SqlSystemSettingsRepository
+    from services.system_settings import SystemSettingsService
+
+    session_factory = app.dependency_overrides[get_session]
+    async for session in session_factory():
+        stored = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+        assert stored is not None
+        stored.captcha_provider = CaptchaProvider(provider)
+        stored.captcha_site_key = site_key
+        stored.captcha_secret_key = (
+            get_secret_cipher().encrypt(secret_key) if secret_key else None
+        )
+        stored.captcha_project_id = project_id
         session.add(stored)
         await session.commit()
 
@@ -901,3 +1013,29 @@ async def test_public_captcha_returns_config_only_when_enabled_and_complete(
             recaptcha_mode=RecaptchaMode.score,
         )
         break
+
+    # Incomplete enabled rows return None.
+    for provider, site_key, secret_key, project_id in (
+        ("turnstile", None, "ts-secret", None),
+        ("turnstile", "ts-site", None, None),
+        ("recaptcha_enterprise", "rc-site", "rc-secret", None),
+    ):
+        async for session in session_factory():
+            from infrastructure.captcha import CaptchaProvider
+
+            stored = await session.get(SystemSettings, SYSTEM_SETTINGS_ID)
+            assert stored is not None
+            stored.captcha_provider = CaptchaProvider(provider)
+            stored.captcha_site_key = site_key
+            stored.captcha_secret_key = (
+                get_secret_cipher().encrypt(secret_key) if secret_key else None
+            )
+            stored.captcha_project_id = project_id
+            session.add(stored)
+            await session.commit()
+
+            service = SystemSettingsService(
+                SqlSystemSettingsRepository(session), get_secret_cipher()
+            )
+            assert await service.public_captcha() is None
+            break
