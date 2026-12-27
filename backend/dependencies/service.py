@@ -103,6 +103,7 @@ from .repository import (
 )
 from .singletons import (
     AgentRegistryDep,
+    CaptchaVerifierDep,
     EmailSenderDep,
     OidcClientDep,
     SecretCipherDep,
@@ -339,9 +340,10 @@ def get_signup_service(
     auth: AuthServiceDep,
     system_settings: SystemSettingsServiceDep,
     sender: EmailSenderDep,
+    captcha_verifier: CaptchaVerifierDep,
 ) -> SignupService:
     """Create a SignupService writing through the request's database session."""
-    return SignupService(db, auth, system_settings, sender)
+    return SignupService(db, auth, system_settings, sender, captcha_verifier)
 
 
 SignupServiceDep = Annotated[SignupService, Depends(get_signup_service)]

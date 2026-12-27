@@ -36,7 +36,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, delete, select
@@ -44,6 +44,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
 from infrastructure.auth_tokens import generate_token, hash_token
+from infrastructure.captcha import CaptchaVerifier
 from infrastructure.email_sender import SmtpConfig, SmtpEmailSender
 from infrastructure.password import hash_password
 from models.agent_skill import builtin_skill_row
@@ -53,6 +54,7 @@ from models.pending_signup import PendingSignup
 from models.tenant import Tenant
 from models.user import SYSTEM_USER_ID, Role, User
 from repositories.exceptions import (
+    CaptchaFailedError,
     ForbiddenError,
     InvalidSignupLinkError,
     TenantLimitReachedError,
@@ -94,6 +96,7 @@ class SignupRequest(BaseModel):
     first_name: PersonName
     last_name: PersonName
     password: Password
+    captcha_token: str | None = Field(default=None, max_length=16384)
 
 
 class SignupCompletion(BaseModel):
@@ -129,6 +132,7 @@ class SignupService:
         auth: AuthService,
         system_settings: SystemSettingsService,
         sender: SmtpEmailSender,
+        captcha_verifier: CaptchaVerifier,
     ) -> None:
         """Initialize the service.
 
@@ -136,14 +140,15 @@ class SignupService:
             session: The request's database session, written to directly so
                 each step commits as one transaction.
             auth: Mints the new admin's login session.
-            system_settings: Resolves the SMTP relay the confirmation is
-                sent through.
+            system_settings: Resolves the SMTP relay and CAPTCHA configuration.
             sender: Sends the confirmation email.
+            captcha_verifier: Verifies visitor CAPTCHA tokens when enabled.
         """
         self._session = session
         self._auth = auth
         self._system_settings = system_settings
         self._sender = sender
+        self._captcha = captcha_verifier
 
     async def _smtp(self) -> SmtpConfig | None:
         """Return the relay to mail confirmations through, or ``None`` if sign-up is off.
@@ -167,16 +172,30 @@ class SignupService:
             and not await SqlTenantRepository(self._session).at_capacity()
         )
 
-    async def request(self, data: SignupRequest) -> None:
+    async def request(
+        self,
+        data: SignupRequest,
+        *,
+        remote_ip: str | None = None,
+        user_agent: str | None = None,
+    ) -> None:
         """Store a sign-up form and mail its confirmation link.
 
         Args:
             data: The visitor's sign-up form.
+            remote_ip: Optional client IP address forwarded to the CAPTCHA
+                verifier when globally routable.
+            user_agent: Optional ``User-Agent`` header forwarded to the
+                CAPTCHA verifier.
 
         Raises:
             ForbiddenError: If sign-up is not available (see :meth:`available`).
             TenantLimitReachedError: If the tenant limit is already reached, so
                 a link mailed now could not be used.
+            CaptchaFailedError: If CAPTCHA is enabled and the token is missing,
+                blank, or rejected by the provider.
+            CaptchaUnavailableError: If CAPTCHA is enabled and the provider or
+                stored CAPTCHA secret cannot be used.
             TooManySignupRequestsError: If a confirmation went to this address
                 within :data:`RESEND_INTERVAL`.
             EmailSendError: If the relay rejected the message or could not be
@@ -187,6 +206,16 @@ class SignupService:
             raise ForbiddenError("Sign-up is disabled")
         if await SqlTenantRepository(self._session).at_capacity():
             raise TenantLimitReachedError()
+        captcha = await self._system_settings.resolve_captcha()
+        if captcha is not None:
+            if not data.captcha_token or not data.captcha_token.strip():
+                raise CaptchaFailedError()
+            await self._captcha.verify(
+                captcha,
+                data.captcha_token,
+                remote_ip=remote_ip,
+                user_agent=user_agent,
+            )
         now = datetime.now(UTC)
         # ponytail: check-then-insert, so two requests racing within a few
         # milliseconds can both pass; the throttle is against flooding, not exact.

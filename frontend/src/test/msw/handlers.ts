@@ -73,6 +73,12 @@ const SYSTEM_SETTINGS = {
   smtpFromEmail: null,
   smtpFromName: null,
   smtpPasswordSet: false,
+  captchaProvider: "none",
+  captchaSiteKey: null,
+  captchaSecretKeySet: false,
+  captchaProjectId: null,
+  captchaRecaptchaMode: "checkbox",
+  captchaMinScore: 0.5,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
   createdBy: "",
@@ -936,7 +942,7 @@ export const handlers = [
     return envelope({ ...USER_1, hasPassword: true, totpEnabled: enabled, totpEnrolled: false });
   }),
   http.get(`${BASE}/api/v1/auth/login-options`, () =>
-    envelope({ tenantName: null, sso: false, signup: false, privacyPolicyUrl: null })
+    envelope({ tenantName: null, sso: false, signup: false, captcha: null, privacyPolicyUrl: null })
   ),
 
   http.post(`${BASE}/api/v1/auth/logout`, () => envelope(null)),

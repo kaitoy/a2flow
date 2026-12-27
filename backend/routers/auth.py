@@ -49,6 +49,7 @@ from dependencies.service import (
     SsoLoginServiceDep,
     SystemSettingsServiceDep,
 )
+from infrastructure.captcha import CaptchaPublicConfig
 from models.constraints import Password, TenantSlug
 from models.response import ApiResponse
 from models.tenant import SsoProtocol
@@ -181,15 +182,18 @@ class LoginOptions(BaseModel):
     ``sso`` says the page should go straight to the tenant's identity provider.
     ``signup`` says the page may offer the sign-up page: only on the main host,
     and only while sign-up is available (``SIGNUP_ENABLED`` and ``APP_BASE_URL``
-    set, email delivery configured). ``privacy_policy_url`` is the operator's
-    privacy policy (System Settings), linked from the sign-in and sign-up pages
-    on every host; ``None`` shows no link.
+    set, email delivery configured). ``captcha`` carries the public CAPTCHA
+    widget configuration when sign-up is offered and CAPTCHA is enabled, or
+    ``None`` otherwise. ``privacy_policy_url`` is the operator's privacy policy
+    (System Settings), linked from the sign-in and sign-up pages on every host;
+    ``None`` shows no link.
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
     tenant_name: str | None = None
     sso: bool = False
     signup: bool = False
+    captcha: CaptchaPublicConfig | None = None
     privacy_policy_url: str | None = None
 
 
@@ -426,16 +430,25 @@ async def login_totp(
 
 @router.post("/signup", response_model=ApiResponse[None])
 async def signup(
-    body: SignupRequest, service: SignupServiceDep, meta: ApiMetaDep
+    body: SignupRequest,
+    request: Request,
+    service: SignupServiceDep,
+    meta: ApiMetaDep,
 ) -> ApiResponse[None]:
     """Mail a confirmation link for a sign-up form; nothing is created yet.
 
     Unguarded, like ``/login``. Raises ``ForbiddenError`` (HTTP 403) while
-    sign-up is unavailable, ``TooManySignupRequestsError`` (HTTP 429) when a
-    confirmation just went to the same address, and ``EmailSendError``
-    (HTTP 502) when the relay fails.
+    sign-up is unavailable, ``CaptchaFailedError`` (HTTP 422) when CAPTCHA
+    verification fails, ``TooManySignupRequestsError`` (HTTP 429) when a
+    confirmation just went to the same address, and ``EmailSendError`` or
+    ``CaptchaUnavailableError`` (HTTP 502) when the mail relay or CAPTCHA
+    provider fails.
     """
-    await service.request(body)
+    await service.request(
+        body,
+        remote_ip=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
     return ApiResponse(meta=meta, data=None)
 
 
@@ -678,12 +691,14 @@ async def login_options(
     tenant_name = get_settings().tenant_from_host(host)
     sso = tenant_name is not None and await service.sso_enabled(tenant_name)
     signup = tenant_name is None and await signup_service.available()
+    captcha = await system_settings.public_captcha() if signup else None
     return ApiResponse(
         meta=meta,
         data=LoginOptions(
             tenant_name=tenant_name,
             sso=sso,
             signup=signup,
+            captcha=captcha,
             privacy_policy_url=await system_settings.privacy_policy_url(),
         ),
     )
