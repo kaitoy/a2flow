@@ -877,6 +877,8 @@ export const fr = {
     "Le LLM de ce tenant n'est pas encore configuré. Demandez à un administrateur de saisir un modèle et une clé d'API dans Paramètres administrateur.",
   "errors.SKILL_NOT_READY": "La compétence n'a pas encore de révision publiée.",
   "errors.SUMMARIZATION_FAILED": "Impossible de générer le résumé.",
+  "errors.INVALID_EMAIL_VERIFICATION_LINK":
+    "Ce lien de vérification est invalide ou a expiré. Demandez à un administrateur d'en envoyer un nouveau.",
   "errors.INVALID_SIGNUP_LINK":
     "Ce lien d'inscription est invalide ou a expiré. Inscrivez-vous à nouveau.",
   "errors.CAPTCHA_FAILED":
@@ -1421,6 +1423,19 @@ export const fr = {
     "La désactiver supprime aussi l'application d'authentification enregistrée : l'utilisateur en enregistrera une à nouveau quand elle sera réactivée.",
   "users.userCreated": "Utilisateur créé",
   "users.userUpdated": "Utilisateur mis à jour",
+  "users.userCreatedVerificationSent": "Utilisateur créé. L'e-mail de vérification est en route.",
+  "users.userUpdatedVerificationSent":
+    "Utilisateur mis à jour. L'e-mail de vérification est en route.",
+  "users.sendVerificationEmail": "Envoyer l'e-mail de vérification",
+  "users.verificationEmailSent": "L'e-mail de vérification est en route",
+  "verifyEmail.title": "Vérifiez votre adresse e-mail",
+  "verifyEmail.message":
+    "Choisissez le bouton ci-dessous pour vérifier que cette adresse e-mail est la vôtre.",
+  "verifyEmail.submit": "Vérifier l'adresse e-mail",
+  "verifyEmail.verifying": "Vérification…",
+  "verifyEmail.doneTitle": "Adresse e-mail vérifiée",
+  "verifyEmail.doneMessage": "Votre adresse e-mail est vérifiée. Vous pouvez fermer cette page.",
+  "verifyEmail.linkIncomplete": "Ce lien est incomplet. Rouvrez le lien de votre e-mail.",
   "users.verified": "Vérifié",
   "workflowExecutions.agentSkillCommit": "Commit de la compétence d'agent",
   "workflowExecutions.agentSkillRepoPath": "Chemin du dépôt de la compétence d'agent",

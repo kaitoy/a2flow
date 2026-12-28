@@ -875,6 +875,8 @@ export const es = {
     "El LLM de este tenant aún no está configurado. Pida a un administrador que introduzca un modelo y una clave de API en Configuración de administrador.",
   "errors.SKILL_NOT_READY": "La skill aún no tiene una revisión publicada.",
   "errors.SUMMARIZATION_FAILED": "No se pudo generar el resumen.",
+  "errors.INVALID_EMAIL_VERIFICATION_LINK":
+    "Este enlace de verificación no es válido o ha caducado. Pide a un administrador que te envíe otro.",
   "errors.INVALID_SIGNUP_LINK":
     "Este enlace de registro no es válido o ha caducado. Vuelve a registrarte.",
   "errors.CAPTCHA_FAILED":
@@ -1421,6 +1423,20 @@ export const es = {
     "Al desactivarla también se elimina la aplicación de autenticación registrada, así que el usuario la registrará de nuevo cuando vuelva a estar activada.",
   "users.userCreated": "Usuario creado",
   "users.userUpdated": "Usuario actualizado",
+  "users.userCreatedVerificationSent": "Usuario creado. El correo de verificación está en camino.",
+  "users.userUpdatedVerificationSent":
+    "Usuario actualizado. El correo de verificación está en camino.",
+  "users.sendVerificationEmail": "Enviar correo de verificación",
+  "users.verificationEmailSent": "El correo de verificación está en camino",
+  "verifyEmail.title": "Verifica tu correo electrónico",
+  "verifyEmail.message":
+    "Elige el botón de abajo para verificar que esta dirección de correo es tuya.",
+  "verifyEmail.submit": "Verificar correo electrónico",
+  "verifyEmail.verifying": "Verificando…",
+  "verifyEmail.doneTitle": "Correo electrónico verificado",
+  "verifyEmail.doneMessage": "Tu correo electrónico está verificado. Puedes cerrar esta página.",
+  "verifyEmail.linkIncomplete":
+    "Este enlace está incompleto. Vuelve a abrir el enlace de tu correo.",
   "users.verified": "Verificado",
   "workflowExecutions.agentSkillCommit": "Commit de la skill de agente",
   "workflowExecutions.agentSkillRepoPath": "Ruta del repositorio de la skill de agente",

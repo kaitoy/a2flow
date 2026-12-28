@@ -117,6 +117,7 @@ import type {
   UserGroupUpdate,
   UserRead as UserReadModel,
   UserUpdate,
+  UserWriteRead as UserWriteReadModel,
   VaultAuthMethod,
   WorkflowDesignSource,
   WorkflowExecutionRead as WorkflowExecutionModel,
@@ -469,6 +470,8 @@ export type SystemSettings = WithAudit<SystemSettingsModel>;
 export type Tag = WithAudit<TagModel>;
 export type Tenant = WithAudit<TenantModel>;
 export type User = WithAudit<UserReadModel>;
+/** A user as returned by a create or update, which may have queued a verification email. */
+export type UserWriteResult = WithAudit<UserWriteReadModel>;
 export type UserGroup = WithAudit<UserGroupModel>;
 export type Workflow = WithAudit<WorkflowModel>;
 export type WorkflowExecution = WithAudit<WorkflowExecutionModel>;
@@ -735,6 +738,14 @@ export async function completeSignup(token: string): Promise<SignupResult> {
   return unwrap(
     sdk.completeSignupApiV1AuthSignupCompletePost({ body: { token } })
   ) as Promise<SignupResult>;
+}
+
+/**
+ * Mark an email address verified with the token from its verification link.
+ * Needs no session and starts none.
+ */
+export async function verifyEmail(token: string): Promise<void> {
+  await unwrap(sdk.verifyEmailApiV1AuthVerifyEmailPost({ body: { token } }));
 }
 
 /**
@@ -1418,15 +1429,22 @@ export async function getUser(id: string, options?: CallOptions): Promise<User> 
 }
 
 /** Create a new user. */
-export async function createUser(body: UserCreate): Promise<User> {
-  return unwrap(sdk.createUserApiV1UsersPost({ body: body })) as Promise<User>;
+export async function createUser(body: UserCreate): Promise<UserWriteResult> {
+  return unwrap(sdk.createUserApiV1UsersPost({ body: body })) as Promise<UserWriteResult>;
 }
 
 /** Apply a partial update to a user. A blank password leaves it unchanged. */
-export async function updateUser(id: string, body: UserUpdate): Promise<User> {
+export async function updateUser(id: string, body: UserUpdate): Promise<UserWriteResult> {
   return unwrap(
     sdk.updateUserApiV1UsersUserIdPatch({ path: { user_id: id }, body: body })
-  ) as Promise<User>;
+  ) as Promise<UserWriteResult>;
+}
+
+/** Mail a user a fresh link to verify their address with, through {@link verifyEmail}. */
+export async function sendVerificationEmail(userId: string): Promise<void> {
+  await unwrap(
+    sdk.sendVerificationEmailApiV1UsersUserIdVerificationEmailPost({ path: { user_id: userId } })
+  );
 }
 
 /** Delete a user by ID. */
