@@ -24,7 +24,7 @@ Ouvrez **Utilisateurs** dans la barre latérale d'administration pour gérer les
 | **Mot de passe** | Jamais réaffiché. En modification, le laisser vide conserve le mot de passe actuel. En définir un nouveau déconnecte l'utilisateur partout où il est connecté. Un mot de passe que vous définissez pour quelqu'un d'autre, à la création ou en modification, doit être changé par cet utilisateur à sa prochaine connexion — voir [Un mot de passe défini par un administrateur](#password-set-by-an-admin). |
 | **Compte de service** | Défini à la création uniquement. Un compte qui ne peut pas se connecter et n'agit que par des [Personal Access Tokens (PAT)](./personal-access-tokens.md#service-accounts) : il n'a donc ni **Mot de passe** ni authentification à deux facteurs. |
 | **Activé** | Décochez-le pour bloquer la connexion sans supprimer le compte. Dans la liste, un compte désactivé apparaît estompé et porte un petit badge sur son avatar : la colonne **Activé** elle-même peut donc être masquée depuis le sélecteur de colonnes. |
-| **E-mail vérifié** | Les adresses non vérifiées sont ignorées par l'[envoi des e-mails](./notifications.md#email-delivery). |
+| **E-mail vérifié** | Les adresses non vérifiées sont ignorées par l'[envoi des e-mails](./notifications.md#email-delivery). Voir [Vérification de l'adresse e-mail](#email-verification). |
 | **Rôles** | Une case à cocher par rôle : voir ci-dessous. |
 | **Groupes** | Appartenances aux groupes, modifiables depuis l'un ou l'autre côté. |
 
@@ -47,6 +47,20 @@ Les appartenances actuelles s'affichent sous forme de puces amovibles ; **Séle
 ### Agir en tant que {#impersonate}
 
 Les lignes des utilisateurs à la place desquels vous avez le droit d'agir portent une action **Agir en tant que**. Elle est masquée sur votre propre ligne, sur celle de tout Super administrateur et, sauf si vous êtes Super administrateur, sur celle de tout Administrateur. Une fois votre choix confirmé, vous arrivez sur la page de bienvenue en agissant en tant que cet utilisateur. Voir [Emprunt d'identité](../concepts/impersonation.md) pour l'ensemble des règles et la manière d'arrêter.
+
+### Vérification de l'adresse e-mail {#email-verification}
+
+Lorsque vous enregistrez un utilisateur ou modifiez son **E-mail**, A2Flow envoie un lien à cette adresse. L'adresse est vérifiée dès que l'utilisateur ouvre le lien et appuie sur **Vérifier l'adresse e-mail** ; il n'a pas besoin d'être connecté.
+
+| Situation | Ce qui se passe |
+|---|---|
+| Le lien a plus de 24 heures, ou l'adresse a changé depuis | Le lien est refusé. Appuyez sur **Envoyer l'e-mail de vérification** sur la page de détail de l'utilisateur pour en envoyer un nouveau. |
+| Vous modifiez une adresse vérifiée | **E-mail vérifié** est décoché et la nouvelle adresse reçoit un lien. |
+| Vous cochez **E-mail vérifié** vous-même | Vous vous portez garant de l'adresse et aucun lien n'est envoyé. |
+| Le compte est un compte de service ou un Super administrateur | Aucun lien n'est envoyé. Cochez **E-mail vérifié** vous-même. |
+| L'envoi d'e-mails est désactivé, ou le déploiement n'a pas d'[URL de base](../operations/configuration.md#server-settings) | Aucun lien n'est envoyé. Cochez **E-mail vérifié** vous-même. |
+
+Un utilisateur non vérifié peut tout de même se connecter ; seuls les [e-mails de notification](./notifications.md#email-delivery) ne lui sont pas envoyés. **Journaux d'audit** → **E-mails** liste chaque message et indique s'il a été envoyé.
 
 ### Supprimer un utilisateur {#deleting-a-user}
 

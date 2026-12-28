@@ -24,7 +24,7 @@ Abre **Usuarios** en la barra lateral de administración para gestionar las cuen
 | **Contraseña** | Nunca se vuelve a mostrar. Al editar, si la dejas en blanco se conserva la contraseña actual. Si estableces una nueva, se cierra la sesión del usuario en todos los lugares donde la tenga iniciada. Una contraseña que estableces para otra persona, al crear o al editar, debe cambiarla ese usuario en su próximo inicio de sesión; consulta [Una contraseña establecida por un administrador](#password-set-by-an-admin). |
 | **Cuenta de servicio** | Solo se establece al crear. Una cuenta que no puede iniciar sesión y solo actúa mediante [Personal Access Tokens (PAT)](./personal-access-tokens.md#service-accounts), así que no tiene **Contraseña** ni autenticación en dos pasos. |
 | **Habilitado** | Desmárcalo para impedir el inicio de sesión sin eliminar la cuenta. En la lista, una cuenta deshabilitada aparece atenuada y lleva una pequeña insignia en el avatar, así que la propia columna **Habilitado** se puede ocultar desde el selector de columnas. |
-| **Correo verificado** | Las direcciones sin verificar quedan excluidas de la [entrega de correo](./notifications.md#email-delivery). |
+| **Correo verificado** | Las direcciones sin verificar quedan excluidas de la [entrega de correo](./notifications.md#email-delivery). Consulta [Verificación del correo](#email-verification). |
 | **Roles** | Una casilla por rol; consulta más abajo. |
 | **Grupos** | Las pertenencias, editables desde cualquiera de los dos lados. |
 
@@ -47,6 +47,20 @@ Las pertenencias actuales se muestran como chips que se pueden quitar; **Selecci
 ### Suplantar {#impersonate}
 
 Las filas de los usuarios a los que puedes suplantar incluyen la acción **Suplantar**. Está oculta en tu propia fila, en la de cualquier Superadministrador y, salvo que seas Superadministrador, en la de cualquier Administrador. Al confirmar, llegas a la página de bienvenida actuando como ese usuario. Consulta [Suplantación](../concepts/impersonation.md) para ver las reglas completas y cómo dejar de hacerlo.
+
+### Verificación del correo {#email-verification}
+
+Cuando registras a un usuario o cambias su **Correo electrónico**, A2Flow envía un enlace a esa dirección. La dirección queda verificada cuando el usuario abre el enlace y pulsa **Verificar correo electrónico**; no hace falta que haya iniciado sesión.
+
+| Situación | Qué ocurre |
+|---|---|
+| El enlace tiene más de 24 horas o la dirección ha cambiado desde entonces | El enlace se rechaza. Pulsa **Enviar correo de verificación** en la página de detalle del usuario para enviar otro. |
+| Cambias una dirección verificada | **Correo verificado** se desmarca y la nueva dirección recibe un enlace. |
+| Marcas **Correo verificado** tú mismo | Respondes por la dirección y no se envía ningún enlace. |
+| La cuenta es una cuenta de servicio o un Superadministrador | No se envía ningún enlace. Marca **Correo verificado** tú mismo. |
+| La entrega de correo está desactivada o el despliegue no tiene [URL base](../operations/configuration.md#server-settings) | No se envía ningún enlace. Marca **Correo verificado** tú mismo. |
+
+Un usuario sin verificar puede iniciar sesión igualmente; solo deja de recibir los [correos de notificación](./notifications.md#email-delivery). **Registros de auditoría** → **Correos** muestra cada mensaje y si se envió.
 
 ### Eliminar un usuario {#deleting-a-user}
 

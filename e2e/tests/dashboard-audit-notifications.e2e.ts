@@ -69,8 +69,6 @@ test(
   async ({ app, screen, browser }) => {
     const admin = await Api.admin();
     const cast = await createCast();
-    // Unverified addresses are skipped by email delivery.
-    await admin.call("PATCH", `/users/${cast.developer.id}`, { emailVerified: true });
     const workflow = await generateWorkflow(cast);
     const email = `${cast.developer.username}@example.com`;
 

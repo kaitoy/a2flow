@@ -24,7 +24,7 @@ Open **Users** in the admin sidebar to manage accounts. The list shows one row p
 | **Password** | Never shown back. On edit, leaving it blank keeps the current password. Setting a new one signs the user out everywhere they are signed in. A password you set for someone else, on create or on edit, must be changed by that user at their next sign-in — see [A password set by an admin](#password-set-by-an-admin). |
 | **Service account** | Set on create only. An account that cannot sign in and acts only through [Personal Access Tokens (PAT)](./personal-access-tokens.md#service-accounts), so it has no **Password** and no two-factor authentication. |
 | **Enabled** | Clear it to block sign-in without deleting the account. In the list, a disabled account is shown muted and carries a small badge on its avatar, so the **Enabled** column itself can be hidden from the column picker. |
-| **Email verified** | Unverified addresses are skipped by [email delivery](./notifications.md#email-delivery). |
+| **Email verified** | Unverified addresses are skipped by [email delivery](./notifications.md#email-delivery). See [Email verification](#email-verification). |
 | **Roles** | Checkbox per role — see below. |
 | **Groups** | Memberships, editable from either side. |
 
@@ -47,6 +47,20 @@ Current memberships show as removable chips; **Select groups…** opens a paged,
 ### Impersonate
 
 Rows you are allowed to impersonate carry an **Impersonate** action. It is hidden for your own row, for any Super Admin row, and — unless you are a Super Admin — for any Admin row. Confirming takes you to the welcome page acting as that user. See [Impersonation](../concepts/impersonation.md) for the full rules and for how to stop.
+
+### Email verification
+
+When you register a user, or change a user's **Email**, A2Flow mails that address a link. The address counts as verified once the user opens the link and presses **Verify email address**; they do not have to be signed in.
+
+| Situation | What happens |
+|---|---|
+| The link is more than 24 hours old, or the address has changed since | The link is refused. Press **Send verification email** on the user's detail page to send a new one. |
+| You change a verified address | **Email verified** is cleared, and the new address gets a link. |
+| You check **Email verified** yourself | You vouch for the address, and no link is sent. |
+| The account is a service account or a Super Admin | No link is sent. Check **Email verified** yourself. |
+| Email delivery is off, or the deployment has no [base URL](../operations/configuration.md#server-settings) | No link is sent. Check **Email verified** yourself. |
+
+An unverified user can still sign in; only [notification email](./notifications.md#email-delivery) is withheld. **Audit Logs** → **Emails** lists each message and whether it was sent.
 
 ### Deleting a user
 

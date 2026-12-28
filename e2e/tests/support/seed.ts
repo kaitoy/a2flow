@@ -23,7 +23,9 @@ const INITIAL_PASSWORD = "e2e-initial-pass-123";
  *
  * A password set by an admin must be changed at the next sign-in, so this signs
  * in once with the initial password and changes it to {@link USER_PASSWORD}
- * before returning; the user's session is the one that made the change.
+ * before returning; the user's session is the one that made the change. The
+ * address is created verified, so notifications are mailed to it and no
+ * verification email lands in the mailbox first.
  *
  * @param admin - A client allowed to create users in the tenant.
  * @param options.roles - The user's own roles.
@@ -42,6 +44,7 @@ export async function createUser(
     firstName: "E2E",
     lastName: username,
     email: `${username}@example.com`,
+    emailVerified: true,
     password: INITIAL_PASSWORD,
     roles: options.roles ?? [],
     tenantId: options.tenantId ?? null,

@@ -50,7 +50,7 @@ Cuando un superadministrador ha configurado un servidor SMTP en [Configuración 
 
 El mensaje lleva el título de la notificación como asunto, su cuerpo como texto y un enlace a aquello de lo que trata: la ejecución o el flujo de trabajo. El enlace apunta a la dirección del tenant del destinatario (consulta [En la dirección de tu tenant](./single-sign-on.md#tenant-address)), donde la pantalla de inicio de sesión no pide el nombre del tenant. Al iniciar sesión allí, se abre la página a la que apunta el enlace. Esa dirección se construye a partir de la URL base del despliegue, que define un operador al desplegar (consulta [Configuración del servidor](../operations/configuration.md#server-settings)); si la URL base es una dirección IP, el enlace la usa tal cual, y si no está definida, el mensaje se envía sin enlace.
 
-Los destinatarios a los que no se puede llegar se descartan antes de contactar con ningún relé: el usuario interno del sistema, las cuentas deshabilitadas o eliminadas, las cuentas con la dirección sin verificar y las cuentas sin dirección. No existe la opción de darse de baja por usuario: la entrega de correo está activada o desactivada para toda la plataforma.
+Los destinatarios a los que no se puede llegar se descartan antes de contactar con ningún relé: el usuario interno del sistema, las cuentas deshabilitadas o eliminadas, las cuentas con la dirección sin verificar y las cuentas sin dirección. No existe la opción de darse de baja por usuario: la entrega de correo está activada o desactivada para toda la plataforma. Cada usuario verifica su dirección con [un enlace que recibe por correo](./users-and-groups.md#email-verification).
 
 ### La cola de entrega {#the-delivery-queue}
 

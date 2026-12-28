@@ -1,20 +1,26 @@
 import { test } from "@e2e-dev/web";
 import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
-import { Api, USER_PASSWORD, uniq } from "./support/api.ts";
+import { Api, BASE_URL, USER_PASSWORD, uniq } from "./support/api.ts";
 import { createGroup, createTag, createUser } from "./support/seed.ts";
 import { filterList } from "./support/list.ts";
+import { linkIn, waitForMail } from "./support/mail.ts";
 
 /**
  * Users and user groups, as website/docs/guides/users-and-groups.md describes
  * them under "Users" (roles, roles from groups, a disabled account in the
- * list, a password set on edit, deleting a user) and "User Groups" (no Super
+ * list, a password set on edit, email verification, deleting a user) and "User Groups" (no Super
  * Admin grant, Admin-only writes, roles taking effect on the next request).
  */
 
 /** Returns the list row whose text matches `text`. */
 function row(screen: Screen, text: string) {
   return screen.getByTestId("data-table-row").filter({ hasText: text });
+}
+
+/** Returns the toast whose text matches `text`. */
+function toast(screen: Screen, text: RegExp) {
+  return screen.getByTestId("toast").filter({ hasText: text });
 }
 
 describe("roles on a user", () => {
@@ -85,6 +91,58 @@ describe("user accounts", () => {
     const me = await again.call<{ user: { mustChangePassword: boolean } }>("GET", "/auth/me");
     expect(me.user.mustChangePassword).toBe(true);
     expect((await again.raw("GET", "/tags")).status).toBe(403);
+  });
+
+  test("a registered user verifies their address through the mailed link", async ({
+    app,
+    screen,
+    browser,
+  }) => {
+    const admin = await Api.admin();
+    const username = uniq("e2e-verify");
+    const email = `${username}@example.com`;
+    const user = await admin.call<{ id: string; verificationEmailQueued: boolean }>(
+      "POST",
+      "/users",
+      { username, firstName: "E2E", lastName: "Verify", email, password: USER_PASSWORD }
+    );
+    expect(user.verificationEmailQueued).toBe(true);
+    const verified = async () =>
+      (await admin.call<{ emailVerified: boolean }>("GET", `/users/${user.id}`)).emailVerified;
+
+    // The link needs no session, and opening it alone verifies nothing.
+    const link = linkIn(await waitForMail(email), `${BASE_URL}/verify-email#`);
+    const path = link.slice(BASE_URL.length);
+    await app.clearState();
+    await app.open(path);
+    await expect(screen.getByTestId("verify-email-submit")).toBeVisible({ timeout: 15_000 });
+    expect(await verified()).toBe(false);
+    await screen.getByTestId("verify-email-submit").click();
+    await expect(screen.getByTestId("verify-email-done")).toBeVisible({ timeout: 15_000 });
+    expect(await verified()).toBe(true);
+
+    // Changing the address on the detail page clears the flag and voids the link.
+    await admin.signIn(browser);
+    await app.open(`/users/${user.id}`);
+    await expect(screen.getByTestId("user-email")).toHaveValue(email, { timeout: 15_000 });
+    await expect(screen.getByTestId("user-send-verification-email")).toHaveCount(0);
+    const moved = `moved-${email}`;
+    await screen.getByTestId("user-email").fill(moved);
+    await screen.getByTestId("user-save").click();
+    await expect(screen.getByTestId("data-table-row").first()).toBeVisible({ timeout: 15_000 });
+    expect(await verified()).toBe(false);
+    await waitForMail(moved);
+    await app.open(path);
+    await screen.getByTestId("verify-email-submit").click();
+    await expect(toast(screen, /invalid or has expired/i)).toBeVisible({ timeout: 15_000 });
+    expect(await verified()).toBe(false);
+
+    // The button sends another link.
+    await app.open(`/users/${user.id}`);
+    await screen.getByTestId("user-send-verification-email").click();
+    await expect(toast(screen, /verification email is on its way/i)).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("deleting a user who owns records keeps it, disabled and hidden", async () => {

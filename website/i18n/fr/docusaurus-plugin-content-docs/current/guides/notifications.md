@@ -50,7 +50,7 @@ Dès qu'un super administrateur a configuré un serveur SMTP dans les [Paramètr
 
 Le message reprend le titre de la notification comme objet, son corps comme texte, et un lien vers ce qu'elle concerne — l'exécution ou le workflow. Le lien pointe vers l'adresse du tenant du destinataire (voir [À l'adresse de votre tenant](./single-sign-on.md#tenant-address)), où l'écran de connexion ne demande pas le nom du tenant. Une fois connecté, la page visée par le lien s'ouvre. Cette adresse est construite à partir de l'URL de base du déploiement, qu'un opérateur définit au déploiement (voir [Paramètres du serveur](../operations/configuration.md#server-settings)) ; si l'URL de base est une adresse IP, le lien l'utilise telle quelle, et si elle n'est pas définie, le message part sans lien.
 
-Les destinataires injoignables sont écartés avant tout contact avec le relais : l'utilisateur système interne, les comptes désactivés ou supprimés, les comptes dont l'adresse n'est pas vérifiée et tout compte sans adresse. Il n'existe pas de désinscription individuelle : l'envoi d'e-mails est activé ou désactivé pour toute la plateforme.
+Les destinataires injoignables sont écartés avant tout contact avec le relais : l'utilisateur système interne, les comptes désactivés ou supprimés, les comptes dont l'adresse n'est pas vérifiée et tout compte sans adresse. Il n'existe pas de désinscription individuelle : l'envoi d'e-mails est activé ou désactivé pour toute la plateforme. Un utilisateur vérifie son adresse grâce à [un lien reçu par e-mail](./users-and-groups.md#email-verification).
 
 ### La file d'envoi {#the-delivery-queue}
 
