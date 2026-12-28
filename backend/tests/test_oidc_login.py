@@ -1,16 +1,19 @@
 """Tests for the OIDC sign-in service: start, callback, user resolution, group sync."""
 
 import json
+import posixpath
 import time
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 
 import httpx
 import pytest
 import pytest_asyncio
 from cryptography.fernet import Fernet
+from hypothesis import given
+from hypothesis import strategies as st
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -720,3 +723,21 @@ def test_safe_next_path_keeps_only_paths_on_this_site(
     value: str | None, expected: str
 ) -> None:
     assert safe_next_path(value) == expected
+
+
+#: Short paths of segments that could lead a browser off the app's pages. A leading
+#: empty segment makes ``//host``.
+_PATHS = st.lists(
+    st.sampled_from(["", ".", "..", "%2e", "api", "%61pi", "API", "x"]), max_size=3
+).map(lambda segments: "/" + "/".join(segments))
+
+
+@given(_PATHS)
+def test_safe_next_path_never_leaves_the_app(value: str) -> None:
+    result = safe_next_path(value)
+    assert result in ("/", value)
+
+    target = urlsplit(urljoin("https://app.example/login", result))
+    assert target.netloc == "app.example"
+    resolved = posixpath.normpath(unquote(target.path)).lower()
+    assert resolved.split("/")[1] != "api"

@@ -11,6 +11,10 @@ exists to withhold.
 """
 
 import time
+from typing import Any
+
+from hypothesis import assume, example, given
+from hypothesis import strategies as st
 
 from infrastructure.approved_calls import (
     declared_tools,
@@ -21,6 +25,15 @@ from models.approval import ApprovedCall
 
 SERVER = "srv-1"
 TOOL = "run_instances"
+
+NUMBERS = st.integers() | st.floats(allow_nan=False)
+
+#: Any JSON value.
+JSON_VALUES: st.SearchStrategy[Any] = st.recursive(
+    st.none() | st.booleans() | NUMBERS | st.text(),
+    lambda inner: st.lists(inner) | st.dictionaries(st.text(), inner),
+    max_leaves=10,
+)
 
 
 def _call(**arguments: dict[str, object]) -> ApprovedCall:
@@ -219,27 +232,43 @@ def test_eq_compares_the_whole_value() -> None:
     assert _match(declaration, tags={"env": "prod"}) is not None
 
 
-def test_in_checks_membership() -> None:
-    declaration = [_call(size={"in": ["t3.micro", "t3.small"]})]
-    assert _match(declaration, size="t3.micro") is None
-    assert _match(declaration, size="m5.24xlarge") is not None
+@given(allowed=st.lists(st.text(), min_size=1), other=st.text())
+def test_in_checks_membership(allowed: list[str], other: str) -> None:
+    assume(other not in allowed)
+    declaration = [_call(size={"in": allowed})]
+    assert all(_match(declaration, size=value) is None for value in allowed)
+    assert _match(declaration, size=other) is not None
 
 
-def test_a_bound_includes_its_endpoint() -> None:
-    assert _match([_call(count={"lte": 2})], count=2) is None
-    assert _match([_call(count={"lte": 2})], count=3) is not None
-    assert _match([_call(count={"gte": 8})], count=8) is None
-    assert _match([_call(count={"gte": 8})], count=7) is not None
+@given(bound=NUMBERS, value=NUMBERS)
+@example(bound=2, value=2)
+def test_a_bound_admits_its_side_and_its_endpoint(
+    bound: int | float, value: int | float
+) -> None:
+    assert (_match([_call(count={"lte": bound})], count=value) is None) == (
+        value <= bound
+    )
+    assert (_match([_call(count={"gte": bound})], count=value) is None) == (
+        value >= bound
+    )
 
 
-def test_a_bound_refuses_a_non_numeric_value_instead_of_raising() -> None:
-    """A string against ``lte`` must deny, not blow up mid-authorization."""
-    assert _match([_call(count={"lte": 2})], count="lots") is not None
-    assert _match([_call(count={"lte": 2})], count=None) is not None
+@given(
+    operator=st.sampled_from(["lte", "gte"]),
+    bound=NUMBERS,
+    value=JSON_VALUES.filter(
+        lambda v: isinstance(v, bool) or not isinstance(v, int | float)
+    ),
+)
+@example(operator="lte", bound=2, value=True)
+def test_a_bound_refuses_anything_but_a_number(
+    operator: str, bound: int | float, value: Any
+) -> None:
+    """A string against ``lte`` must deny, not blow up mid-authorization.
 
-
-def test_a_bound_refuses_a_boolean() -> None:
-    assert _match([_call(count={"lte": 2})], count=True) is not None
+    Neither is a boolean a quantity, although Python makes it an ``int``.
+    """
+    assert _match([_call(count={operator: bound})], count=value) is not None
 
 
 def test_matches_is_unanchored() -> None:
@@ -281,13 +310,16 @@ def test_a_call_with_no_arguments_conforms_to_a_call_declaring_none() -> None:
     assert _match([_call()]) is None
 
 
-def test_an_unconstrained_entry_admits_any_arguments() -> None:
+@given(st.dictionaries(st.text(), JSON_VALUES))
+@example({})
+def test_an_unconstrained_entry_admits_any_arguments(arguments: dict[str, Any]) -> None:
     """The design exempted this tool, so there is no bound to fall outside of."""
-    assert _match([_unconstrained()], region="anywhere", count=9999) is None
-
-
-def test_an_unconstrained_entry_admits_a_call_carrying_nothing() -> None:
-    assert _match([_unconstrained()]) is None
+    assert (
+        match_call(
+            [_unconstrained()], server_id=SERVER, tool_name=TOOL, arguments=arguments
+        )
+        is None
+    )
 
 
 def test_an_unconstrained_entry_still_only_speaks_for_its_own_tool() -> None:

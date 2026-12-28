@@ -89,6 +89,7 @@ dev = [
     "pyyaml>=6.0.0",
     "types-pyyaml>=6.0.12.20261206",
     "pytest-xdist>=3.8.0",
+    "hypothesis>=6.179.0",
 ]
 
 [tool.pytest.ini_options]

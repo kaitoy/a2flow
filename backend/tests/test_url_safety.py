@@ -1,12 +1,21 @@
 """Unit tests for the SSRF host-validation check in infrastructure.url_safety."""
 
 import socket
+from ipaddress import IPv4Address, IPv4Network
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from infrastructure import url_safety
 from infrastructure.url_safety import UnsafeUrlError, assert_public_http_url
 from infrastructure.url_safety import resolve_host as _real_resolve_host
+
+#: The private ranges (RFC 1918) and the shared address space (RFC 6598).
+INTERNAL_NETWORKS = [
+    IPv4Network(cidr)
+    for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")
+]
 
 
 @pytest.mark.parametrize("scheme", ["ftp", "ssh", "git", "file"])
@@ -35,19 +44,16 @@ def test_rejects_literal_metadata_ip() -> None:
         assert_public_http_url("http://169.254.169.254/latest/meta-data/")
 
 
-@pytest.mark.parametrize(
-    "host",
-    ["10.0.0.1", "172.16.0.1", "172.31.255.255", "192.168.1.1"],
+@given(
+    st.sampled_from(INTERNAL_NETWORKS).flatmap(
+        lambda network: st.ip_addresses(network=network)
+    )
 )
-def test_rejects_literal_private_ranges(host: str) -> None:
-    with pytest.raises(UnsafeUrlError, match="disallowed address"):
-        assert_public_http_url(f"http://{host}/x")
-
-
-@pytest.mark.parametrize("host", ["100.64.0.1", "100.100.100.200"])
-def test_rejects_literal_shared_address_space(host: str) -> None:
-    with pytest.raises(UnsafeUrlError, match="disallowed address"):
-        assert_public_http_url(f"http://{host}/x")
+def test_rejects_literal_internal_ranges(address: IPv4Address) -> None:
+    """Written as IPv4 or as IPv4-mapped IPv6."""
+    for host in (f"{address}", f"[::ffff:{address}]"):
+        with pytest.raises(UnsafeUrlError, match="disallowed address"):
+            assert_public_http_url(f"http://{host}/x")
 
 
 def test_rejects_literal_link_local_ipv6() -> None:

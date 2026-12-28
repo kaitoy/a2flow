@@ -10,12 +10,16 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from hypothesis import given, reject
+from hypothesis import strategies as st
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
 from models.session_file import SessionFile
+from repositories.exceptions import SessionFileValidationError
+from services.session_file import sanitize_file_name
 from tests._envelope import assert_err, assert_ok
 from tests._workflow import create_published_workflow, create_skill
 
@@ -93,6 +97,18 @@ async def test_upload_session_file_strips_the_path_from_the_name(
         status=201,
     )
     assert data["name"] == "passwd"
+
+
+@given(st.text(st.sampled_from("ab. /\\\n\x00\x7f")) | st.text())
+def test_a_sanitized_file_name_is_a_bare_name(raw: str) -> None:
+    try:
+        name = sanitize_file_name(raw)
+    except SessionFileValidationError:
+        reject()
+    assert name not in ("", ".", "..")
+    assert name == name.strip()
+    assert not any(c in "/\\\x7f" or c < " " for c in name)
+    assert sanitize_file_name(name) == name
 
 
 @pytest.mark.asyncio

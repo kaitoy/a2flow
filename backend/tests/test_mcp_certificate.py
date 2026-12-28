@@ -5,11 +5,14 @@ from the database.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from infrastructure.mcp_ca import (
     RootCertificateAuthority,
@@ -44,6 +47,17 @@ BINDING = CertificateBinding(
     execution_id="exec-1",
     task_id="task-1",
     approval_id="approval-1",
+)
+
+
+#: Any non-empty name UTF-8 can encode, which rules out only lone surrogates.
+NAMES = st.text(st.characters(codec="utf-8"), min_size=1)
+
+#: Any JSON value.
+JSON_VALUES: st.SearchStrategy[Any] = st.recursive(
+    st.none() | st.booleans() | st.integers() | st.text(),
+    lambda inner: st.lists(inner) | st.dictionaries(st.text(), inner),
+    max_leaves=10,
 )
 
 
@@ -115,11 +129,27 @@ def _service_leaf(
 # ---------------------------------------------------------------------------
 
 
-def test_binding_urn_round_trip() -> None:
-    assert parse_binding_urn(build_binding_urn(BINDING)) == BINDING
+@given(
+    tenant_id=NAMES,
+    execution_id=NAMES,
+    task_id=NAMES,
+    grantor=st.sampled_from(["approval_id", "initiator_id"]),
+    grantor_id=NAMES,
+)
+def test_binding_urn_round_trip(
+    tenant_id: str, execution_id: str, task_id: str, grantor: str, grantor_id: str
+) -> None:
+    """Either grantor form survives, whatever characters the ids hold."""
+    binding = CertificateBinding(
+        tenant_id=tenant_id,
+        execution_id=execution_id,
+        task_id=task_id,
+        **{grantor: grantor_id},
+    )
+    assert parse_binding_urn(build_binding_urn(binding)) == binding
 
 
-def test_initiator_binding_urn_round_trip() -> None:
+def test_initiator_binding_urn_names_the_initiator() -> None:
     """The second grantor form, which carries a user id instead of an approval."""
     binding = CertificateBinding(
         tenant_id="tenant-1",
@@ -127,9 +157,7 @@ def test_initiator_binding_urn_round_trip() -> None:
         task_id="task-1",
         initiator_id="user-1",
     )
-    urn = build_binding_urn(binding)
-    assert urn.endswith("/initiator/user-1")
-    assert parse_binding_urn(urn) == binding
+    assert build_binding_urn(binding).endswith("/initiator/user-1")
 
 
 def test_a_binding_names_exactly_one_grantor() -> None:
@@ -151,22 +179,12 @@ def test_a_binding_names_exactly_one_grantor() -> None:
             )
 
 
-def test_tool_urn_round_trip() -> None:
-    assert parse_tool_urn(build_tool_urn("server-1", "read_file")) == (
-        "server-1",
-        "read_file",
-    )
-
-
-def test_tool_urn_survives_a_slash_in_the_tool_name() -> None:
+@given(server=NAMES, tool=NAMES)
+@example(server="server-1", tool="files/read")
+@example(server="server-1", tool="with%20percent")
+def test_tool_urn_round_trip(server: str, tool: str) -> None:
     """``ToolName`` places no character restriction, so ``/`` must not split it."""
-    urn = build_tool_urn("server-1", "files/read")
-    assert parse_tool_urn(urn) == ("server-1", "files/read")
-
-
-def test_tool_urn_survives_exotic_tool_names() -> None:
-    for name in ("a b", "π/λ", "with%20percent", "colon:name", "trailing/"):
-        assert parse_tool_urn(build_tool_urn("server-1", name)) == ("server-1", name)
+    assert parse_tool_urn(build_tool_urn(server, tool)) == (server, tool)
 
 
 @pytest.mark.parametrize(
@@ -255,8 +273,9 @@ def test_extract_claims_rejects_an_unrecognized_san() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_service_urn_round_trip() -> None:
-    assert parse_service_urn(build_service_urn("backend")) == "backend"
+@given(NAMES)
+def test_service_urn_round_trip(name: str) -> None:
+    assert parse_service_urn(build_service_urn(name)) == name
 
 
 @pytest.mark.parametrize(
@@ -385,8 +404,9 @@ def _digest(**overrides: object) -> bytes:
     return pop_digest(**fields)  # type: ignore[arg-type]
 
 
-def test_canonical_json_is_insertion_order_independent() -> None:
-    assert canonical_json({"b": 1, "a": 2}) == canonical_json({"a": 2, "b": 1})
+@given(st.dictionaries(st.text(), JSON_VALUES))
+def test_canonical_json_is_insertion_order_independent(value: dict[str, Any]) -> None:
+    assert canonical_json(dict(reversed(value.items()))) == canonical_json(value)
 
 
 def test_digest_is_stable_for_the_same_call() -> None:
