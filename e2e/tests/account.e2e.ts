@@ -393,9 +393,11 @@ test("sign-up CAPTCHA can be configured, blocks sign-up without a token, and cle
       "e2e-turnstile-site-key",
       { timeout: 15_000 }
     );
-    const secretInput = screen.getByTestId("system-settings-captcha-secret-key");
-    await expect(secretInput).toHaveValue("");
-    await expect(secretInput).toHaveAttribute("placeholder", "Saved — leave empty to keep it");
+    // The runner refuses to read anything from a password field, so the API shows that the
+    // key is stored but not returned; the page's own tests cover how the field shows it.
+    const saved = await root.call<Record<string, unknown>>("GET", "/system-settings");
+    expect(saved.captchaSecretKeySet).toBe(true);
+    expect(JSON.stringify(saved)).not.toContain("e2e-turnstile-secret-key");
 
     // Calling sign-up without a CAPTCHA token is refused while CAPTCHA is enabled.
     const blocked = await fetch(`${BASE_URL}/api/v1/auth/signup`, {
