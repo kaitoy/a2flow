@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
+from hypothesis import given
+from hypothesis import strategies as st
 
 from infrastructure.secret_cipher import (
     SecretCipher,
@@ -13,6 +15,9 @@ from infrastructure.secret_cipher import (
     load_or_create_key,
     new_data_key,
 )
+
+#: Any plaintext UTF-8 can encode, which rules out only lone surrogates.
+PLAINTEXTS = st.text(st.characters(codec="utf-8"))
 
 
 def test_env_key_takes_priority_over_key_file(
@@ -69,18 +74,17 @@ def test_key_generated_and_persisted_when_nothing_configured(
     assert load_or_create_key() == first
 
 
-def test_cipher_roundtrip() -> None:
+@given(PLAINTEXTS)
+def test_cipher_roundtrip(plaintext: str) -> None:
     cipher = SecretCipher(Fernet.generate_key())
-    assert cipher.decrypt(cipher.encrypt("s3cr3t")) == "s3cr3t"
+    token = cipher.encrypt(plaintext)
+    assert token != plaintext
+    assert cipher.decrypt(token) == plaintext
 
 
-def test_ciphertext_differs_from_plaintext() -> None:
-    cipher = SecretCipher(Fernet.generate_key())
-    assert cipher.encrypt("s3cr3t") != "s3cr3t"
-
-
-def test_decrypt_with_wrong_key_raises_value_error() -> None:
-    token = SecretCipher(Fernet.generate_key()).encrypt("s3cr3t")
+@given(PLAINTEXTS)
+def test_decrypt_with_wrong_key_raises_value_error(plaintext: str) -> None:
+    token = SecretCipher(Fernet.generate_key()).encrypt(plaintext)
     other = SecretCipher(Fernet.generate_key())
 
     with pytest.raises(ValueError, match="decrypt"):

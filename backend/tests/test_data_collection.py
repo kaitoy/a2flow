@@ -17,6 +17,8 @@ import pytest
 from google.adk.events.event import Event
 from google.genai import types
 from httpx import AsyncClient
+from hypothesis import given
+from hypothesis import strategies as st
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -525,6 +527,44 @@ def test_which_changes_disturb_no_user_of_a_schema(
 def test_an_optional_field_may_not_become_required() -> None:
     old = DataField(key="a", label="A", required=False)
     assert not is_safe_change([old], [old.model_copy(update={"required": True})])
+
+
+_FIELDS = st.builds(
+    DataField,
+    key=st.from_regex(r"[a-z][a-z0-9_]{0,5}", fullmatch=True),
+    label=st.just("Label"),
+    type=st.sampled_from(
+        [
+            DataFieldType.string,
+            DataFieldType.number,
+            DataFieldType.boolean,
+            DataFieldType.date,
+        ]
+    ),
+    required=st.booleans(),
+) | st.builds(
+    DataField,
+    key=st.from_regex(r"[a-z][a-z0-9_]{0,5}", fullmatch=True),
+    label=st.just("Label"),
+    type=st.just(DataFieldType.choice),
+    options=st.lists(st.sampled_from(["s", "m", "l"]), min_size=1, unique=True),
+    required=st.booleans(),
+)
+
+
+@given(
+    fields=st.lists(_FIELDS, min_size=1, max_size=5, unique_by=lambda f: f.key),
+    data=st.data(),
+)
+def test_a_schema_may_be_reordered_and_extended_but_not_cut(
+    fields: list[DataField], data: st.DataObject
+) -> None:
+    reordered = data.draw(st.permutations(fields))
+    # Longer than any drawn key, so it is always a new one.
+    extra = DataField(key="extra_field", label="Extra", required=False)
+    assert is_safe_change(fields, reordered)
+    assert is_safe_change(fields, [*reordered, extra])
+    assert not is_safe_change(fields, [*reordered[1:], extra])
 
 
 async def test_a_field_added_meanwhile_leaves_an_open_form_usable(

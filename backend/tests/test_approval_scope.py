@@ -9,6 +9,9 @@ several approval rows of its own is gated by exactly one of them.
 
 from datetime import UTC, datetime, timedelta
 
+from hypothesis import given
+from hypothesis import strategies as st
+
 from infrastructure.approval_scope import (
     active_approval_by_task,
     covered_task_ids,
@@ -91,27 +94,38 @@ def test_an_approval_linked_to_no_task_gates_nothing() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_an_approval_reaches_every_task_after_it() -> None:
-    """The whole point: the gate step's decision covers the steps that follow."""
-    tasks = [_task("ask"), _task("launch", "ask"), _task("tag", "launch")]
+@st.composite
+def _gated_runs(
+    draw: st.DrawFn,
+) -> tuple[list[WorkflowTaskRead], dict[str, str]]:
+    """Draw a run's acyclic task graph, in any order, and the gates in it."""
+    ids = [f"t{i}" for i in range(draw(st.integers(1, 8)))]
+    tasks = [
+        _task(task_id, *draw(st.sets(st.sampled_from(ids[:i])) if i else st.just(())))
+        for i, task_id in enumerate(ids)
+    ]
+    gated = draw(st.sets(st.sampled_from(ids)))
+    return draw(st.permutations(tasks)), {t: f"approval-{t}" for t in gated}
 
-    governing = governing_approvals(tasks, {"ask": "a1"})
 
-    assert governing == {
-        "ask": frozenset({"a1"}),
-        "launch": frozenset({"a1"}),
-        "tag": frozenset({"a1"}),
-    }
+@given(_gated_runs())
+def test_governing_approvals_match_the_recursive_definition(
+    run: tuple[list[WorkflowTaskRead], dict[str, str]],
+) -> None:
+    """A task is governed by its own gate, else by whatever governs its dependencies.
 
+    So an approval reaches every task after it and none before it, and a merge
+    collects the gates that sit above it, no more.
+    """
+    tasks, gates = run
+    depends_on = {task.id: task.depends_on_ids for task in tasks}
 
-def test_an_approval_does_not_reach_backwards() -> None:
-    """A task the approval descends from ran before it was ever asked for."""
-    tasks = [_task("gather"), _task("ask", "gather"), _task("launch", "ask")]
+    def governing(task_id: str) -> frozenset[str]:
+        if task_id in gates:
+            return frozenset({gates[task_id]})
+        return frozenset().union(*map(governing, depends_on[task_id]))
 
-    governing = governing_approvals(tasks, {"ask": "a1"})
-
-    assert governing["gather"] == frozenset()
-    assert governing["launch"] == frozenset({"a1"})
+    assert governing_approvals(tasks, gates) == {t: governing(t) for t in depends_on}
 
 
 def test_a_nearer_approval_displaces_the_outer_one() -> None:
@@ -128,35 +142,6 @@ def test_a_nearer_approval_displaces_the_outer_one() -> None:
     assert governing["middle"] == frozenset({"a1"})
     assert governing["ask2"] == frozenset({"a2"})
     assert governing["delete"] == frozenset({"a2"})
-
-
-def test_a_merge_collects_every_branch_gate() -> None:
-    tasks = [
-        _task("ask_left"),
-        _task("ask_right"),
-        _task("left", "ask_left"),
-        _task("right", "ask_right"),
-        _task("publish", "left", "right"),
-    ]
-
-    governing = governing_approvals(tasks, {"ask_left": "a1", "ask_right": "a2"})
-
-    assert governing["publish"] == frozenset({"a1", "a2"})
-
-
-def test_an_ungated_branch_contributes_nothing_to_a_merge() -> None:
-    """A merge is governed by the gates that actually sit above it, no more."""
-    tasks = [
-        _task("ask"),
-        _task("gated", "ask"),
-        _task("free"),
-        _task("publish", "gated", "free"),
-    ]
-
-    governing = governing_approvals(tasks, {"ask": "a1"})
-
-    assert governing["free"] == frozenset()
-    assert governing["publish"] == frozenset({"a1"})
 
 
 def test_a_task_outside_the_run_is_not_followed() -> None:

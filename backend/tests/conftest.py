@@ -14,6 +14,7 @@ import pytest_asyncio
 from fastapi import Request
 from google.adk.sessions import InMemorySessionService
 from httpx import ASGITransport, AsyncClient
+from hypothesis import settings as hypothesis_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import configure_mappers
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -33,6 +34,12 @@ from tests._seed import DEFAULT_TEST_TENANT_ID, seed_tenant, seed_users
 # ``model_construct`` bypasses the real ``__init__``, so it never triggers
 # SQLAlchemy's normal lazy mapper configuration itself.
 configure_mappers()
+
+# No per-example deadline: with the xdist workers sharing the CPU, one slow example
+# says nothing about the code. Everything else is inherited, so CI keeps Hypothesis'
+# built-in "ci" profile (fixed seed, no example database).
+hypothesis_settings.register_profile("a2flow", deadline=None)
+hypothesis_settings.load_profile("a2flow")
 
 
 @pytest.fixture(scope="session", autouse=True)

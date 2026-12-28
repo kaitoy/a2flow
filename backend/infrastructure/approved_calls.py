@@ -17,9 +17,10 @@ own.
 **The vocabulary.** A constraint is an object carrying exactly one operator:
 
 ``eq``
-    The argument must equal this value exactly, whatever its type.
+    The argument must equal this value exactly, whatever its type. A boolean
+    never equals a number, though ``1`` and ``1.0`` are the same number.
 ``in``
-    The argument must be one of the listed values.
+    The argument must be one of the listed values, compared as ``eq`` does.
 ``lte`` / ``gte``
     The argument must be a number within this bound.
 ``matches``
@@ -303,6 +304,33 @@ def match_call(
     return None
 
 
+def _same_value(approved: Any, value: Any) -> bool:
+    """Return whether two JSON values are the same, at every depth.
+
+    Python's ``==`` alone will not do: it makes ``True`` equal ``1`` and
+    ``False`` equal ``0``, which are different values to an MCP server and to
+    the approver who read the constraint.
+
+    Args:
+        approved: The value the constraint names.
+        value: The value the call carries.
+
+    Returns:
+        ``True`` when they are equal and no boolean stands in for a number.
+    """
+    if isinstance(approved, bool) or isinstance(value, bool):
+        return approved is value
+    if isinstance(approved, list) and isinstance(value, list):
+        return len(approved) == len(value) and all(
+            _same_value(a, v) for a, v in zip(approved, value, strict=True)
+        )
+    if isinstance(approved, dict) and isinstance(value, dict):
+        return approved.keys() == value.keys() and all(
+            _same_value(approved[key], value[key]) for key in approved
+        )
+    return bool(approved == value)
+
+
 def _satisfies(constraint: dict[str, Any], value: Any) -> bool:
     """Return whether one argument's value satisfies its constraint.
 
@@ -318,9 +346,9 @@ def _satisfies(constraint: dict[str, Any], value: Any) -> bool:
         ``True`` when the value is within what the constraint allows.
     """
     if "eq" in constraint:
-        return bool(value == constraint["eq"])
+        return _same_value(constraint["eq"], value)
     if "in" in constraint:
-        return value in constraint["in"]
+        return any(_same_value(allowed, value) for allowed in constraint["in"])
     if "lte" in constraint:
         return _is_number(value) and value <= constraint["lte"]
     if "gte" in constraint:

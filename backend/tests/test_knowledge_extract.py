@@ -14,6 +14,8 @@ from uuid import uuid4
 import httpx
 import pytest
 import yaml
+from hypothesis import given, reject
+from hypothesis import strategies as st
 
 from infrastructure.knowledge_extract import (
     ExtractedDocument,
@@ -205,6 +207,14 @@ def test_split_chunks_hard_cuts_a_long_paragraph() -> None:
     assert split_chunks("x" * 250, 100) == ["x" * 100, "x" * 100, "x" * 50]
 
 
+@given(text=st.text(st.sampled_from("ab \n")) | st.text(), size=st.integers(1, 20))
+def test_split_chunks_keeps_all_text_within_the_size(text: str, size: int) -> None:
+    """Only whitespace is lost, at the cuts."""
+    parts = split_chunks(text, size)
+    assert all(part.strip() and len(part) <= size for part in parts)
+    assert "".join("".join(parts).split()) == "".join(text.split())
+
+
 # ---------- fetching ----------
 
 
@@ -305,6 +315,16 @@ def test_normalize_page_path_accepts(raw: str, expected: str) -> None:
 def test_normalize_page_path_rejects(raw: str) -> None:
     with pytest.raises(ValueError):
         normalize_page_path(raw)
+
+
+@given(st.from_regex(r"/?([a-z0-9-]{1,4}/){0,4}[a-z0-9-]{1,6}(\.md)?", fullmatch=True))
+def test_normalize_page_path_is_idempotent(raw: str) -> None:
+    """A canonical path is its own canonical form, so it is a stable key."""
+    try:
+        path = normalize_page_path(raw)
+    except ValueError:
+        reject()
+    assert normalize_page_path(path) == path
 
 
 def test_render_page_puts_okf_frontmatter_first() -> None:

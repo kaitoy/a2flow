@@ -156,6 +156,25 @@ configured. A test that genuinely needs a specific dialect calls
 [Testing](../README.md#running-the-backend-suite-against-postgresql) in the root
 README for the isolation model and the CI wiring.
 
+### Property-based tests
+
+Some tests use [Hypothesis](https://hypothesis.readthedocs.io/): `@given` generates
+the inputs, and the test states what must hold for all of them. They sit next to the
+example-based tests of the same module.
+
+- **Use one** for a pure function with a rule that covers every input: a round trip
+  (`parse(build(x)) == x`), idempotence, a bound, or agreement with a simpler
+  implementation.
+- **Keep examples** for published test vectors, regressions, error messages, and
+  anything that goes through the database, HTTP, or an agent. Pin a notable input of a
+  property with `@example(...)`.
+
+A failure prints the smallest input found (`Falsifying example: ...`). Locally it is also
+saved in `backend/.hypothesis/` (git-ignored), so running the test again replays it. CI
+uses a fixed seed and also prints a `@reproduce_failure(...)` line: add it to the test
+temporarily to replay the failure locally. Once the bug is fixed, keep the input as an
+`@example(...)`.
+
 ## API
 
 All REST endpoints are documented interactively by the [Scalar API reference](http://localhost:3000/api-doc) (frontend route `/api-doc`), generated from the live OpenAPI spec — paths, request/response schemas, status codes, and a built-in "Test Request" console stay in sync with the running backend automatically. This section does not repeat those per-endpoint signatures; it covers only what the spec does not capture: the conventions shared by every endpoint, each resource's business rules, and the two surfaces intentionally **excluded** from the spec — the agent's AG-UI streaming endpoint and the agent's function tools.
