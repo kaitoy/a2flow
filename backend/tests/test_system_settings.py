@@ -793,6 +793,45 @@ async def test_switching_active_captcha_providers_requires_fresh_keys(
     assert switched["captchaSecretKeySet"] is True
 
 
+async def test_disabling_captcha_drops_the_secret_so_the_next_provider_needs_its_own(
+    settings_client: AsyncClient,
+) -> None:
+    assert_ok(
+        await settings_client.patch(
+            _PATH,
+            json={
+                "captchaProvider": "turnstile",
+                "captchaSiteKey": "turnstile-site",
+                "captchaSecretKey": "turnstile-secret",
+            },
+        )
+    )
+
+    disabled = assert_ok(
+        await settings_client.patch(_PATH, json={"captchaProvider": "none"})
+    )
+    assert disabled["captchaSecretKeySet"] is False
+
+    err = assert_err(
+        await settings_client.patch(
+            _PATH,
+            json={"captchaProvider": "hcaptcha", "captchaSiteKey": "hcaptcha-site"},
+        ),
+        code="INVALID_SYSTEM_SETTINGS",
+        status=422,
+    )
+    assert "captchaSecretKey" in err["details"]["reason"]
+
+
+async def test_captcha_secret_is_not_stored_while_captcha_is_disabled(
+    settings_client: AsyncClient,
+) -> None:
+    body = assert_ok(
+        await settings_client.patch(_PATH, json={"captchaSecretKey": "orphan-secret"})
+    )
+    assert body["captchaSecretKeySet"] is False
+
+
 async def test_resolve_captcha_fails_closed_on_decryption_error(
     settings_client: AsyncClient,
 ) -> None:

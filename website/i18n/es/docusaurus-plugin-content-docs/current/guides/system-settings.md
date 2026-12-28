@@ -89,6 +89,7 @@ Un superadministrador puede exigir a los visitantes completar un CAPTCHA antes d
 | **Puntuación mínima** | Solo aparece para **Google Cloud reCAPTCHA Enterprise** cuando **Tipo de clave** es **Basada en puntuación**. Puntuación de 0 a 1 necesaria para pasar la verificación (predeterminada: 0.5). |
 
 - Al cambiar directamente de un proveedor activo a otro es necesario introducir una nueva **Clave secreta** o **Clave de API**, para no reutilizar la credencial del proveedor anterior.
+- Al guardar con **Proveedor de CAPTCHA** en **Ninguno** también se borra la **Clave secreta** o **Clave de API** almacenada, por lo que hay que volver a introducirla para reactivar el CAPTCHA.
 - **Borrar configuración de CAPTCHA** pide confirmación, restablece **Proveedor de CAPTCHA** a **Ninguno**, borra la **Clave del sitio**, la **Clave secreta** / **Clave de API** y el **ID de proyecto de Google Cloud** almacenados, y restablece **Tipo de clave** a **Casilla de verificación** y **Puntuación mínima** a 0.5.
 - Igual que los ajustes de correo y de LLM, todos estos campos también se pueden definir desde el entorno del servidor, que se vuelve a aplicar en cada arranque y sobrescribe lo escrito aquí; consulta [CAPTCHA](../operations/configuration.md#captcha).
 

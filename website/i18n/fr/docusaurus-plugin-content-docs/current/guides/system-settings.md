@@ -89,6 +89,7 @@ Un super administrateur peut demander aux visiteurs de valider un CAPTCHA avant 
 | **Score minimal** | Affiché uniquement pour **Google Cloud reCAPTCHA Enterprise** lorsque **Type de clé** vaut **Basé sur le score**. Score compris entre 0 et 1 requis pour réussir la vérification (0.5 par défaut). |
 
 - Passer directement d'un fournisseur actif à un autre impose de saisir une nouvelle **Clé secrète** ou **Clé d'API**, afin de ne pas réutiliser l'identifiant du fournisseur précédent.
+- Enregistrer avec **Fournisseur CAPTCHA** sur **Aucun** efface aussi la **Clé secrète** ou **Clé d'API** enregistrée ; il faut donc la saisir à nouveau pour réactiver le CAPTCHA.
 - **Effacer les paramètres CAPTCHA** demande confirmation, remet **Fournisseur CAPTCHA** sur **Aucun**, efface la **Clé de site**, la **Clé secrète** / **Clé d'API** et l'**ID de projet Google Cloud** enregistrés, et réinitialise **Type de clé** sur **Case à cocher** et **Score minimal** sur 0.5.
 - Comme les paramètres d'e-mail et de LLM, chaque champ peut aussi être défini depuis l'environnement du serveur, réappliqué à chaque démarrage et qui écrase ce qui a été saisi ici — voir [CAPTCHA](../operations/configuration.md#captcha).
 
