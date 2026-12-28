@@ -240,6 +240,44 @@ def test_in_checks_membership(allowed: list[str], other: str) -> None:
     assert _match(declaration, size=other) is not None
 
 
+@given(
+    flag=st.booleans(),
+    as_number=st.sampled_from([int, float]),
+    nesting=st.lists(st.sampled_from(["list", "object"]), max_size=4),
+)
+def test_a_boolean_and_a_number_are_never_the_same_value(
+    flag: bool, as_number: type[int] | type[float], nesting: list[str]
+) -> None:
+    """``True == 1`` in Python, but not to the approver who read the constraint."""
+
+    def nest(value: object) -> object:
+        for kind in nesting:
+            value = [value] if kind == "list" else {"key": value}
+        return value
+
+    boolean, number = nest(flag), nest(as_number(flag))
+    for approved, other in ((boolean, number), (number, boolean)):
+        constraints: list[dict[str, object]] = [
+            {"eq": approved},
+            {"in": ["x", approved]},
+        ]
+        for constraint in constraints:
+            declaration = [_call(arg=constraint)]
+            assert _match(declaration, arg=approved) is None
+            assert _match(declaration, arg=other) is not None
+
+
+def test_eq_treats_an_integer_and_an_equal_float_as_one_number() -> None:
+    """JSON has one number type, so ``1`` and ``1.0`` say the same thing."""
+    assert _match([_call(count={"eq": 1})], count=1.0) is None
+    assert _match([_call(sizes={"in": [[1.0]]})], sizes=[1]) is None
+
+
+@given(JSON_VALUES)
+def test_eq_admits_the_very_value_it_declares(value: Any) -> None:
+    assert _match([_call(arg={"eq": value})], arg=value) is None
+
+
 @given(bound=NUMBERS, value=NUMBERS)
 @example(bound=2, value=2)
 def test_a_bound_admits_its_side_and_its_endpoint(
