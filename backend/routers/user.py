@@ -18,6 +18,7 @@ from dependencies.context import (
     SortDep,
 )
 from dependencies.service import (
+    EmailVerificationServiceDep,
     UserAvatarServiceDep,
     UserGroupServiceDep,
     UserServiceDep,
@@ -31,6 +32,7 @@ from models.user import (
     UserNameResolveRequest,
     UserRead,
     UserUpdate,
+    UserWriteRead,
 )
 from models.user_group import UserGroupMembershipUpdate, UserGroupRead
 from services.user import UserService
@@ -91,23 +93,32 @@ async def _to_read_many(service: UserService, users: list[User]) -> list[UserRea
 
 @router.post(
     "",
-    response_model=ApiResponse[UserRead],
+    response_model=ApiResponse[UserWriteRead],
     status_code=201,
     dependencies=_requires_admin,
 )
 async def create_user(
     body: UserCreate,
     service: UserServiceDep,
+    verification: EmailVerificationServiceDep,
     acting_user: CurrentUserDep,
     meta: ApiMetaDep,
-) -> ApiResponse[UserRead]:
+) -> ApiResponse[UserWriteRead]:
     """Create a new user and return it without the password hash.
 
     Requires the ``admin`` role; creating a ``super_admin`` or assigning a
     ``tenantId`` additionally requires the acting user to be a super admin.
+    A user created with an unverified address is mailed a verification link
+    when email delivery is configured; ``verificationEmailQueued`` says whether
+    one was queued.
     """
     user = await service.create(body, acting_user=acting_user)
-    return ApiResponse(meta=meta, data=await _to_read(service, user))
+    read = await _to_read(service, user)
+    queued = await verification.notify(user, acting_user_id=acting_user.id)
+    return ApiResponse(
+        meta=meta,
+        data=UserWriteRead(**read.model_dump(), verification_email_queued=queued),
+    )
 
 
 @router.get("", response_model=ApiResponse[list[UserRead]])
@@ -182,26 +193,60 @@ async def get_user(
     return ApiResponse(meta=meta, data=await _to_read(service, user))
 
 
-@router.patch("/{user_id}", response_model=ApiResponse[UserRead])
+@router.patch("/{user_id}", response_model=ApiResponse[UserWriteRead])
 async def update_user(
     user_id: str,
     body: UserUpdate,
     service: UserServiceDep,
+    verification: EmailVerificationServiceDep,
     acting_user: CurrentUserDep,
     acting_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
-) -> ApiResponse[UserRead]:
+) -> ApiResponse[UserWriteRead]:
     """Apply a partial update to a user and return it without the password hash.
 
     Admins may update any user; other callers may update only their own
     avatar customization (the self-service ``/profile`` page). The
     authorization rules live in :meth:`UserService.update`. ``admin`` counts
     whether it is granted directly or inherited from a user group.
+
+    Changing the address clears ``emailVerified`` unless the same request sets
+    it, and mails a verification link to the new address as creation does.
     """
+    old_email = (await service.get(user_id, acting_user=acting_user)).email
     user = await service.update(
         user_id, body, acting_user=acting_user, acting_roles=acting_roles
     )
-    return ApiResponse(meta=meta, data=await _to_read(service, user))
+    read = await _to_read(service, user)
+    queued = user.email != old_email and await verification.notify(
+        user, acting_user_id=acting_user.id
+    )
+    return ApiResponse(
+        meta=meta,
+        data=UserWriteRead(**read.model_dump(), verification_email_queued=queued),
+    )
+
+
+@router.post(
+    "/{user_id}/verification-email",
+    response_model=ApiResponse[None],
+    dependencies=_requires_admin,
+)
+async def send_verification_email(
+    user_id: str,
+    service: UserServiceDep,
+    verification: EmailVerificationServiceDep,
+    acting_user: CurrentUserDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[None]:
+    """Queue a fresh verification link to a user's unverified address.
+
+    Raises a 422 if the address is already verified or the user cannot be
+    mailed, and a 404 if the user is not visible to the caller.
+    """
+    user = await service.get(user_id, acting_user=acting_user)
+    await verification.resend(user, acting_user_id=acting_user.id)
+    return ApiResponse(meta=meta, data=None)
 
 
 @router.delete(

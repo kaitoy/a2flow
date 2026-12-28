@@ -80,6 +80,8 @@ class UserRepository(Protocol):
 
     async def set_sso_subject(self, user_id: str, subject: str) -> User: ...
 
+    async def mark_email_verified(self, user_id: str, email: str) -> bool: ...
+
     async def record_totp(
         self, user_id: str, *, secret: str | None, last_step: int
     ) -> User: ...
@@ -481,6 +483,32 @@ class SqlUserRepository:
         await self._db.commit()
         await self._db.refresh(user)
         return user
+
+    async def mark_email_verified(self, user_id: str, email: str) -> bool:
+        """Mark a user's address verified, if it is still ``email``.
+
+        One conditional update, so an admin changing the address at the same
+        moment can never leave the new one marked verified.
+
+        Args:
+            user_id: The user who proved they read mail at ``email``.
+            email: The address that was proven.
+
+        Returns:
+            ``False`` if no such user has that address, or they are deleted.
+        """
+        result = await self._db.exec(
+            update(User)
+            .where(
+                col(User.id) == user_id,
+                col(User.email) == email,
+                col(User.deleted_at).is_(None),
+            )
+            .values(email_verified=True, updated_by=user_id)
+            .execution_options(synchronize_session=False)
+        )
+        await self._db.commit()
+        return bool(result.rowcount)
 
     async def create_sso_user(
         self,

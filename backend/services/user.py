@@ -522,6 +522,9 @@ class UserService:
         registered authenticator app (see
         :meth:`repositories.user.SqlUserRepository.update`).
 
+        Changing the email address clears ``email_verified`` unless the same
+        update sets it.
+
         A blank or omitted password leaves the stored password unchanged; a
         non-empty password is hashed before persistence, and every login
         session the target holds is revoked. When the target is someone other
@@ -593,6 +596,13 @@ class UserService:
             raise ForbiddenError(
                 "Only admins can update other users or non-self-service fields"
             )
+        if (
+            data.email is not None
+            and data.email != target.email
+            and data.email_verified is None
+        ):
+            # Nobody has shown that the user reads mail at the new address.
+            update["email_verified"] = False
         password = update.get("password")
         must_change_password: bool | None = None
         if password:

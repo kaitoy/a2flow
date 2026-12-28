@@ -26,6 +26,7 @@ from services.approval import ApprovalService
 from services.approver_groups import ApproverGroupResolver
 from services.data_record import DataCollector, DataRecordService
 from services.data_schema import DataSchemaService
+from services.email_verification import EmailVerificationService
 from services.impersonation_event import ImpersonationEventService
 from services.knowledge_base import KnowledgeBaseService
 from services.knowledge_ingest import run_knowledge_job
@@ -347,6 +348,24 @@ def get_signup_service(
 
 
 SignupServiceDep = Annotated[SignupService, Depends(get_signup_service)]
+
+
+def get_email_verification_service(
+    db: DBSessionDep,
+    users: UserRepositoryDep,
+    system_settings: SystemSettingsServiceDep,
+) -> EmailVerificationService:
+    """Create an EmailVerificationService queuing through the request's session.
+
+    Takes no tenant-scoped repository, for the reason :func:`get_user_service`
+    gives.
+    """
+    return EmailVerificationService(db, users, system_settings)
+
+
+EmailVerificationServiceDep = Annotated[
+    EmailVerificationService, Depends(get_email_verification_service)
+]
 
 
 def get_notification_dispatcher(
