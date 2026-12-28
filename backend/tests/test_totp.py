@@ -1,6 +1,5 @@
 """Tests for two-factor (TOTP) sign-in: the algorithm, the login flow, and its settings."""
 
-import json
 import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -16,17 +15,19 @@ from dependencies.auth import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, SESSION_COOKIE
 from infrastructure import totp
 from infrastructure.bootstrap import rotate_master_key
 from infrastructure.password import hash_password
-from infrastructure.secret_cipher import SecretCipher, get_secret_cipher
+from infrastructure.secret_cipher import (
+    SecretCipher,
+    get_secret_cipher,
+    seal,
+    unseal,
+)
 from models.tenant import Tenant
 from models.user import Role, User, UserUpdate
-from repositories.auth_session import SqlAuthSessionRepository
-from repositories.effective_roles import SqlEffectiveRoleRepository
-from repositories.user import SqlUserRepository
 from routers.auth import DEVICE_COOKIE_NAME, TOTP_COOKIE_NAME
-from services.user import UserService
 from tests._cookies import set_cookies
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
+from tests._services import make_user_service
 from tests.conftest import AUTH_PASSWORD, AUTH_USERNAME
 
 # ---------- algorithm ----------
@@ -324,9 +325,9 @@ async def test_unusable_device_cookies_are_ignored(
     # The challenge cookie is encrypted with the same key.
     assert await _challenged(client, client.cookies[TOTP_COOKIE_NAME])
 
-    payload = json.loads(get_secret_cipher().decrypt(cookie))
-    other_user = json.dumps({**payload, "userId": "someone-else"})
-    assert await _challenged(client, get_secret_cipher().encrypt(other_user))
+    payload = unseal("remembered-device", cookie, 60)
+    other_user = {**payload, "userId": "someone-else"}
+    assert await _challenged(client, seal("remembered-device", other_user))
 
     monkeypatch.setattr("services.auth.DEVICE_TTL_SECONDS", -1)
     assert await _challenged(client, cookie)
@@ -398,12 +399,7 @@ async def test_admin_turning_totp_off_forgets_the_app(
         admin = await session.get(User, "boss")
         assert admin is not None
         target = await _user(engine)
-        users = UserService(
-            SqlUserRepository(session),
-            SqlEffectiveRoleRepository(session),
-            SqlAuthSessionRepository(session),
-        )
-        updated = await users.update(
+        updated, _ = await make_user_service(session).update(
             target.id,
             UserUpdate(totp_enabled=False),
             acting_user=admin,

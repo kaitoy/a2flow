@@ -56,7 +56,7 @@ describe("SignupVerifyPage", () => {
     server.use(http.post("http://localhost:8000/api/v1/auth/signup/complete", completeSpy));
 
     render(<SignupVerifyPage />);
-    const button = await screen.findByTestId("signup-complete");
+    const button = await screen.findByTestId("mailed-link-submit");
     expect(completeSpy).not.toHaveBeenCalled();
     await user.click(button);
 
@@ -71,7 +71,7 @@ describe("SignupVerifyPage", () => {
   it("says so when the link carries no token", async () => {
     window.history.pushState({}, "", "/signup/verify");
     render(<SignupVerifyPage />);
-    expect(await screen.findByTestId("signup-no-token")).toBeInTheDocument();
-    expect(screen.queryByTestId("signup-complete")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("mailed-link-no-token")).toBeInTheDocument();
+    expect(screen.queryByTestId("mailed-link-submit")).not.toBeInTheDocument();
   });
 });

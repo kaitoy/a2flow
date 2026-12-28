@@ -3,6 +3,7 @@ import type { Screen } from "e2e";
 import { expect } from "e2e";
 import type { Api } from "./support/api.ts";
 import { createTenant } from "./support/seed.ts";
+import { toast } from "./support/toast.ts";
 
 /**
  * The demo data, as website/docs/getting-started/demo-data.md describes it:
@@ -11,11 +12,6 @@ import { createTenant } from "./support/seed.ts";
  * only. Each test loads it into a throwaway tenant, so clearing it never
  * touches the Default tenant the AWS walkthrough uses.
  */
-
-/** Returns the toast whose text matches `text`. */
-function toast(screen: Screen, text: RegExp) {
-  return screen.getByTestId("toast").filter({ hasText: text });
-}
 
 /** Lists the names of a collection's records as `api` sees them. */
 async function names(api: Api, path: string, field = "name"): Promise<string[]> {

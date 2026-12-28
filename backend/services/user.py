@@ -46,6 +46,7 @@ from repositories.effective_roles import EffectiveRoleRepository
 from repositories.exceptions import ForbiddenError, NotFoundError, UserValidationError
 from repositories.query import FilterSpec, SortSpec
 from repositories.user import UserRepository
+from services.email_verification import EmailVerificationService
 
 #: Fields a non-admin user may update on their own record via ``PATCH``.
 #: Matches what the self-service ``/profile`` page sends (avatar customization
@@ -241,6 +242,7 @@ class UserService:
         repo: UserRepository,
         effective_roles: EffectiveRoleRepository,
         sessions: AuthSessionRepository,
+        verification: EmailVerificationService,
     ) -> None:
         """Initialize the service.
 
@@ -253,10 +255,12 @@ class UserService:
                 :mod:`repositories.effective_roles`.
             sessions: Repository of login sessions, revoked when an update
                 sets a new password.
+            verification: Mails a link to an address nobody has verified yet.
         """
         self._repo = repo
         self._effective_roles = effective_roles
         self._sessions = sessions
+        self._verification = verification
 
     async def group_roles_for(self, users: Sequence[User]) -> dict[str, list[str]]:
         """Return the group-inherited roles of each user, resolved in one query.
@@ -432,7 +436,7 @@ class UserService:
             limit=limit, offset=offset, sort=sort, filters=filters, group_ids=group_ids
         )
 
-    async def create(self, data: UserCreate, *, acting_user: User) -> User:
+    async def create(self, data: UserCreate, *, acting_user: User) -> tuple[User, bool]:
         """Create a new User, hashing the supplied password before persistence.
 
         The new user must change that admin-chosen password at their first
@@ -440,12 +444,15 @@ class UserService:
         the escalation guard: only a super admin may create a user that holds
         the ``super_admin`` role.
 
+        A user created with an unverified address is mailed a verification link
+        (see :meth:`services.email_verification.EmailVerificationService.notify`).
+
         Args:
             data: Fields for the new user (with a plaintext password).
             acting_user: The authenticated user creating the record.
 
         Returns:
-            The created User.
+            The created User, and whether a verification email was queued.
 
         Raises:
             ForbiddenError: If the new user would hold ``super_admin`` and the
@@ -486,7 +493,8 @@ class UserService:
             roles=data.roles,
         )
         if data.service_account:
-            return await self._repo.create(data, user_id=acting_user.id)
+            # Never mailed: nobody signs in as one.
+            return await self._repo.create(data, user_id=acting_user.id), False
         if not data.password:
             raise UserValidationError("A password is required")
         hashed = data.model_copy(
@@ -494,8 +502,11 @@ class UserService:
         )
         # The admin chose this password, so the user must replace it with one
         # only they know before using anything else.
-        return await self._repo.create(
+        user = await self._repo.create(
             hashed, user_id=acting_user.id, must_change_password=True
+        )
+        return user, await self._verification.notify(
+            user, acting_user_id=acting_user.id
         )
 
     async def update(
@@ -505,7 +516,7 @@ class UserService:
         *,
         acting_user: User,
         acting_roles: Collection[str],
-    ) -> User:
+    ) -> tuple[User, bool]:
         """Apply a partial update to a User, authorizing the acting user.
 
         An ``admin`` may update any field of any user sharing their own
@@ -523,7 +534,8 @@ class UserService:
         :meth:`repositories.user.SqlUserRepository.update`).
 
         Changing the email address clears ``email_verified`` unless the same
-        update sets it.
+        update sets it, and mails a verification link to the new address as
+        :meth:`create` does.
 
         A blank or omitted password leaves the stored password unchanged; a
         non-empty password is hashed before persistence, and every login
@@ -540,7 +552,7 @@ class UserService:
                 held only through a group still takes the admin path below.
 
         Returns:
-            The updated User.
+            The updated User, and whether a verification email was queued.
 
         Raises:
             NotFoundError: If no user exists with the given ID, or if it
@@ -596,11 +608,9 @@ class UserService:
             raise ForbiddenError(
                 "Only admins can update other users or non-self-service fields"
             )
-        if (
-            data.email is not None
-            and data.email != target.email
-            and data.email_verified is None
-        ):
+        # Decided before the write, which changes ``target`` itself.
+        address_changed = data.email is not None and data.email != target.email
+        if address_changed and data.email_verified is None:
             # Nobody has shown that the user reads mail at the new address.
             update["email_verified"] = False
         password = update.get("password")
@@ -618,12 +628,16 @@ class UserService:
                 must_change_password = True
         else:
             update.pop("password", None)
-        return await self._repo.update(
+        user = await self._repo.update(
             target_id,
             UserUpdate(**update),
             user_id=acting_user.id,
             must_change_password=must_change_password,
         )
+        queued = address_changed and await self._verification.notify(
+            user, acting_user_id=acting_user.id
+        )
+        return user, queued
 
     async def delete(self, user_id: str, *, acting_user: User) -> None:
         """Delete a User.

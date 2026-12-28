@@ -1,9 +1,8 @@
 import { test } from "@e2e-dev/web";
-import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
 import { createEchoServer, createGroup, createUser, type SeededUser } from "./support/seed.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 import {
   type Cast,
   type ScenarioOptions,
@@ -35,11 +34,6 @@ import {
  * two-task workflow — "Request approval", then "Echo the text" with a script
  * MCP server's `echo` tool — and plays the run through.
  */
-
-/** Returns the list row whose text matches `text`. */
-function row(screen: Screen, text: string | RegExp) {
-  return screen.getByTestId("data-table-row").filter({ hasText: text });
-}
 
 /** Starts a published run of `workflowId` as the cast's requester and returns its id. */
 async function run(cast: Cast, workflowId: string): Promise<string> {

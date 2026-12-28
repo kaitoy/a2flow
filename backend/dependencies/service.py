@@ -435,6 +435,7 @@ def get_user_service(
     repo: UserRepositoryDep,
     effective_roles: EffectiveRoleRepositoryDep,
     sessions: AuthSessionRepositoryDep,
+    verification: EmailVerificationServiceDep,
 ) -> UserService:
     """Create a UserService backed by the request's repositories.
 
@@ -444,7 +445,7 @@ def get_user_service(
     their own profile page. ``EffectiveRoleRepositoryDep`` is tenant-unscoped
     and therefore safe to pull in here.
     """
-    return UserService(repo, effective_roles, sessions)
+    return UserService(repo, effective_roles, sessions, verification)
 
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]

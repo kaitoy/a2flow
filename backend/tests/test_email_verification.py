@@ -3,7 +3,6 @@
 import json
 import re
 import time
-from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -17,16 +16,13 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
-from dependencies.service import get_system_settings_service
-from infrastructure.email_sender import SmtpConfig
+from infrastructure.bootstrap import seed_system_settings
 from infrastructure.secret_cipher import get_secret_cipher
-from main import app
 from models.outbound_email import OutboundEmail
-from models.system_settings import SmtpSecurity
 from models.user import SYSTEM_USER_ID, User, UserUpdate
 from repositories.user import SqlUserRepository
 from tests._envelope import assert_err, assert_ok
-from tests._seed import DEFAULT_TEST_TENANT_ID, seed_tenant
+from tests._seed import DEFAULT_TEST_TENANT_ID, enable_smtp, seed_tenant
 from tests.test_users import user_env  # noqa: F401 -- pytest fixture
 
 ADMIN = {"X-User-Roles": "admin"}
@@ -40,23 +36,11 @@ FORM = {
 
 
 @dataclass
-class StubSettings:
-    """Stands in for the System Settings the SMTP configuration is read from."""
-
-    smtp: SmtpConfig | None
-
-    async def resolve_smtp(self) -> SmtpConfig | None:
-        """Return the configured relay, or ``None`` when delivery is off."""
-        return self.smtp
-
-
-@dataclass
 class Env:
-    """The API client, its database, and the stubbed settings."""
+    """The API client and its database."""
 
     client: AsyncClient
     engine: AsyncEngine
-    settings: StubSettings
 
     async def create(self, **fields: Any) -> dict[str, Any]:
         """Create a user as an admin and return the response data."""
@@ -106,23 +90,15 @@ class Env:
 async def env(
     user_env: tuple[AsyncClient, AsyncEngine],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
-) -> AsyncGenerator[Env, None]:
-    """Configure mail delivery; ``user_env`` clears the overrides."""
+) -> Env:
+    """Configure mail delivery."""
     monkeypatch.setenv("APP_BASE_URL", "http://a2.test")
     get_settings.cache_clear()
-    settings = StubSettings(
-        SmtpConfig(
-            host="smtp.example.com",
-            port=25,
-            security=SmtpSecurity.none,
-            username=None,
-            password=None,
-            from_email="a2flow@example.com",
-            from_name=None,
-        )
-    )
-    app.dependency_overrides[get_system_settings_service] = lambda: settings
-    yield Env(*user_env, settings)
+    client, engine = user_env
+    async with AsyncSession(engine) as session:
+        await seed_system_settings(session)
+        await enable_smtp(session)
+    return Env(client, engine)
 
 
 async def test_create_mails_a_link_that_verifies(env: Env) -> None:
@@ -158,7 +134,8 @@ async def test_create_skips_a_super_admin(env: Env) -> None:
 
 
 async def test_create_skips_without_smtp(env: Env) -> None:
-    env.settings.smtp = None
+    async with AsyncSession(env.engine) as session:
+        await enable_smtp(session, smtp_enabled=False)
     assert (await env.create())["verificationEmailQueued"] is False
     assert await env.mails() == []
 

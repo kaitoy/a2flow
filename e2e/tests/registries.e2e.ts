@@ -2,7 +2,7 @@ import { test } from "@e2e-dev/web";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
 import { createEchoServer, createTenant, createUser, ECHO_SCRIPT } from "./support/seed.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 
 /**
  * The registries the agent builds on, as the manual describes them:
@@ -238,11 +238,11 @@ describe("agent skills", () => {
     await developer.api.signIn(browser);
     await app.open("/agent-skills");
     await filterList(screen, "name", name);
-    const row = screen.getByTestId("data-table-row").filter({ hasText: name });
-    await expect(row.getByTestId("agent-skill-status")).toHaveText(/^failed$/i, {
+    const skill = row(screen, name);
+    await expect(skill.getByTestId("agent-skill-status")).toHaveText(/^failed$/i, {
       timeout: 60_000,
     });
-    await expect(row.getByTestId("agent-skill-generate")).toBeDisabled();
+    await expect(skill.getByTestId("agent-skill-generate")).toBeDisabled();
   });
 
   test("the built-in A2Flow skill is ready and cannot be changed, pulled or deleted", async ({

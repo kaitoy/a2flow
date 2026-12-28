@@ -29,7 +29,8 @@ async def user_env() -> AsyncGenerator[tuple[AsyncClient, AsyncEngine], None]:
     await seed_tenant(mem_engine, DEFAULT_TEST_TENANT_ID)
 
     async def override_get_session() -> AsyncGenerator[AsyncSession, None]:
-        async with AsyncSession(mem_engine) as session:
+        # As in infrastructure.database.get_session.
+        async with AsyncSession(mem_engine, expire_on_commit=False) as session:
             yield session
 
     app.dependency_overrides[get_session] = override_get_session

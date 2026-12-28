@@ -67,6 +67,23 @@ async def _to_read(service: UserService, user: User) -> UserRead:
     )
 
 
+async def _to_write_read(
+    service: UserService, user: User, queued: bool
+) -> UserWriteRead:
+    """Project a user just created or updated into the view those routes return.
+
+    Args:
+        service: The user service, used to resolve group-inherited roles and tags.
+        user: The user to project.
+        queued: Whether the write queued a verification email.
+
+    Returns:
+        The read view plus ``verification_email_queued``.
+    """
+    read = await _to_read(service, user)
+    return UserWriteRead(**read.model_dump(), verification_email_queued=queued)
+
+
 async def _to_read_many(service: UserService, users: list[User]) -> list[UserRead]:
     """Project a page of users into read views with one membership query per kind.
 
@@ -100,7 +117,6 @@ async def _to_read_many(service: UserService, users: list[User]) -> list[UserRea
 async def create_user(
     body: UserCreate,
     service: UserServiceDep,
-    verification: EmailVerificationServiceDep,
     acting_user: CurrentUserDep,
     meta: ApiMetaDep,
 ) -> ApiResponse[UserWriteRead]:
@@ -112,13 +128,8 @@ async def create_user(
     when email delivery is configured; ``verificationEmailQueued`` says whether
     one was queued.
     """
-    user = await service.create(body, acting_user=acting_user)
-    read = await _to_read(service, user)
-    queued = await verification.notify(user, acting_user_id=acting_user.id)
-    return ApiResponse(
-        meta=meta,
-        data=UserWriteRead(**read.model_dump(), verification_email_queued=queued),
-    )
+    user, queued = await service.create(body, acting_user=acting_user)
+    return ApiResponse(meta=meta, data=await _to_write_read(service, user, queued))
 
 
 @router.get("", response_model=ApiResponse[list[UserRead]])
@@ -198,7 +209,6 @@ async def update_user(
     user_id: str,
     body: UserUpdate,
     service: UserServiceDep,
-    verification: EmailVerificationServiceDep,
     acting_user: CurrentUserDep,
     acting_roles: EffectiveRolesDep,
     meta: ApiMetaDep,
@@ -213,18 +223,10 @@ async def update_user(
     Changing the address clears ``emailVerified`` unless the same request sets
     it, and mails a verification link to the new address as creation does.
     """
-    old_email = (await service.get(user_id, acting_user=acting_user)).email
-    user = await service.update(
+    user, queued = await service.update(
         user_id, body, acting_user=acting_user, acting_roles=acting_roles
     )
-    read = await _to_read(service, user)
-    queued = user.email != old_email and await verification.notify(
-        user, acting_user_id=acting_user.id
-    )
-    return ApiResponse(
-        meta=meta,
-        data=UserWriteRead(**read.model_dump(), verification_email_queued=queued),
-    )
+    return ApiResponse(meta=meta, data=await _to_write_read(service, user, queued))
 
 
 @router.post(

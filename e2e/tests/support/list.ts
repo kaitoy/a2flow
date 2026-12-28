@@ -1,6 +1,11 @@
 import type { Screen } from "e2e";
 import { expect } from "e2e";
 
+/** Returns the list row whose text matches `text`. */
+export function row(screen: Screen, text: string | RegExp) {
+  return screen.getByTestId("data-table-row").filter({ hasText: text });
+}
+
 /**
  * Filters the list on screen by one column, so the rows a test looks for are
  * on the first page. A list shows 20 rows a page, and the suite's shared

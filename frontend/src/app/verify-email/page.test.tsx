@@ -23,7 +23,7 @@ describe("VerifyEmailPage", () => {
     server.use(http.post(URL, spy));
 
     render(<VerifyEmailPage />);
-    const button = await screen.findByTestId("verify-email-submit");
+    const button = await screen.findByTestId("mailed-link-submit");
     expect(spy).not.toHaveBeenCalled();
     await userEvent.click(button);
 
@@ -37,9 +37,9 @@ describe("VerifyEmailPage", () => {
     server.use(http.post(URL, spy));
 
     render(<VerifyEmailPage />);
-    await userEvent.click(await screen.findByTestId("verify-email-submit"));
+    await userEvent.click(await screen.findByTestId("mailed-link-submit"));
 
-    await vi.waitFor(() => expect(screen.getByTestId("verify-email-submit")).toBeEnabled());
+    await vi.waitFor(() => expect(screen.getByTestId("mailed-link-submit")).toBeEnabled());
     expect(spy).toHaveBeenCalled();
     expect(screen.queryByTestId("verify-email-done")).not.toBeInTheDocument();
   });
@@ -47,7 +47,7 @@ describe("VerifyEmailPage", () => {
   it("says so when the link carries no token", async () => {
     window.history.pushState({}, "", "/verify-email");
     render(<VerifyEmailPage />);
-    expect(await screen.findByTestId("verify-email-no-token")).toBeInTheDocument();
-    expect(screen.queryByTestId("verify-email-submit")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("mailed-link-no-token")).toBeInTheDocument();
+    expect(screen.queryByTestId("mailed-link-submit")).not.toBeInTheDocument();
   });
 });

@@ -12,7 +12,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UserCog, User as UsersIcon } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import type React from "react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -186,10 +185,6 @@ export default function UserDetailPage() {
   // never be a member of a tenant's group, so the picker is not offered.
   const canJoinGroups = originalTenantId !== null;
 
-  // The address and flag as last loaded, which the verification button and the
-  // clearing of the flag on an edited address are judged against.
-  const [savedEmail, setSavedEmail] = useState({ address: "", verified: false });
-
   const save = useAsyncAction({ showDone: false });
   const sendVerification = useAsyncAction({ showDone: false });
   const {
@@ -199,7 +194,8 @@ export default function UserDetailPage() {
     getValues,
     setValue,
     watch,
-    formState: { errors },
+    // `defaultValues` is what `reset` last got: the user as loaded.
+    formState: { errors, defaultValues: saved },
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onTouched",
@@ -219,8 +215,8 @@ export default function UserDetailPage() {
     canEdit &&
     !serviceAccount &&
     originalTenantId !== null &&
-    !savedEmail.verified &&
-    watch("email") === savedEmail.address;
+    !saved?.emailVerified &&
+    watch("email") === saved?.email;
 
   useEffect(() => {
     getUser(userId, SUPPRESS_FORBIDDEN_TOAST)
@@ -235,7 +231,6 @@ export default function UserDetailPage() {
         setGroupRoles(user.groupRoles ?? []);
         setGroupTagIds(user.groupTagIds ?? []);
         setOriginalTenantId(user.tenantId ?? null);
-        setSavedEmail({ address: user.email, verified: user.emailVerified });
         reset({
           firstName: user.firstName,
           lastName: user.lastName,
@@ -290,7 +285,7 @@ export default function UserDetailPage() {
     };
     // The user may have verified the address since this page loaded, so the flag
     // is sent only when the admin changed it or the address it is about.
-    if (values.email !== savedEmail.address || values.emailVerified !== savedEmail.verified) {
+    if (values.email !== saved?.email || values.emailVerified !== saved?.emailVerified) {
       body.emailVerified = values.emailVerified;
     }
     if (values.password) {
@@ -480,7 +475,7 @@ export default function UserDetailPage() {
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
                     setValue(
                       "emailVerified",
-                      e.target.value === savedEmail.address && savedEmail.verified
+                      e.target.value === saved?.email && saved?.emailVerified
                     ),
                 })}
               />

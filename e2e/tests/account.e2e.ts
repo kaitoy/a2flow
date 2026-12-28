@@ -6,8 +6,9 @@ import { Api, ApiError, BASE_URL, USER_PASSWORD, uniq } from "./support/api.ts";
 import { login } from "./support/login.ts";
 import { linkIn, waitForMail } from "./support/mail.ts";
 import { createTenant, createUser } from "./support/seed.ts";
+import { toast } from "./support/toast.ts";
 import { totp } from "./support/totp.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 
 /**
  * Signing in and a user's own account, as the manual describes them:
@@ -39,11 +40,6 @@ async function changePassword(screen: Screen, current: string, next: string): Pr
   await screen.getByTestId("password-next").fill(next);
   await screen.getByTestId("password-confirm").fill(next);
   await screen.getByTestId("password-submit").click();
-}
-
-/** Returns the toast whose text matches `text`. */
-function toast(screen: Screen, text: RegExp) {
-  return screen.getByTestId("toast").filter({ hasText: text });
 }
 
 /** Enters the current authenticator code for the key the sign-in screen shows. */
@@ -264,11 +260,7 @@ describe("the language preference", () => {
     await (await Api.admin()).signIn(browser);
     await app.open("/users");
     await filterList(screen, "username", user.username);
-    await screen
-      .getByTestId("data-table-row")
-      .filter({ hasText: user.username })
-      .getByTestId("user-impersonate")
-      .click();
+    await row(screen, user.username).getByTestId("user-impersonate").click();
     await screen.getByTestId("confirm-dialog-confirm").click();
     await expect(screen.getByTestId("impersonation-indicator")).toBeVisible({ timeout: 15_000 });
 
@@ -303,7 +295,7 @@ describe("signing up", () => {
 
     await app.clearState();
     await app.open(path);
-    await screen.getByTestId("signup-complete").click();
+    await screen.getByTestId("mailed-link-submit").click();
     await expect(screen.getByTestId("signup-tenant-name")).toHaveText(
       new RegExp(`^e2e-signup-${suffix.toLowerCase()}-[a-z0-9]{6}$`),
       { timeout: 15_000 }
@@ -315,13 +307,13 @@ describe("signing up", () => {
     // The link works once.
     await app.clearState();
     await app.open(path);
-    await screen.getByTestId("signup-complete").click();
+    await screen.getByTestId("mailed-link-submit").click();
     await expect(toast(screen, /invalid or has expired/i)).toBeVisible({ timeout: 15_000 });
   });
 
   test("says when the link is incomplete", async ({ app, screen }) => {
     await app.open("/signup/verify");
-    await expect(screen.getByTestId("signup-no-token")).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByTestId("mailed-link-no-token")).toBeVisible({ timeout: 15_000 });
   });
 
   test("refuses a username or password outside the rules", async () => {

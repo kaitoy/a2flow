@@ -173,7 +173,8 @@ the browser. [e2e/tests/support/](e2e/tests/support/) holds the helpers:
 | `api.ts` | `Api`, a signed-in REST client (`Api.admin()`, `Api.root()`, `Api.login(...)`) whose `signIn(browser)` hands its session to the browser; `uniq()` for unique names |
 | `seed.ts` | `createUser` (past its forced first password change), `createGroup`, `createTag`, `createTenant` (a throwaway tenant with its own Admin), `createEchoServer` (a stdlib-only Python script MCP server) |
 | `login.ts` | Signing in through the sign-in screen |
-| `list.ts` | `filterList`, which filters a list by one column so the row a test looks for is on the first page |
+| `list.ts` | `filterList`, which filters a list by one column so the row a test looks for is on the first page, and `row`, the row with a given text |
+| `toast.ts` | `toast`, the toast with a given text |
 | `mail.ts` | `waitForMail` and `linkIn`, reading what the SMTP sink received |
 | `totp.ts` | The current authenticator code for a key the sign-in screen shows |
 

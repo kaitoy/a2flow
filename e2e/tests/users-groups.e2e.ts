@@ -1,10 +1,10 @@
 import { test } from "@e2e-dev/web";
-import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, BASE_URL, USER_PASSWORD, uniq } from "./support/api.ts";
 import { createGroup, createTag, createUser } from "./support/seed.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 import { linkIn, waitForMail } from "./support/mail.ts";
+import { toast } from "./support/toast.ts";
 
 /**
  * Users and user groups, as website/docs/guides/users-and-groups.md describes
@@ -12,16 +12,6 @@ import { linkIn, waitForMail } from "./support/mail.ts";
  * list, a password set on edit, email verification, deleting a user) and "User Groups" (no Super
  * Admin grant, Admin-only writes, roles taking effect on the next request).
  */
-
-/** Returns the list row whose text matches `text`. */
-function row(screen: Screen, text: string) {
-  return screen.getByTestId("data-table-row").filter({ hasText: text });
-}
-
-/** Returns the toast whose text matches `text`. */
-function toast(screen: Screen, text: RegExp) {
-  return screen.getByTestId("toast").filter({ hasText: text });
-}
 
 describe("roles on a user", () => {
   test("Super Admin is offered only to a Super Admin, and excludes the other roles", async ({
@@ -115,9 +105,9 @@ describe("user accounts", () => {
     const path = link.slice(BASE_URL.length);
     await app.clearState();
     await app.open(path);
-    await expect(screen.getByTestId("verify-email-submit")).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByTestId("mailed-link-submit")).toBeVisible({ timeout: 15_000 });
     expect(await verified()).toBe(false);
-    await screen.getByTestId("verify-email-submit").click();
+    await screen.getByTestId("mailed-link-submit").click();
     await expect(screen.getByTestId("verify-email-done")).toBeVisible({ timeout: 15_000 });
     expect(await verified()).toBe(true);
 
@@ -133,7 +123,7 @@ describe("user accounts", () => {
     expect(await verified()).toBe(false);
     await waitForMail(moved);
     await app.open(path);
-    await screen.getByTestId("verify-email-submit").click();
+    await screen.getByTestId("mailed-link-submit").click();
     await expect(toast(screen, /invalid or has expired/i)).toBeVisible({ timeout: 15_000 });
     expect(await verified()).toBe(false);
 

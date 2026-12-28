@@ -241,9 +241,11 @@ def seal(purpose: str, claims: dict[str, Any]) -> str:
         claims: The JSON-serializable content.
 
     Returns:
-        The token: Fernet ciphertext under the master key.
+        The token: Fernet ciphertext under the master key, without its "="
+        padding, which some mail clients leave out of the links they make.
     """
-    return get_secret_cipher().encrypt(json.dumps({**claims, "purpose": purpose}))
+    token = get_secret_cipher().encrypt(json.dumps({**claims, "purpose": purpose}))
+    return token.rstrip("=")
 
 
 def unseal(purpose: str, token: str, ttl: int) -> dict[str, Any]:
@@ -261,7 +263,8 @@ def unseal(purpose: str, token: str, ttl: int) -> dict[str, Any]:
         ValueError: If the token is missing, unreadable, expired, or sealed
             for another purpose.
     """
-    claims: dict[str, Any] = json.loads(get_secret_cipher().decrypt(token, ttl=ttl))
+    padded = token + "=" * (-len(token) % 4)
+    claims: dict[str, Any] = json.loads(get_secret_cipher().decrypt(padded, ttl=ttl))
     if claims.get("purpose") != purpose:
         raise ValueError("The token was issued for another purpose")
     return claims

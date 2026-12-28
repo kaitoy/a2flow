@@ -1,10 +1,10 @@
 import { test } from "@e2e-dev/web";
-import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 import { waitForMail } from "./support/mail.ts";
 import { createGroup, createTag, createTenant, createUser } from "./support/seed.ts";
+import { toast } from "./support/toast.ts";
 
 /**
  * Tenants, acting as a tenant, impersonation and System Settings, as the manual
@@ -16,16 +16,6 @@ import { createGroup, createTag, createTenant, createUser } from "./support/seed
  * - website/docs/guides/system-settings.md — who may open it, the global Vault
  *   address, the tenant limit, and "Send test email".
  */
-
-/** Returns the list row whose text matches `text`. */
-function row(screen: Screen, text: string) {
-  return screen.getByTestId("data-table-row").filter({ hasText: text });
-}
-
-/** Returns the toast whose text matches `text`. */
-function toast(screen: Screen, text: RegExp) {
-  return screen.getByTestId("toast").filter({ hasText: text });
-}
 
 describe("tenant records", () => {
   test("a Super Admin creates a tenant; its Name must be kebab-case", async ({

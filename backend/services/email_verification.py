@@ -95,9 +95,7 @@ class EmailVerificationService:
         ):
             return False
         token = seal(_PURPOSE, {"user_id": user.id, "email": user.email})
-        # Some mail clients leave trailing "=" out of the link they make, so the
-        # padding is dropped here and restored in confirm().
-        link = f"{base_url}/verify-email#{token.rstrip('=')}"
+        link = f"{base_url}/verify-email#{token}"
         SqlOutboundEmailRepository(self._session, tenant_id=user.tenant_id).stage(
             OutboundEmailCreate(
                 to_email=user.email,
@@ -138,11 +136,7 @@ class EmailVerificationService:
                 expired, or the user is deleted or has another address now.
         """
         try:
-            claims = unseal(
-                _PURPOSE,
-                token + "=" * (-len(token) % 4),
-                int(LINK_TTL.total_seconds()),
-            )
+            claims = unseal(_PURPOSE, token, int(LINK_TTL.total_seconds()))
         except ValueError as exc:
             raise InvalidEmailVerificationLinkError() from exc
         if not await self._users.mark_email_verified(
