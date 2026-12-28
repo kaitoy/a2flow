@@ -277,3 +277,24 @@ describe("NewUserPage", () => {
     expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
   });
 });
+
+describe("NewUserPage verification email", () => {
+  it.each([
+    [true, "User created. A verification email is on its way."],
+    [false, "User created"],
+  ])("with verificationEmailQueued=%s says %s", async (verificationEmailQueued, message) => {
+    server.use(
+      http.post("http://localhost:8000/api/v1/users", () =>
+        envelope({ ...CREATED_USER, verificationEmailQueued }, 201)
+      )
+    );
+    const user = userEvent.setup();
+    const { store: pageStore } = renderPage();
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() =>
+      expect(pageStore.getState().toast.items.map((toast) => toast.message)).toContain(message)
+    );
+  });
+});

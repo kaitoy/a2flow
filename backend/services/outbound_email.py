@@ -1,7 +1,8 @@
 """Use case service for OutboundEmail: List, Get, and status-gated Delete.
 
-Rows are created only by :class:`services.notification_dispatch.NotificationDispatcher`
-(via :meth:`repositories.outbound_email.OutboundEmailRepository.stage`, inside the
+Rows are created by :class:`services.notification_dispatch.NotificationDispatcher`,
+:class:`services.email_verification.EmailVerificationService`, and the built-in
+``send_email`` tool (via :meth:`repositories.outbound_email.OutboundEmailRepository.stage`, inside the
 caller's own transaction) and mutated only by
 :class:`repositories.outbound_email_queue.SqlOutboundEmailQueue`'s named lifecycle
 steps -- see :mod:`models.outbound_email`. This service therefore exposes only the

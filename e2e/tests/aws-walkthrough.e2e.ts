@@ -1,7 +1,7 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { loginAsAdmin } from "./support/login.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 
 /** The demo data's mock of `aws___call_aws` (DEMO_CALL_AWS_MOCK_ID in backend/infrastructure/demo_data.py). */
 const DEMO_CALL_AWS_MOCK_ID = "00000000-0000-0000-0000-00000000d601";
@@ -22,8 +22,6 @@ test(
   "the demo AWS EC2 launch plays through with tool mocks",
   { timeout: 300_000 },
   async ({ app, screen, browser }) => {
-    const row = (text: string) => screen.getByTestId("data-table-row").filter({ hasText: text });
-
     await loginAsAdmin(app, screen);
 
     // Load the demo data. Loading again (a CI retry) just restores what is missing.
@@ -37,7 +35,7 @@ test(
     // Act as the demo developer: only a developer may run a draft.
     await app.open("/users");
     await filterList(screen, "username", "demo-aws-developer");
-    await row("demo-aws-developer").getByTestId("user-impersonate").click();
+    await row(screen, "demo-aws-developer").getByTestId("user-impersonate").click();
     await screen.getByTestId("confirm-dialog-confirm").click();
     await expect(screen.getByTestId("impersonation-indicator")).toContainText(
       /demo-aws-developer/i,
@@ -46,7 +44,7 @@ test(
 
     // The skill is cloned from GitHub in the background after the load.
     await app.open("/agent-skills");
-    const skill = row("Demo AWS EC2 Launch");
+    const skill = row(screen, "Demo AWS EC2 Launch");
     await expect
       .poll(
         async () => {

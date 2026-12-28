@@ -50,6 +50,7 @@ import {
   getUserGroupsForUser,
   isForbiddenError,
   SUPPRESS_FORBIDDEN_TOAST,
+  sendVerificationEmail,
   setUserGroups,
   startImpersonation,
   type UserUpdate,
@@ -87,6 +88,10 @@ type FormValues = z.infer<typeof schema>;
  * phone (turn it off, save, and on again if the user must keep it). A
  * service account has neither a password nor two-factor sign-in, so both
  * fields are left out for one.
+ *
+ * Editing the address clears **Email verified**, since nobody has shown that the
+ * user reads mail there; an admin may tick it again to vouch for it. While the
+ * saved address is unverified, a button mails the user a verification link.
  *
  * Below the form an admin sees the user's personal access tokens, and may
  * issue or revoke them.
@@ -181,12 +186,16 @@ export default function UserDetailPage() {
   const canJoinGroups = originalTenantId !== null;
 
   const save = useAsyncAction({ showDone: false });
+  const sendVerification = useAsyncAction({ showDone: false });
   const {
     register,
     handleSubmit,
     reset,
     getValues,
-    formState: { errors },
+    setValue,
+    watch,
+    // `defaultValues` is what `reset` last got: the user as loaded.
+    formState: { errors, defaultValues: saved },
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onTouched",
@@ -200,6 +209,14 @@ export default function UserDetailPage() {
       totpEnabled: false,
     },
   });
+
+  // A link goes to the saved address, so none is offered while it is being edited.
+  const canSendVerification =
+    canEdit &&
+    !serviceAccount &&
+    originalTenantId !== null &&
+    !saved?.emailVerified &&
+    watch("email") === saved?.email;
 
   useEffect(() => {
     getUser(userId, SUPPRESS_FORBIDDEN_TOAST)
@@ -262,26 +279,47 @@ export default function UserDetailPage() {
       lastName: values.lastName,
       email: values.email,
       enabled: values.enabled,
-      emailVerified: values.emailVerified,
       totpEnabled: values.totpEnabled,
       roles,
       tenantId,
     };
+    // The user may have verified the address since this page loaded, so the flag
+    // is sent only when the admin changed it or the address it is about.
+    if (values.email !== saved?.email || values.emailVerified !== saved?.emailVerified) {
+      body.emailVerified = values.emailVerified;
+    }
     if (values.password) {
       body.password = values.password;
     }
     try {
       await save.run(async () => {
-        await updateUser(userId, body);
+        const updated = await updateUser(userId, body);
         // Membership is a separate sub-resource, so it is only written when it
         // actually changed. It goes second because its response carries the
         // freshly resolved `groupRoles`.
         if (!sameIds(groupIds, savedGroupIds)) {
           await setUserGroups(userId, groupIds);
         }
-        dispatch(showToast({ message: t("users.userUpdated") }));
+        dispatch(
+          showToast({
+            message: t(
+              updated.verificationEmailQueued
+                ? "users.userUpdatedVerificationSent"
+                : "users.userUpdated"
+            ),
+          })
+        );
         router.push("/users");
       });
+    } catch {
+      // Failure toast is shown globally by api.ts; nothing else to do here.
+    }
+  }
+
+  async function handleSendVerification() {
+    try {
+      await sendVerification.run(() => sendVerificationEmail(userId));
+      dispatch(showToast({ message: t("users.verificationEmailSent") }));
     } catch {
       // Failure toast is shown globally by api.ts; nothing else to do here.
     }
@@ -429,7 +467,18 @@ export default function UserDetailPage() {
             error={errors.email?.message}
           >
             {canEdit ? (
-              <Input id="email" type="email" {...register("email")} />
+              <Input
+                id="email"
+                data-testid="user-email"
+                type="email"
+                {...register("email", {
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                    setValue(
+                      "emailVerified",
+                      e.target.value === saved?.email && saved?.emailVerified
+                    ),
+                })}
+              />
             ) : (
               <ReadOnlyField>{getValues("email") || EMPTY_VALUE}</ReadOnlyField>
             )}
@@ -473,7 +522,22 @@ export default function UserDetailPage() {
           {canEdit ? (
             <>
               <Checkbox label={t("common.enabled")} {...register("enabled")} />
-              <Checkbox label={t("users.emailVerified")} {...register("emailVerified")} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Checkbox label={t("users.emailVerified")} {...register("emailVerified")} />
+                {canSendVerification && (
+                  <Button
+                    data-testid="user-send-verification-email"
+                    type="button"
+                    variant="secondary"
+                    disabled={sendVerification.inFlight}
+                    status={sendVerification.status}
+                    pendingLabel={t("common.sending")}
+                    onClick={handleSendVerification}
+                  >
+                    {t("users.sendVerificationEmail")}
+                  </Button>
+                )}
+              </div>
               {!serviceAccount && (
                 <div>
                   <Checkbox

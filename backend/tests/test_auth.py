@@ -30,16 +30,15 @@ from models.login_failure import LoginFailure
 from models.tenant import DEFAULT_LOGIN_MAX_FAILURES, Tenant
 from models.user import SYSTEM_USER_ID, Role, User, UserUpdate
 from repositories.auth_session import SqlAuthSessionRepository
-from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.exceptions import TooManyLoginAttemptsError, UnauthorizedError
 from repositories.login_failure import SqlLoginFailureRepository
 from repositories.tenant import SqlTenantRepository
 from repositories.user import SqlUserRepository
 from services.auth import AuthService, LoginResult
-from services.user import UserService
 from tests._engine import make_test_engine, pg_url
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
+from tests._services import make_user_service
 from tests.conftest import AUTH_PASSWORD, AUTH_USERNAME
 
 
@@ -676,10 +675,7 @@ async def test_password_reset_revokes_the_targets_sessions(
         )
         assert isinstance(kept, LoginResult)
 
-        users = UserService(
-            SqlUserRepository(session), SqlEffectiveRoleRepository(session), sessions
-        )
-        await users.update(
+        await make_user_service(session).update(
             target.id,
             UserUpdate(password="a-brand-new-password"),
             acting_user=admin,

@@ -696,3 +696,96 @@ describe("UserDetailPage group membership", () => {
     expect(await screen.findByText("SSO")).toBeInTheDocument();
   });
 });
+
+describe("UserDetailPage email verification", () => {
+  const USER_URL = "http://localhost:8000/api/v1/users/:userId";
+  const TENANT_USER = { ...FULL_USER, tenantId: "tenant-1" };
+
+  /** Serve `user`, and collect the body of each save. */
+  function serve(user: object) {
+    setup();
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.get(USER_URL, () => envelope(user)),
+      http.patch(USER_URL, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return envelope(user);
+      })
+    );
+    return bodies;
+  }
+
+  /** Render the page and return its address field and verified checkbox. */
+  async function open() {
+    renderPage();
+    const email = await screen.findByDisplayValue("alice@example.com");
+    return { email, verified: screen.getByRole("checkbox", { name: "Email verified" }) };
+  }
+
+  it("clears the flag when the address is edited, and lets an admin set it again", async () => {
+    const bodies = serve({ ...TENANT_USER, emailVerified: true });
+    const { email, verified } = await open();
+    expect(verified).toBeChecked();
+
+    await userEvent.type(email, ".au");
+    expect(verified).not.toBeChecked();
+    await userEvent.click(verified);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ email: "alice@example.com.au", emailVerified: true });
+  });
+
+  it("submits a cleared flag with a changed address", async () => {
+    const bodies = serve({ ...TENANT_USER, emailVerified: true });
+    const { email } = await open();
+    await userEvent.type(email, ".au");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ emailVerified: false });
+  });
+
+  // The user may have verified the address since the page loaded, so a flag the
+  // admin did not touch must not be written back.
+  it.each([true, false])("leaves an untouched flag (%s) out of the save", async (emailVerified) => {
+    const bodies = serve({ ...TENANT_USER, emailVerified });
+    const { email, verified } = await open();
+    await userEvent.type(email, "x{Backspace}");
+    expect((verified as HTMLInputElement).checked).toBe(emailVerified);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty("emailVerified");
+  });
+
+  it("submits a flag the admin changed", async () => {
+    const bodies = serve(TENANT_USER);
+    const { verified } = await open();
+    await userEvent.click(verified);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ emailVerified: true });
+  });
+
+  it("sends a verification email on request, but not to an unsaved address", async () => {
+    serve(TENANT_USER);
+    const sendSpy = vi.fn(() => envelope(null));
+    server.use(http.post(`${USER_URL}/verification-email`, sendSpy));
+    const { email } = await open();
+
+    await userEvent.click(screen.getByTestId("user-send-verification-email"));
+    await waitFor(() => expect(sendSpy).toHaveBeenCalledTimes(1));
+
+    await userEvent.type(email, ".au");
+    expect(screen.queryByTestId("user-send-verification-email")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a verified address", { emailVerified: true }],
+    ["a service account", { serviceAccount: true }],
+    ["a user without a tenant", { tenantId: null }],
+  ])("offers no verification email for %s", async (_, fields) => {
+    serve({ ...TENANT_USER, ...fields });
+    await open();
+    expect(screen.queryByTestId("user-send-verification-email")).not.toBeInTheDocument();
+  });
+});

@@ -851,6 +851,8 @@ export const ja = {
     "このテナントの LLM がまだ設定されていません。管理者設定でモデルと API キーを入力するよう、管理者に依頼してください。",
   "errors.SKILL_NOT_READY": "スキルに公開済みのリビジョンがまだありません。",
   "errors.SUMMARIZATION_FAILED": "要約を生成できませんでした。",
+  "errors.INVALID_EMAIL_VERIFICATION_LINK":
+    "この確認リンクは無効か、期限が切れています。管理者に再送を依頼してください。",
   "errors.INVALID_SIGNUP_LINK":
     "このサインアップのリンクは無効か、期限が切れています。もう一度サインアップしてください。",
   "errors.CAPTCHA_FAILED":
@@ -1374,6 +1376,18 @@ export const ja = {
     "無効にすると登録済みの認証アプリも削除されます。次に有効になったとき、ユーザーはアプリを登録し直します。",
   "users.userCreated": "ユーザーを作成しました",
   "users.userUpdated": "ユーザーを更新しました",
+  "users.userCreatedVerificationSent": "ユーザーを作成しました。確認メールを送信します。",
+  "users.userUpdatedVerificationSent": "ユーザーを更新しました。確認メールを送信します。",
+  "users.sendVerificationEmail": "確認メールを送信",
+  "users.verificationEmailSent": "確認メールを送信します",
+  "verifyEmail.title": "メールアドレスの確認",
+  "verifyEmail.message":
+    "下のボタンを押して、このメールアドレスがあなたのものであることを確認してください。",
+  "verifyEmail.submit": "メールアドレスを確認",
+  "verifyEmail.verifying": "確認中…",
+  "verifyEmail.doneTitle": "メールアドレスを確認しました",
+  "verifyEmail.doneMessage": "メールアドレスの確認が完了しました。このページは閉じてかまいません。",
+  "verifyEmail.linkIncomplete": "このリンクは不完全です。メールのリンクをもう一度開いてください。",
   "users.verified": "確認済み",
   "workflowExecutions.agentSkillCommit": "エージェントスキルのコミット",
   "workflowExecutions.agentSkillRepoPath": "エージェントスキルのリポジトリパス",

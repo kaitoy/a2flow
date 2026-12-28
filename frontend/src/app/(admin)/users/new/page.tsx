@@ -131,7 +131,15 @@ export default function NewUserPage() {
         if (groupIds.length > 0) {
           await setUserGroups(created.id, groupIds);
         }
-        dispatch(showToast({ message: t("users.userCreated") }));
+        dispatch(
+          showToast({
+            message: t(
+              created.verificationEmailQueued
+                ? "users.userCreatedVerificationSent"
+                : "users.userCreated"
+            ),
+          })
+        );
         router.push("/users");
       });
     } catch {

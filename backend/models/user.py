@@ -536,3 +536,11 @@ class UserRead(BaseEntity):
     def _serialize_deleted_at(self, dt: datetime | None) -> str | None:
         """Serialize the timestamp as ISO-8601 with a ``Z`` suffix, or ``None`` when unset."""
         return _serialize_deleted_at(dt)
+
+
+class UserWriteRead(UserRead):
+    """Read view returned when a user is created or updated."""
+
+    #: Whether this write queued a verification email to the user's address
+    #: (see :mod:`services.email_verification`).
+    verification_email_queued: bool = False

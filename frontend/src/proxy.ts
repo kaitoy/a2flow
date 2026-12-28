@@ -30,6 +30,13 @@ const SESSION_COOKIE_NAME = "a2flow_session";
 const BACKEND_BASE_URL = process.env.BACKEND_BASE_URL ?? "http://localhost:8000";
 
 /**
+ * Pages open with or without a session: `/signed-out`, where signing out lands,
+ * and `/signup/verify` and `/verify-email`, where a mailed link lands in
+ * whatever browser opens it.
+ */
+const OPEN_PATHS = new Set(["/signed-out", "/signup/verify", "/verify-email"]);
+
+/**
  * Builds the backend destination for an `/api/*` or `/openapi.json` request,
  * preserving path and query string.
  *
@@ -63,8 +70,7 @@ function redirectTo(request: NextRequest, target: string): NextResponse {
  * unauthenticated visitors to `/login` -- asking it to return to the page they
  * asked for -- and authenticated visitors away from `/login` and `/signup`
  * (which are open only without a session) for every other path.
- * `/signed-out`, where signing out lands, and `/signup/verify`, where a
- * sign-up confirmation link lands in whatever browser opens it, are open to both.
+ * {@link OPEN_PATHS} are open to both.
  *
  * @param request - The incoming request.
  * @returns A rewrite or redirect response, or `NextResponse.next()` to continue.
@@ -78,7 +84,7 @@ export function proxy(request: NextRequest): NextResponse {
     );
   }
 
-  if (pathname === "/signed-out" || pathname === "/signup/verify") {
+  if (OPEN_PATHS.has(pathname)) {
     return NextResponse.next();
   }
 

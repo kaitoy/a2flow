@@ -153,7 +153,7 @@ checks, so a change to one of those pages comes with a change to its test.
 | Test | Flow |
 |---|---|
 | `tests/tags.e2e.ts` | An admin creates, edits, and deletes a tag |
-| `tests/users-groups.e2e.ts` | The Super Admin role (offered to a Super Admin only, exclusive), roles from groups, a disabled account's badge, a password reset by an admin, deleting a user who owns records, and user groups (no Super Admin grant, Admin-only writes, roles applied on the next request) |
+| `tests/users-groups.e2e.ts` | The Super Admin role (offered to a Super Admin only, exclusive), roles from groups, a disabled account's badge, a password reset by an admin, verifying an address through the mailed link, deleting a user who owns records, and user groups (no Super Admin grant, Admin-only writes, roles applied on the next request) |
 | `tests/registries.e2e.ts` | Secrets (values never returned, Vault secrets Admin-only, missing references refused), MCP servers (save-time script checks, `${env:NAME}`, Test Run, Fetch tools), agent skills (no password over `http://`, no Generate without a revision), and knowledge-base source rules |
 | `tests/access-tags.e2e.ts` | The tag record's rules, who writes plain and access-control tags, who sees a record carrying access-control tags, the attach guard rail, and renaming and deleting |
 | `tests/account.e2e.ts` | Sign-in lockout, two-factor authentication (personal, tenant-required, and skipped on a remembered device), the forced first password change, the Password card's rules, the language preference, sign-up through the mailed link, and the privacy policy link |
@@ -173,7 +173,8 @@ the browser. [e2e/tests/support/](e2e/tests/support/) holds the helpers:
 | `api.ts` | `Api`, a signed-in REST client (`Api.admin()`, `Api.root()`, `Api.login(...)`) whose `signIn(browser)` hands its session to the browser; `uniq()` for unique names |
 | `seed.ts` | `createUser` (past its forced first password change), `createGroup`, `createTag`, `createTenant` (a throwaway tenant with its own Admin), `createEchoServer` (a stdlib-only Python script MCP server) |
 | `login.ts` | Signing in through the sign-in screen |
-| `list.ts` | `filterList`, which filters a list by one column so the row a test looks for is on the first page |
+| `list.ts` | `filterList`, which filters a list by one column so the row a test looks for is on the first page, and `row`, the row with a given text |
+| `toast.ts` | `toast`, the toast with a given text |
 | `mail.ts` | `waitForMail` and `linkIn`, reading what the SMTP sink received |
 | `totp.ts` | The current authenticator code for a key the sign-in screen shows |
 

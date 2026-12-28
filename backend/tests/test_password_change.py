@@ -15,7 +15,6 @@ from infrastructure.password import hash_password
 from models.login_failure import LoginFailure
 from models.user import SYSTEM_USER_ID, Role, User, UserCreate, UserUpdate
 from repositories.auth_session import SqlAuthSessionRepository
-from repositories.effective_roles import SqlEffectiveRoleRepository
 from repositories.exceptions import ForbiddenError, UnauthorizedError
 from repositories.login_failure import SqlLoginFailureRepository
 from repositories.tenant import SqlTenantRepository
@@ -25,6 +24,7 @@ from services.user import UserService
 from tests._engine import make_test_engine
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
+from tests._services import make_user_service
 from tests.conftest import AUTH_PASSWORD, AUTH_USERNAME
 
 NEW_PASSWORD = "a-brand-new-password"
@@ -224,17 +224,13 @@ def _user(
 
 def _services(session: AsyncSession) -> tuple[AuthService, UserService]:
     """Build the auth and user services over one session."""
-    sessions = SqlAuthSessionRepository(session)
     auth = AuthService(
         SqlUserRepository(session),
-        sessions,
+        SqlAuthSessionRepository(session),
         SqlTenantRepository(session),
         SqlLoginFailureRepository(session),
     )
-    users = UserService(
-        SqlUserRepository(session), SqlEffectiveRoleRepository(session), sessions
-    )
-    return auth, users
+    return auth, make_user_service(session)
 
 
 @pytest.mark.asyncio
@@ -279,7 +275,7 @@ async def test_admin_chosen_passwords_must_be_changed(engine: Any) -> None:
         _, users = _services(session)
         roles = [Role.admin.value]
 
-        created = await users.create(
+        created, _ = await users.create(
             UserCreate(
                 username="fresh",
                 first_name="Fresh",
@@ -291,7 +287,7 @@ async def test_admin_chosen_passwords_must_be_changed(engine: Any) -> None:
         )
         assert created.must_change_password is True
 
-        reset = await users.update(
+        reset, _ = await users.update(
             other.id,
             UserUpdate(password=NEW_PASSWORD),
             acting_user=admin,
@@ -300,7 +296,7 @@ async def test_admin_chosen_passwords_must_be_changed(engine: Any) -> None:
         assert reset.must_change_password is True
 
         # An admin resetting their own password already knows it.
-        own = await users.update(
+        own, _ = await users.update(
             admin.id,
             UserUpdate(password=NEW_PASSWORD),
             acting_user=admin,
@@ -309,7 +305,7 @@ async def test_admin_chosen_passwords_must_be_changed(engine: Any) -> None:
         assert own.must_change_password is False
 
         # Editing anything but the password leaves the flag alone.
-        renamed = await users.update(
+        renamed, _ = await users.update(
             other.id,
             UserUpdate(first_name="Renamed"),
             acting_user=admin,

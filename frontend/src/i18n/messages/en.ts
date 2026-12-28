@@ -851,6 +851,8 @@ export const en = {
     "This tenant's LLM is not set up yet. Ask an Admin to enter a model and an API key under Admin Settings.",
   "errors.SKILL_NOT_READY": "The skill has no published revision yet.",
   "errors.SUMMARIZATION_FAILED": "The summary could not be generated.",
+  "errors.INVALID_EMAIL_VERIFICATION_LINK":
+    "This verification link is invalid or has expired. Ask an admin to send a new one.",
   "errors.INVALID_SIGNUP_LINK":
     "This sign-up link is invalid or has expired. Please sign up again.",
   "errors.CAPTCHA_FAILED":
@@ -1374,6 +1376,17 @@ export const en = {
     "Turning it off also removes the registered authenticator app, so the user registers one again the next time it is on.",
   "users.userCreated": "User created",
   "users.userUpdated": "User updated",
+  "users.userCreatedVerificationSent": "User created. A verification email is on its way.",
+  "users.userUpdatedVerificationSent": "User updated. A verification email is on its way.",
+  "users.sendVerificationEmail": "Send verification email",
+  "users.verificationEmailSent": "The verification email is on its way",
+  "verifyEmail.title": "Verify your email address",
+  "verifyEmail.message": "Choose the button below to verify that this email address is yours.",
+  "verifyEmail.submit": "Verify email address",
+  "verifyEmail.verifying": "Verifying…",
+  "verifyEmail.doneTitle": "Email address verified",
+  "verifyEmail.doneMessage": "Your email address is verified. You can close this page.",
+  "verifyEmail.linkIncomplete": "This link is incomplete. Open the link in your email again.",
   "users.verified": "Verified",
   "workflowExecutions.agentSkillCommit": "Agent Skill Commit",
   "workflowExecutions.agentSkillRepoPath": "Agent Skill Repo Path",

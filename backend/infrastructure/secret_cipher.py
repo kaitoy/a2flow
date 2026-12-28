@@ -33,11 +33,13 @@ needs re-encrypting.
 """
 
 import contextlib
+import json
 import logging
 import os
 from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
@@ -229,6 +231,43 @@ def get_secret_cipher() -> SecretCipher:
     through :mod:`infrastructure.agent`.
     """
     return SecretCipher(load_or_create_key(), load_fallback_keys())
+
+
+def seal(purpose: str, claims: dict[str, Any]) -> str:
+    """Encrypt claims a client carries (a cookie, a mailed link) for :func:`unseal`.
+
+    Args:
+        purpose: What the token is for, so that none passes for another.
+        claims: The JSON-serializable content.
+
+    Returns:
+        The token: Fernet ciphertext under the master key, without its "="
+        padding, which some mail clients leave out of the links they make.
+    """
+    token = get_secret_cipher().encrypt(json.dumps({**claims, "purpose": purpose}))
+    return token.rstrip("=")
+
+
+def unseal(purpose: str, token: str, ttl: int) -> dict[str, Any]:
+    """Return the claims of a token made by :func:`seal`.
+
+    Args:
+        purpose: The purpose the token must have been sealed for.
+        token: The submitted token, or empty.
+        ttl: Its maximum age in seconds.
+
+    Returns:
+        The sealed claims.
+
+    Raises:
+        ValueError: If the token is missing, unreadable, expired, or sealed
+            for another purpose.
+    """
+    padded = token + "=" * (-len(token) % 4)
+    claims: dict[str, Any] = json.loads(get_secret_cipher().decrypt(padded, ttl=ttl))
+    if claims.get("purpose") != purpose:
+        raise ValueError("The token was issued for another purpose")
+    return claims
 
 
 def new_data_key() -> str:

@@ -89,6 +89,7 @@ A Super Admin can require visitors to complete a CAPTCHA before creating an acco
 | **Minimum Score** | Shown only for **Google Cloud reCAPTCHA Enterprise** when **Key Type** is **Score-based**. Score from 0 to 1 required to pass verification (default 0.5). |
 
 - Switching directly from one active provider to another requires entering a new **Secret Key** or **API Key**, so the previous provider's credential is not reused.
+- Saving with **CAPTCHA Provider** set to **None** also clears the stored **Secret Key** or **API Key**, so turning CAPTCHA back on requires entering it again.
 - **Clear CAPTCHA settings** asks for confirmation, resets **CAPTCHA Provider** to **None**, clears the stored **Site Key**, **Secret Key** / **API Key**, and **Google Cloud Project ID**, and resets **Key Type** to **Checkbox** and **Minimum Score** to 0.5.
 - Like the mail and LLM settings, every field here can also be set from the server's environment, which is re-applied on every startup and overwrites what was typed here — see [CAPTCHA](../operations/configuration.md#captcha).
 

@@ -14,7 +14,7 @@ Open **Audit Logs** in the admin sidebar. Four tabs sit above the table:
 | **Tool Invocations** | One decision the MCP gateway made about one tool call |
 | **Impersonations** | One session where an administrator acted as another user |
 | **Certificates** | The authority behind each task's tool calls |
-| **Emails** | One notification message queued for delivery |
+| **Emails** | One notification or [verification](./users-and-groups.md#email-verification) message queued for delivery |
 
 Each list behaves like every other admin table — sorting, filtering, the column picker, paging — see [Admin UI](./admin-ui.md#the-list-screen). Clicking a row's first cell opens a read-only detail page that shows the long values a table cell clips.
 
@@ -82,7 +82,7 @@ A task is granted its certificate at one of two moments, and the **Authority** c
 
 ## Emails
 
-The notification messages A2Flow has queued for delivery, and how each fared.
+The notification and verification messages A2Flow has queued for delivery, and how each fared.
 
 | Column | Notes |
 |---|---|

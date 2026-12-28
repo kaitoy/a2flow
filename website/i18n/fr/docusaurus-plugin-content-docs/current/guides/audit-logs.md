@@ -14,7 +14,7 @@ Ouvrez **Journaux d'audit** dans la barre latérale d'administration. Quatre ong
 | **Appels d'outils** | Une décision de la passerelle MCP sur un appel d'outil |
 | **Emprunts d'identité** | Une session où un administrateur a agi en tant qu'un autre utilisateur |
 | **Certificats** | L'autorité derrière les appels d'outils de chaque tâche |
-| **E-mails** | Un message de notification mis en file d'attente pour envoi |
+| **E-mails** | Un message de notification ou de [vérification](./users-and-groups.md#email-verification) mis en file d'attente pour envoi |
 
 Chaque liste se comporte comme tous les autres tableaux d'administration (tri, filtres, sélecteur de colonnes, pagination) : voir [Interface d'administration](./admin-ui.md#the-list-screen). Cliquer sur la première cellule d'une ligne ouvre une page de détail en lecture seule, qui affiche les longues valeurs tronquées dans le tableau.
 
@@ -82,7 +82,7 @@ Une tâche reçoit son certificat à l'un de deux moments, que la colonne **Auto
 
 ## E-mails {#emails}
 
-Les messages de notification qu'A2Flow a mis en file d'attente pour envoi, et ce qu'il en est advenu.
+Les messages de notification et de vérification qu'A2Flow a mis en file d'attente pour envoi, et ce qu'il en est advenu.
 
 | Colonne | Remarques |
 |---|---|

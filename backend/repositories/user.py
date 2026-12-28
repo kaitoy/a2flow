@@ -6,6 +6,7 @@ from typing import Protocol
 
 from sqlalchemy import Text, cast, delete, func, or_, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.attributes import flag_modified
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -79,6 +80,8 @@ class UserRepository(Protocol):
     async def list_by_email(self, tenant_id: str, email: str) -> _UserList: ...
 
     async def set_sso_subject(self, user_id: str, subject: str) -> User: ...
+
+    async def mark_email_verified(self, user_id: str, email: str) -> bool: ...
 
     async def record_totp(
         self, user_id: str, *, secret: str | None, last_step: int
@@ -300,6 +303,11 @@ class SqlUserRepository:
             raise NotFoundError("User", target_id)
         update = data.model_dump(exclude_unset=True)
         user.sqlmodel_update(update)
+        if "email_verified" in update:
+            # Written even when it equals the value read above: the user may
+            # have verified the old address since (mark_email_verified), and
+            # SQLAlchemy would leave an unchanged column out of the UPDATE.
+            flag_modified(user, "email_verified")
         if update.get("totp_enabled") is False:
             # Turning two-factor off forgets the registered authenticator app,
             # which is also how an admin resets a lost one.
@@ -481,6 +489,33 @@ class SqlUserRepository:
         await self._db.commit()
         await self._db.refresh(user)
         return user
+
+    async def mark_email_verified(self, user_id: str, email: str) -> bool:
+        """Mark a user's address verified, if it is still ``email``.
+
+        One conditional update, so a link to an address the user no longer has
+        changes nothing. An address change racing with it is covered by
+        :meth:`update`, which always writes the flag it was given.
+
+        Args:
+            user_id: The user who proved they read mail at ``email``.
+            email: The address that was proven.
+
+        Returns:
+            ``False`` if no such user has that address, or they are deleted.
+        """
+        result = await self._db.exec(
+            update(User)
+            .where(
+                col(User.id) == user_id,
+                col(User.email) == email,
+                col(User.deleted_at).is_(None),
+            )
+            .values(email_verified=True, updated_by=user_id)
+            .execution_options(synchronize_session=False)
+        )
+        await self._db.commit()
+        return bool(result.rowcount)
 
     async def create_sso_user(
         self,

@@ -43,6 +43,7 @@ from dependencies.authz import require_actor_roles
 from dependencies.context import ApiMetaDep
 from dependencies.repository import EffectiveRoleRepositoryDep
 from dependencies.service import (
+    EmailVerificationServiceDep,
     OidcLoginServiceDep,
     SamlLoginServiceDep,
     SignupServiceDep,
@@ -208,6 +209,13 @@ class SignupResponse(BaseModel):
     user: UserRead
     tenant_name: str
     tenant_url: str | None = None
+
+
+class VerifyEmailRequest(BaseModel):
+    """The token from an email verification link."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    token: str
 
 
 class MeResponse(BaseModel):
@@ -480,6 +488,22 @@ async def complete_signup(
             tenant_url=get_settings().tenant_origin(tenant.name),
         ),
     )
+
+
+@router.post("/verify-email", response_model=ApiResponse[None])
+async def verify_email(
+    body: VerifyEmailRequest,
+    service: EmailVerificationServiceDep,
+    meta: ApiMetaDep,
+) -> ApiResponse[None]:
+    """Mark the address a verification link was mailed to as verified.
+
+    Unguarded: the link is opened in whatever browser reads the mail, and signs
+    nobody in. Raises ``InvalidEmailVerificationLinkError`` (HTTP 422) for a
+    malformed or expired token, or one for an address the user no longer has.
+    """
+    await service.confirm(body.token)
+    return ApiResponse(meta=meta, data=None)
 
 
 @router.post("/logout", response_model=ApiResponse[None])

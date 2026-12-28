@@ -83,6 +83,8 @@ describe("proxy", () => {
     ["/signed-out", true],
     ["/signup/verify", false],
     ["/signup/verify", true],
+    ["/verify-email", false],
+    ["/verify-email", true],
   ])("lets %s through with session=%s", (path, withSession) => {
     const request = new NextRequest(`http://localhost:3000${path}`);
     if (withSession) request.cookies.set("a2flow_session", "abc");

@@ -157,6 +157,26 @@ class InvalidSignupLinkError(HttpMappedError):
         )
 
 
+class InvalidEmailVerificationLinkError(HttpMappedError):
+    """Raised when an email verification link cannot be used.
+
+    Mapped to HTTP 422 with the ``INVALID_EMAIL_VERIFICATION_LINK`` error code.
+    A malformed or expired token, a deleted user, and an address changed since
+    the link was mailed share one message: the remedy -- asking an admin for a
+    new link -- is the same.
+    """
+
+    code = "INVALID_EMAIL_VERIFICATION_LINK"
+    http_status = 422
+
+    def __init__(self) -> None:
+        """Initialize the error with its fixed message."""
+        super().__init__(
+            "This verification link is invalid or has expired. "
+            "Ask an admin to send a new one."
+        )
+
+
 class CaptchaFailedError(HttpMappedError):
     """Raised when a submitted CAPTCHA token is missing, invalid, or rejected.
 

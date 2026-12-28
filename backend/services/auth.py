@@ -48,10 +48,8 @@ this process is serving.
 """
 
 import asyncio
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from config import get_settings
 from infrastructure import totp
@@ -61,7 +59,7 @@ from infrastructure.password import (
     hash_password,
     verify_password,
 )
-from infrastructure.secret_cipher import get_secret_cipher
+from infrastructure.secret_cipher import get_secret_cipher, seal, unseal
 from models.tenant import (
     DEFAULT_LOGIN_LOCKOUT_MINUTES,
     DEFAULT_LOGIN_MAX_FAILURES,
@@ -90,7 +88,7 @@ TOTP_CHALLENGE_TTL_SECONDS = 300
 #: Seconds a remembered browser signs in without a TOTP code (30 days).
 DEVICE_TTL_SECONDS = 30 * 24 * 60 * 60
 
-#: Purpose of each cookie sealed here (:func:`_seal`).
+#: Purpose of each cookie sealed here (:func:`infrastructure.secret_cipher.seal`).
 _CHALLENGE_PURPOSE = "totp-challenge"
 _DEVICE_PURPOSE = "remembered-device"
 
@@ -213,7 +211,7 @@ class AuthService:
             user.totp_enabled or _requires_totp(tenant)
         ) and not self._device_remembered(user, device_cookie):
             secret = None if user.totp_secret else totp.generate_secret()
-            cookie = _seal(
+            cookie = seal(
                 _CHALLENGE_PURPOSE,
                 {"userId": user.id, "accountKey": account_key, "secret": secret},
             )
@@ -256,7 +254,7 @@ class AuthService:
         """
         cipher = get_secret_cipher()
         try:
-            payload = _unseal(_CHALLENGE_PURPOSE, cookie, TOTP_CHALLENGE_TTL_SECONDS)
+            payload = unseal(_CHALLENGE_PURPOSE, cookie, TOTP_CHALLENGE_TTL_SECONDS)
         except ValueError as exc:
             raise UnauthorizedError("The sign-in has expired") from exc
         user = await self._users.get(payload["userId"])
@@ -285,7 +283,7 @@ class AuthService:
         )
         result = await self.start_session(user)
         if remember_device:
-            result.device_cookie = _seal(
+            result.device_cookie = seal(
                 _DEVICE_PURPOSE,
                 {"userId": user.id, "credentials": _credentials_hash(user)},
             )
@@ -303,7 +301,7 @@ class AuthService:
             cookie: The submitted remembered-device cookie, or empty.
         """
         try:
-            payload = _unseal(_DEVICE_PURPOSE, cookie, DEVICE_TTL_SECONDS)
+            payload = unseal(_DEVICE_PURPOSE, cookie, DEVICE_TTL_SECONDS)
         except ValueError:
             return False
         return bool(
@@ -615,34 +613,6 @@ class AuthService:
         """
         if session_token:
             await self._sessions.delete_by_token_hash(hash_token(session_token))
-
-
-def _seal(purpose: str, claims: dict[str, Any]) -> str:
-    """Encrypt a cookie's claims under the master key, for :func:`_unseal`.
-
-    Args:
-        purpose: What the cookie is for, so that none passes for another.
-        claims: The JSON-serializable content.
-    """
-    return get_secret_cipher().encrypt(json.dumps({**claims, "purpose": purpose}))
-
-
-def _unseal(purpose: str, cookie: str, ttl: int) -> dict[str, Any]:
-    """Return the claims of a cookie made by :func:`_seal`.
-
-    Args:
-        purpose: The purpose the cookie must have been sealed for.
-        cookie: The submitted cookie, or empty.
-        ttl: Its maximum age in seconds.
-
-    Raises:
-        ValueError: If the cookie is missing, unreadable, expired, or sealed
-            for another purpose.
-    """
-    claims: dict[str, Any] = json.loads(get_secret_cipher().decrypt(cookie, ttl=ttl))
-    if claims.get("purpose") != purpose:
-        raise ValueError("The cookie was issued for another purpose")
-    return claims
 
 
 def _credentials_hash(user: User) -> str:

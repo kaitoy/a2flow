@@ -1,8 +1,7 @@
 import { test } from "@e2e-dev/web";
-import type { Screen } from "e2e";
 import { expect } from "e2e";
 import { Api } from "./support/api.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
 import { waitForMail } from "./support/mail.ts";
 import { createUser } from "./support/seed.ts";
 import { createCast, generateWorkflow } from "./support/workflow.ts";
@@ -16,11 +15,6 @@ import { createCast, generateWorkflow } from "./support/workflow.ts";
  * - website/docs/guides/notifications.md — the bell's unread list and Mark all
  *   read, the Notifications page and deleting there, and email delivery.
  */
-
-/** Returns the list row whose text matches `text`. */
-function row(screen: Screen, text: string | RegExp) {
-  return screen.getByTestId("data-table-row").filter({ hasText: text });
-}
 
 test("the Dashboard shows its five tiles and four panels, and remembers the look", async ({
   app,
@@ -69,8 +63,6 @@ test(
   async ({ app, screen, browser }) => {
     const admin = await Api.admin();
     const cast = await createCast();
-    // Unverified addresses are skipped by email delivery.
-    await admin.call("PATCH", `/users/${cast.developer.id}`, { emailVerified: true });
     const workflow = await generateWorkflow(cast);
     const email = `${cast.developer.username}@example.com`;
 

@@ -87,7 +87,8 @@ class SystemSettingsService:
         Args:
             data: Fields to apply. An unset or empty ``smtp_password``,
                 ``llm_api_key``, or ``captcha_secret_key`` keeps the stored
-                ciphertext; an explicit ``None`` clears it.
+                ciphertext; an explicit ``None`` clears it. The CAPTCHA secret
+                is also cleared whenever the resulting provider is ``none``.
             user_id: The acting user, recorded as ``updated_by``.
 
         Returns:
@@ -141,6 +142,11 @@ class SystemSettingsService:
         ):
             if payload.get(field, 0) is None:
                 payload.pop(field)
+        # A secret belongs to one provider. With none selected nothing records
+        # whose it is, so keeping it would hand it to whichever comes next.
+        provider = payload.get("captcha_provider", current.captcha_provider)
+        if provider == CaptchaProvider.none:
+            payload["captcha_secret_key"] = None
         prepare_llm_fields(payload, self._cipher)
         _assert_usable(current, payload)
         return await self._repo.update(

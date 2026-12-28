@@ -1,9 +1,9 @@
 import { test } from "@e2e-dev/web";
-import type { Screen } from "e2e";
 import { describe, expect } from "e2e";
 import { Api, uniq } from "./support/api.ts";
 import { createGroup, createTag, createUser } from "./support/seed.ts";
-import { filterList } from "./support/list.ts";
+import { filterList, row } from "./support/list.ts";
+import { toast } from "./support/toast.ts";
 
 /**
  * Tags and access-control tags, as website/docs/guides/tags.md describes them:
@@ -11,11 +11,6 @@ import { filterList } from "./support/list.ts";
  * sees a record carrying one, the guard rail on attaching one, and renaming and
  * deleting. (Execution and approval tags are checked with the workflow runs.)
  */
-
-/** Returns the list row whose text matches `text`. */
-function row(screen: Screen, text: string) {
-  return screen.getByTestId("data-table-row").filter({ hasText: text });
-}
 
 /** Creates a local secret through `api` and returns its id and name. */
 async function createSecret(api: Api): Promise<{ id: string; name: string }> {
@@ -84,7 +79,7 @@ describe("an access-control tag", () => {
     await filterList(screen, "name", secret.name);
     await expect(row(screen, secret.name)).toHaveCount(0);
     await app.open(`/secrets/${secret.id}`);
-    await expect(screen.getByTestId("toast").filter({ hasText: /not found/i })).toBeVisible({
+    await expect(toast(screen, /not found/i)).toBeVisible({
       timeout: 15_000,
     });
 
