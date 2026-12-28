@@ -17,14 +17,14 @@ sequenceDiagram
     You->>A2Flow: Remplir le formulaire d'inscription
     A2Flow->>Mailbox: E-mail de confirmation avec un lien
     You->>A2Flow: Ouvrir le lien, choisir Terminer l'inscription
-    A2Flow-->>You: Tenant créé, connecté en tant qu'Administrateur
+    A2Flow-->>You: Tenant créé, dont vous êtes l'Administrateur
 ```
 
 1. Ouvrez A2Flow à son adresse principale, et non à l'adresse propre d'un tenant, puis choisissez **Créer un compte** sous le formulaire de connexion.
 2. Renseignez **E-mail**, **Nom d'utilisateur**, **Prénom**, **Nom** et **Mot de passe**, validez le CAPTCHA si le déploiement l'exige (voir [CAPTCHA d'inscription](../guides/system-settings.md#captcha)), puis choisissez **Créer le compte**. L'écran **Consultez vos e-mails** s'affiche. Rien n'a encore été créé.
 3. Ouvrez le lien de l'e-mail envoyé par A2Flow. L'écran **Terminer l'inscription** s'ouvre ; choisissez le bouton **Terminer l'inscription**.
-4. L'écran **Bienvenue dans A2Flow** affiche votre nouveau **Tenant** et votre **Nom d'utilisateur**. Notez le tenant : il vous servira pour vous reconnecter.
-5. Choisissez **Continuer**. Vous êtes connecté en tant qu'**Administrateur** du tenant.
+4. L'écran **Bienvenue dans A2Flow** affiche votre nouveau **Tenant**, votre **Nom d'utilisateur** et, quand le déploiement donne à chaque tenant sa propre adresse, l'**Adresse du tenant**. Notez-les : ils vous serviront pour vous reconnecter.
+5. Choisissez **Se connecter**. L'adresse de votre tenant s'ouvre ; saisissez-y votre **Nom d'utilisateur** et votre **Mot de passe** pour vous connecter en tant qu'**Administrateur** du tenant. Si l'écran n'affiche pas d'**Adresse du tenant**, le bouton est **Continuer** et vous êtes connecté immédiatement.
 
 | Élément | Règle |
 |---|---|
@@ -48,6 +48,6 @@ A2Flow nomme le tenant d'après votre nom d'utilisateur, suivi de six caractère
 
 ## Se reconnecter {#signing-in-again}
 
-À l'adresse principale, saisissez votre **Nom d'utilisateur**, le **Tenant** affiché sur l'écran de bienvenue et votre **Mot de passe**. Quand le déploiement donne à chaque tenant sa propre adresse, l'écran de bienvenue l'affiche aussi sous **Adresse du tenant**. Connectez-vous à cette adresse et le tenant est rempli pour vous : voir [À l'adresse de votre tenant](../guides/single-sign-on.md#tenant-address).
+Si l'écran de bienvenue affichait une **Adresse du tenant**, ouvrez-la et saisissez votre **Nom d'utilisateur** et votre **Mot de passe** ; le tenant est rempli pour vous : voir [À l'adresse de votre tenant](../guides/single-sign-on.md#tenant-address). Vous pouvez aussi toujours vous connecter à l'adresse principale : saisissez votre **Nom d'utilisateur**, le **Tenant** affiché sur l'écran de bienvenue et votre **Mot de passe**.
 
 Si vous activez l'[authentification à deux facteurs](../guides/users-and-groups.md#two-factor-authentication), la connexion demande aussi un code de votre application d'authentification.

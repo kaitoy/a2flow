@@ -17,14 +17,14 @@ sequenceDiagram
     You->>A2Flow: Fill in the sign-up form
     A2Flow->>Mailbox: Confirmation email with a link
     You->>A2Flow: Open the link, choose Complete sign-up
-    A2Flow-->>You: Tenant created, signed in as its Admin
+    A2Flow-->>You: Tenant created, with you as its Admin
 ```
 
 1. Open A2Flow at its main address, not at a tenant's own address, and choose **Create an account** under the sign-in form.
 2. Fill in **Email**, **Username**, **First Name**, **Last Name** and **Password**, complete the CAPTCHA if the deployment requires one (see [Sign-up CAPTCHA](../guides/system-settings.md#captcha)), then choose **Create account**. The **Check your email** screen appears. Nothing has been created yet.
 3. Open the link in the email A2Flow sent you. The **Finish signing up** screen opens; choose **Complete sign-up**.
-4. The **Welcome to A2Flow** screen shows your new **Tenant** and your **Username**. Write the tenant down: you need it to sign in again.
-5. Choose **Continue**. You are signed in as the tenant's **Admin**.
+4. The **Welcome to A2Flow** screen shows your new **Tenant**, your **Username** and, when the deployment gives each tenant an address of its own, the **Tenant address**. Write them down: you need them to sign in again.
+5. Choose **Sign in**. Your tenant's address opens; enter your **Username** and **Password** there to sign in as the tenant's **Admin**. When the screen shows no **Tenant address**, the button is **Continue** instead, and you are signed in right away.
 
 | Item | Rule |
 |---|---|
@@ -48,6 +48,6 @@ A2Flow names the tenant after your username, followed by six random characters: 
 
 ## Signing in again {#signing-in-again}
 
-At the main address, enter your **Username**, the **Tenant** from the welcome screen, and your **Password**. When the deployment gives each tenant an address of its own, the welcome screen also shows it as **Tenant address**. Sign in there and the tenant is filled in for you — see [At your tenant's address](../guides/single-sign-on.md#tenant-address).
+If the welcome screen showed a **Tenant address**, open it and enter your **Username** and **Password**; the tenant is filled in for you — see [At your tenant's address](../guides/single-sign-on.md#tenant-address). You can always sign in at the main address too: enter your **Username**, the **Tenant** from the welcome screen, and your **Password**.
 
 If you turn on [two-factor authentication](../guides/users-and-groups.md#two-factor-authentication), signing in also asks for a code from your authenticator app.

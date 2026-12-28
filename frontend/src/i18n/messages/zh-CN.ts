@@ -1062,6 +1062,7 @@ export const zhCN = {
   "signup.createAccount": "创建账户",
   "signup.creatingAccount": "正在创建…",
   "signup.doneMessage": "已创建租户，你是该租户的管理员。下次请使用此租户和用户名登录。",
+  "signup.doneMessageAtAddress": "已创建租户，你是该租户的管理员。请在租户地址使用此用户名登录。",
   "signup.doneTitle": "欢迎使用 A2Flow",
   "signup.haveAccount": "已有账户？登录",
   "signup.passwordHint": "12 到 72 个字符。",

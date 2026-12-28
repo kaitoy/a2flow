@@ -1164,6 +1164,8 @@ export const fr = {
   "signup.creatingAccount": "Création du compte…",
   "signup.doneMessage":
     "Votre tenant est prêt et vous en êtes l'administrateur. La prochaine fois, connectez-vous avec ce tenant et ce nom d'utilisateur.",
+  "signup.doneMessageAtAddress":
+    "Votre tenant est prêt et vous en êtes l'administrateur. Connectez-vous à l'adresse de votre tenant avec ce nom d'utilisateur.",
   "signup.doneTitle": "Bienvenue dans A2Flow",
   "signup.haveAccount": "Vous avez déjà un compte ? Se connecter",
   "signup.passwordHint": "De 12 à 72 caractères.",

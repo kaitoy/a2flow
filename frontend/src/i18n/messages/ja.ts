@@ -1123,6 +1123,8 @@ export const ja = {
   "signup.creatingAccount": "作成中…",
   "signup.doneMessage":
     "テナントを作成し、あなたをその管理者にしました。次回からはこのテナントとユーザー名でログインしてください。",
+  "signup.doneMessageAtAddress":
+    "テナントを作成し、あなたをその管理者にしました。テナントのアドレスで、このユーザー名を使ってログインしてください。",
   "signup.doneTitle": "A2Flow へようこそ",
   "signup.haveAccount": "アカウントをお持ちの方はログイン",
   "signup.passwordHint": "12〜72 文字。",

@@ -42,7 +42,7 @@ describe("SignupVerifyPage", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("completes only when asked, then shows the tenant and continues", async () => {
+  it("completes only when asked, then links to the tenant's own address", async () => {
     window.history.pushState({}, "", "/signup/verify#tok-123");
     const user = userEvent.setup();
     const completeSpy = vi.fn(async ({ request }: { request: Request }) => {
@@ -64,7 +64,23 @@ describe("SignupVerifyPage", () => {
     expect(screen.getByText("https://newbie-abc123.a2.example.com")).toBeInTheDocument();
     expect(completeSpy).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByTestId("signup-continue"));
+    const link = screen.getByRole("link", { name: "Sign in" });
+    expect(link).toHaveAttribute("href", "https://newbie-abc123.a2.example.com");
+    expect(screen.getByText(/Sign in at your tenant's address/)).toBeInTheDocument();
+  });
+
+  it("continues to the welcome page when the tenant has no address of its own", async () => {
+    window.history.pushState({}, "", "/signup/verify#tok-123");
+    const user = userEvent.setup();
+    server.use(
+      http.post("http://localhost:8000/api/v1/auth/signup/complete", () =>
+        envelope({ user: USER, tenantName: "newbie-abc123", tenantUrl: null })
+      )
+    );
+
+    render(<SignupVerifyPage />);
+    await user.click(await screen.findByTestId("mailed-link-submit"));
+    await user.click(await screen.findByRole("button", { name: "Continue" }));
     expect(replaceMock).toHaveBeenCalledWith("/");
   });
 

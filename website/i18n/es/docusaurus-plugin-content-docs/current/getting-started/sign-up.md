@@ -17,14 +17,14 @@ sequenceDiagram
     You->>A2Flow: Rellenas el formulario de registro
     A2Flow->>Mailbox: Correo de confirmación con un enlace
     You->>A2Flow: Abres el enlace y eliges Completar el registro
-    A2Flow-->>You: Tenant creado, sesión iniciada como su Administrador
+    A2Flow-->>You: Tenant creado, contigo como su Administrador
 ```
 
 1. Abre A2Flow en su dirección principal, no en la dirección propia de un tenant, y elige **Crear una cuenta** debajo del formulario de inicio de sesión.
 2. Rellena **Correo electrónico**, **Nombre de usuario**, **Nombre**, **Apellidos** y **Contraseña**, completa el CAPTCHA si el despliegue lo exige (consulta [CAPTCHA de registro](../guides/system-settings.md#captcha)) y elige **Crear cuenta**. Aparece la pantalla **Revisa tu correo**. Todavía no se ha creado nada.
 3. Abre el enlace del correo que te ha enviado A2Flow. Se abre la pantalla **Termina el registro**; elige **Completar el registro**.
-4. La pantalla **Te damos la bienvenida a A2Flow** muestra tu nuevo **Tenant** y tu **Nombre de usuario**. Apunta el tenant: lo necesitas para volver a iniciar sesión.
-5. Elige **Continuar**. Habrás iniciado sesión como **Administrador** del tenant.
+4. La pantalla **Te damos la bienvenida a A2Flow** muestra tu nuevo **Tenant**, tu **Nombre de usuario** y, cuando el despliegue da a cada tenant una dirección propia, la **Dirección del tenant**. Apúntalos: los necesitas para volver a iniciar sesión.
+5. Elige **Iniciar sesión**. Se abre la dirección de tu tenant; introduce allí tu **Nombre de usuario** y tu **Contraseña** para iniciar sesión como **Administrador** del tenant. Si la pantalla no muestra ninguna **Dirección del tenant**, el botón es **Continuar** y la sesión queda iniciada de inmediato.
 
 | Elemento | Regla |
 |---|---|
@@ -48,6 +48,6 @@ A2Flow da al tenant el nombre de tu usuario seguido de seis caracteres aleatorio
 
 ## Volver a iniciar sesión {#signing-in-again}
 
-En la dirección principal, introduce tu **Nombre de usuario**, el **Tenant** de la pantalla de bienvenida y tu **Contraseña**. Cuando el despliegue da a cada tenant una dirección propia, la pantalla de bienvenida también la muestra como **Dirección del tenant**. Inicia sesión allí y el tenant se rellena solo; consulta [En la dirección de tu tenant](../guides/single-sign-on.md#tenant-address).
+Si la pantalla de bienvenida mostraba una **Dirección del tenant**, ábrela e introduce tu **Nombre de usuario** y tu **Contraseña**; el tenant se rellena solo. Consulta [En la dirección de tu tenant](../guides/single-sign-on.md#tenant-address). También puedes iniciar sesión siempre en la dirección principal: introduce tu **Nombre de usuario**, el **Tenant** de la pantalla de bienvenida y tu **Contraseña**.
 
 Si activas la [autenticación en dos pasos](../guides/users-and-groups.md#two-factor-authentication), al iniciar sesión también se te pide un código de tu aplicación de autenticación.

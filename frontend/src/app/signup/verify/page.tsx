@@ -18,9 +18,11 @@ import { useAppDispatch } from "@/store/hooks";
  *
  * Once the visitor chooses **Complete sign-up**, the backend creates the tenant, makes the visitor its admin and signs
  * them in, and the page shows the tenant name and username they sign in with
- * from now on, then continues to the welcome page at `/`. A link with no token
- * says so and offers the sign-up form again; an expired or used one gets the
- * backend's error as a toast.
+ * from now on. Its button links to the tenant's own address, where they sign in
+ * once more because the session cookie belongs to the main host; a tenant with
+ * no address of its own continues to the welcome page at `/` instead. A link
+ * with no token says so and offers the sign-up form again; an expired or used
+ * one gets the backend's error as a toast.
  */
 export default function SignupVerifyPage() {
   const t = useT();
@@ -41,7 +43,9 @@ export default function SignupVerifyPage() {
   if (result !== null) {
     return (
       <AuthCard title={t("signup.doneTitle")}>
-        <p className="text-center text-sm text-on-surface-variant">{t("signup.doneMessage")}</p>
+        <p className="text-center text-sm text-on-surface-variant">
+          {t(result.tenantUrl ? "signup.doneMessageAtAddress" : "signup.doneMessage")}
+        </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-on-surface-variant">{t("common.tenant")}</dt>
           <dd className="font-mono text-on-surface" data-testid="signup-tenant-name">
@@ -56,15 +60,26 @@ export default function SignupVerifyPage() {
             </>
           )}
         </dl>
-        <Button
-          type="button"
-          variant="primary"
-          className="w-full"
-          data-testid="signup-continue"
-          onClick={() => router.replace("/")}
-        >
-          {t("signup.continue")}
-        </Button>
+        {result.tenantUrl ? (
+          <Button
+            href={result.tenantUrl}
+            variant="primary"
+            className="w-full"
+            data-testid="signup-continue"
+          >
+            {t("login.signIn")}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="primary"
+            className="w-full"
+            data-testid="signup-continue"
+            onClick={() => router.replace("/")}
+          >
+            {t("signup.continue")}
+          </Button>
+        )}
       </AuthCard>
     );
   }

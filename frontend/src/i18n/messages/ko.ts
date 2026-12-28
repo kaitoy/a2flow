@@ -1106,6 +1106,8 @@ export const ko = {
   "signup.creatingAccount": "만드는 중…",
   "signup.doneMessage":
     "테넌트를 만들고 회원님을 관리자로 지정했습니다. 다음부터는 이 테넌트와 사용자 이름으로 로그인하세요.",
+  "signup.doneMessageAtAddress":
+    "테넌트를 만들고 회원님을 관리자로 지정했습니다. 테넌트 주소에서 이 사용자 이름으로 로그인하세요.",
   "signup.doneTitle": "A2Flow에 오신 것을 환영합니다",
   "signup.haveAccount": "이미 계정이 있으신가요? 로그인",
   "signup.passwordHint": "12~72자.",
