@@ -14,7 +14,7 @@ Abre **Registros de auditoría** en la barra lateral de administración. Sobre l
 | **Invocaciones de herramientas** | Una decisión que el gateway MCP tomó sobre una llamada a una herramienta |
 | **Suplantaciones** | Una sesión en la que un administrador actuó como otro usuario |
 | **Certificados** | La autoridad que respalda las llamadas a herramientas de cada tarea |
-| **Correos** | Un mensaje de notificación puesto en cola para su entrega |
+| **Correos** | Un mensaje de notificación o de [verificación](./users-and-groups.md#email-verification) puesto en cola para su entrega |
 
 Cada lista se comporta como cualquier otra tabla de administración (ordenación, filtrado, selector de columnas, paginación): consulta [Interfaz de administración](./admin-ui.md#the-list-screen). Al hacer clic en la primera celda de una fila se abre una página de detalle de solo lectura que muestra los valores largos que la celda de la tabla recorta.
 
@@ -82,7 +82,7 @@ Una tarea recibe su certificado en uno de dos momentos, y la columna **Autoridad
 
 ## Correos {#emails}
 
-Los mensajes de notificación que A2Flow ha puesto en cola para su entrega y cómo le fue a cada uno.
+Los mensajes de notificación y de verificación que A2Flow ha puesto en cola para su entrega y cómo le fue a cada uno.
 
 | Columna | Notas |
 |---|---|

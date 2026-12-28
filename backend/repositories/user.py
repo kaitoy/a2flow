@@ -6,6 +6,7 @@ from typing import Protocol
 
 from sqlalchemy import Text, cast, delete, func, or_, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.attributes import flag_modified
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -302,6 +303,11 @@ class SqlUserRepository:
             raise NotFoundError("User", target_id)
         update = data.model_dump(exclude_unset=True)
         user.sqlmodel_update(update)
+        if "email_verified" in update:
+            # Written even when it equals the value read above: the user may
+            # have verified the old address since (mark_email_verified), and
+            # SQLAlchemy would leave an unchanged column out of the UPDATE.
+            flag_modified(user, "email_verified")
         if update.get("totp_enabled") is False:
             # Turning two-factor off forgets the registered authenticator app,
             # which is also how an admin resets a lost one.
@@ -487,8 +493,9 @@ class SqlUserRepository:
     async def mark_email_verified(self, user_id: str, email: str) -> bool:
         """Mark a user's address verified, if it is still ``email``.
 
-        One conditional update, so an admin changing the address at the same
-        moment can never leave the new one marked verified.
+        One conditional update, so a link to an address the user no longer has
+        changes nothing. An address change racing with it is covered by
+        :meth:`update`, which always writes the flag it was given.
 
         Args:
             user_id: The user who proved they read mail at ``email``.

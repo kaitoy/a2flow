@@ -284,11 +284,15 @@ export default function UserDetailPage() {
       lastName: values.lastName,
       email: values.email,
       enabled: values.enabled,
-      emailVerified: values.emailVerified,
       totpEnabled: values.totpEnabled,
       roles,
       tenantId,
     };
+    // The user may have verified the address since this page loaded, so the flag
+    // is sent only when the admin changed it or the address it is about.
+    if (values.email !== savedEmail.address || values.emailVerified !== savedEmail.verified) {
+      body.emailVerified = values.emailVerified;
+    }
     if (values.password) {
       body.password = values.password;
     }

@@ -23,7 +23,8 @@ from infrastructure.secret_cipher import get_secret_cipher
 from main import app
 from models.outbound_email import OutboundEmail
 from models.system_settings import SmtpSecurity
-from models.user import User
+from models.user import SYSTEM_USER_ID, User, UserUpdate
+from repositories.user import SqlUserRepository
 from tests._envelope import assert_err, assert_ok
 from tests._seed import DEFAULT_TEST_TENANT_ID, seed_tenant
 from tests.test_users import user_env  # noqa: F401 -- pytest fixture
@@ -221,6 +222,24 @@ async def test_old_link_fails_after_address_change(env: Env) -> None:
         await env.redeem(old), code="INVALID_EMAIL_VERIFICATION_LINK", status=422
     )
     assert await env.verified(user["id"]) is False
+
+
+async def test_verifying_during_an_address_change_leaves_it_unverified(
+    env: Env,
+) -> None:
+    user_id = (await env.create())["id"]
+    async with AsyncSession(env.engine, expire_on_commit=False) as session:
+        repo = SqlUserRepository(session)
+        # The update has read the user, flag still false, when the link is used.
+        loaded = await repo.get(user_id)
+        assert loaded is not None and not loaded.email_verified
+        assert_ok(await env.redeem(await env.token()))
+        await repo.update(
+            user_id,
+            UserUpdate(email="moved@example.com", email_verified=False),
+            user_id=SYSTEM_USER_ID,
+        )
+    assert await env.verified(user_id) is False
 
 
 @pytest.mark.parametrize("kind", ["empty", "garbage", "non-ascii", "purpose", "old"])

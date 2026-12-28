@@ -745,11 +745,22 @@ describe("UserDetailPage email verification", () => {
     expect(bodies[0]).toMatchObject({ emailVerified: false });
   });
 
-  it("keeps the flag when the address is not changed", async () => {
-    const bodies = serve({ ...TENANT_USER, emailVerified: true });
+  // The user may have verified the address since the page loaded, so a flag the
+  // admin did not touch must not be written back.
+  it.each([true, false])("leaves an untouched flag (%s) out of the save", async (emailVerified) => {
+    const bodies = serve({ ...TENANT_USER, emailVerified });
     const { email, verified } = await open();
     await userEvent.type(email, "x{Backspace}");
-    expect(verified).toBeChecked();
+    expect((verified as HTMLInputElement).checked).toBe(emailVerified);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty("emailVerified");
+  });
+
+  it("submits a flag the admin changed", async () => {
+    const bodies = serve(TENANT_USER);
+    const { verified } = await open();
+    await userEvent.click(verified);
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ emailVerified: true });

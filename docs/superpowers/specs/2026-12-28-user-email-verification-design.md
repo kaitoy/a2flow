@@ -10,7 +10,7 @@ Sign-up proves that a person controls their address, and SSO relies on the ident
 ## Behavior
 
 - **When mail goes out:** on creating a user, and on changing a user's email address, if the user ends up unverified. For anyone else still unverified, the user's detail page has a **Send verification email** button.
-- **Changing the address** clears **Email verified**, unless the same request sets it to true. The edit form unticks the box when the address is edited, since it submits every field.
+- **Changing the address** clears **Email verified**, unless the same request sets it to true. The edit form unticks the box when the address is edited, and submits the flag only when it or the address changed, so a stale form never undoes a verification.
 - **The link** is `<APP_BASE_URL>/verify-email#<token>`, valid for 24 hours. The page needs no session and verifies only on a button press, so a mail scanner cannot do it. A link stops working once the user's address changes or the user is deleted. Using it twice is harmless.
 - **The checkbox stays.** An admin who ticks it vouches for the address, and no mail is sent.
 - **No mail** goes to a service account, to an account with no tenant (a super admin: every queued message belongs to a tenant), or while `APP_BASE_URL` or email delivery is not configured.
