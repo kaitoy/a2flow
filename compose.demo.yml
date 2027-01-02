@@ -26,6 +26,7 @@
 #      APP_BASE_URL=https://a2flow-demo.example  # a zone of its own, see below
 #      GCP_PROJECT=<the project holding its Cloud DNS zone>
 #      ROOT_PASSWORD=<12+ chars>
+#      ROOT_TOTP_SECRET=<optional Base32 TOTP secret, 16+ bytes>
 #      ADMIN_PASSWORD=<12+ chars>
 #      SMTP_HOST=...  SMTP_PORT=587  SMTP_USERNAME=...  SMTP_PASSWORD=...
 #      SMTP_FROM_EMAIL=...  SMTP_FROM_NAME=A2Flow Demo

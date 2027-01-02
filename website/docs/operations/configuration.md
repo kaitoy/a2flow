@@ -52,9 +52,12 @@ The hidden **system user** owns the bootstrap records (it cannot log in and is e
 | Variable | Default | What it does |
 |---|---|---|
 | `ROOT_PASSWORD` | generated | Password for the seeded `root` user |
+| `ROOT_TOTP_SECRET` | — | Optional Base32 TOTP secret (at least 16 bytes / 128 bits) that pre-enables and enrolls two-factor sign-in for the seeded `root` user on first startup |
 | `ADMIN_PASSWORD` | generated | Password for the seeded `admin` user in the Default tenant |
 
-If either is unset (or empty), a random password is generated instead and logged **once**, at `WARNING` level, when that user is created — it cannot be recovered once the log line has scrolled past. Set both explicitly before the first run for anything beyond local experimentation, or capture the generated passwords from the startup logs immediately and change them afterwards from the **Password** card on the **Profile** page. Unlike a password an admin sets for someone, these are not forced to change at the first sign-in. The usernames are fixed to `root` and `admin`.
+If either password variable is unset (or empty), a random password is generated instead and logged **once**, at `WARNING` level, when that user is created — it cannot be recovered once the log line has scrolled past. Set both explicitly before the first run for anything beyond local experimentation, or capture the generated passwords from the startup logs immediately and change them afterwards from the **Password** card on the **Profile** page. Unlike a password an admin sets for someone, these are not forced to change at the first sign-in. The usernames are fixed to `root` and `admin`.
+
+`ROOT_TOTP_SECRET` is read only when `root` is first created, matching `ROOT_PASSWORD` (so later changes in the UI are not overwritten on restart, while deployments that reset their database start with `root`'s two-factor sign-in active). It is stored encrypted and never logged, and a blank value is treated as unset. Spaces, hyphens, lowercase letters, and trailing `=` padding are accepted; any invalid or too-short value stops startup rather than leaving `root` without two-factor sign-in. You can generate a Base32 secret yourself or copy the setup key shown when enrolling an authenticator app in A2Flow.
 
 ## Sign-up {#sign-up}
 

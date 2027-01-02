@@ -77,6 +77,10 @@ services:
       # left unset, a random password is generated and printed once to
       # `docker compose logs backend` on first startup.
       ROOT_PASSWORD: ${ROOT_PASSWORD:-}
+      # Optional Base32 TOTP secret (at least 16 bytes / 128 bits) for the
+      # seeded 'root' user. Pre-enables and enrolls two-factor sign-in on first
+      # startup; blank leaves it off, and an invalid value stops startup.
+      ROOT_TOTP_SECRET: ${ROOT_TOTP_SECRET:-}
       # Password for the seeded 'admin' user inside the seeded "Default"
       # tenant. Optional: same generate-and-log-once fallback as
       # ROOT_PASSWORD when unset.
