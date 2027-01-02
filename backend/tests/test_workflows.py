@@ -9,10 +9,12 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from models.secret import Secret as _Secret  # noqa: F401 — registers model
 from models.workflow import Workflow, WorkflowStatus
+from models.workflow_task_template import WorkflowTaskTemplateDependency
 from tests._envelope import assert_err, assert_ok
 from tests._workflow import (
     GENERATE_BODY,
     add_template,
+    app_db_session,
     create_published_workflow,
     create_skill,
     deactivate_workflow,
@@ -1279,6 +1281,63 @@ async def test_execute_workflow_copies_templates_into_session_tasks(
     # The copies reference the run's tasks, not the workflow's templates.
     assert by_title["First"]["id"] != first["id"]
     assert by_title["Second"]["dependsOnIds"] != [second["dependsOnIds"]]
+
+
+async def test_execute_refuses_a_cyclic_design(workflow_client: AsyncClient) -> None:
+    """A run never starts with a dependency dropped to break a cycle.
+
+    Launch waits for the approval Ask requests. Starting a run without that edge
+    would leave Launch governed by no approval at all.
+    """
+    skill = await create_skill(workflow_client)
+    wf = await generate_workflow(workflow_client, skill["id"])
+    launch = await add_template(workflow_client, wf["id"], title="Launch")
+    ask = await add_template(
+        workflow_client, wf["id"], title="Ask", depends_on_ids=[launch["id"]]
+    )
+    await publish_workflow(workflow_client, wf["id"])
+    # The API refuses an edge that closes a cycle, but checks before it writes:
+    # two edits made at once can each pass. Write what they would leave behind.
+    async with app_db_session() as db:
+        db.add(
+            WorkflowTaskTemplateDependency(
+                template_id=launch["id"], depends_on_id=ask["id"]
+            )
+        )
+        await db.commit()
+
+    await _assert_execute_refused_without_a_run(workflow_client, wf["id"])
+
+
+async def test_execute_refuses_a_design_missing_a_dependency(
+    workflow_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dependency beyond the templates read in one go is not silently dropped."""
+    skill = await create_skill(workflow_client)
+    wf = await generate_workflow(workflow_client, skill["id"])
+    launch = await add_template(workflow_client, wf["id"], title="Launch")
+    ask = await add_template(workflow_client, wf["id"], title="Ask")
+    assert_ok(
+        await workflow_client.patch(
+            f"/api/v1/workflow-task-templates/{launch['id']}",
+            json={"depends_on_ids": [ask["id"]]},
+        )
+    )
+    await publish_workflow(workflow_client, wf["id"])
+    # Templates are read oldest first, so this cuts Ask off.
+    monkeypatch.setattr("services.workflow.MAX_TASK_TEMPLATES", 1)
+
+    await _assert_execute_refused_without_a_run(workflow_client, wf["id"])
+
+
+async def _assert_execute_refused_without_a_run(
+    client: AsyncClient, workflow_id: str
+) -> None:
+    """Assert executing a workflow is a 409 that leaves no execution behind."""
+    response = await client.post(f"/api/v1/workflows/{workflow_id}/execute")
+    err = assert_err(response, code="WORKFLOW_NOT_RUNNABLE", status=409)
+    assert "depend" in err["details"]["reason"]
+    assert assert_ok(await client.get("/api/v1/workflow-executions")) == []
 
 
 async def test_execute_twice_creates_independent_task_copies(

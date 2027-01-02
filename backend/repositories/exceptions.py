@@ -509,7 +509,8 @@ class WorkflowNotRunnableError(RepositoryError):
     that is not already published. A workflow still ``generating``, left in
     ``failed``, holding no task templates, already ``published`` with no changes to
     promote, or a ``draft`` run attempted by a plain ``requester`` has nothing
-    runnable.
+    runnable. Nor is a design executed whose task dependencies form a cycle or
+    point at a missing template.
 
     Carries the ``workflow_id`` and a human-readable ``reason`` so the HTTP
     layer can surface them in the error envelope's ``details`` block when

@@ -113,24 +113,27 @@ def _topo_order(
 ) -> list[WorkflowPublishedVersionTemplate]:
     """Return the templates ordered so every dependency precedes its dependents.
 
-    Kahn's algorithm seeded in the given input order for stability. The
-    repository enforces acyclicity when edges are written, so a cycle here is
-    impossible; the defensive fallback simply appends any leftovers.
+    Kahn's algorithm seeded in the given input order for stability. A template
+    that cannot be placed is left out, never placed with a dependency missing:
+    one on a cycle, one depending on a template that is not in ``templates``,
+    and everything downstream of either. The repository refuses an edge that
+    closes a cycle, but checks before it writes, so concurrent edits can still
+    leave one behind.
 
     Args:
         templates: The workflow's task templates.
 
     Returns:
-        The same templates in dependency order.
+        The templates in dependency order, fewer than given when some cannot be
+        placed.
     """
     by_id = {t.id: t for t in templates}
-    indegree = {t.id: 0 for t in templates}
+    indegree = {t.id: len(t.depends_on_ids) for t in templates}
     dependents: dict[str, list[str]] = {t.id: [] for t in templates}
     for template in templates:
         for dep_id in template.depends_on_ids:
             if dep_id in by_id:
                 dependents[dep_id].append(template.id)
-                indegree[template.id] += 1
     queue = [t.id for t in templates if indegree[t.id] == 0]
     order: list[str] = []
     while queue:
@@ -140,11 +143,7 @@ def _topo_order(
             indegree[child] -= 1
             if indegree[child] == 0:
                 queue.append(child)
-    ordered = [by_id[tid] for tid in order]
-    if len(ordered) < len(templates):
-        seen = set(order)
-        ordered.extend(t for t in templates if t.id not in seen)
-    return ordered
+    return [by_id[tid] for tid in order]
 
 
 #: Alias for ``list[WorkflowRead]``: the ``list`` method below shadows the
@@ -926,7 +925,8 @@ class WorkflowService:
             ForbiddenError: If a non-``developer`` asks for the live design.
             WorkflowNotRunnableError: If the workflow is neither ``published``
                 nor ``modified`` (and, for a non-``developer`` caller, not
-                ``draft`` either), has no task templates, is not ``modified``
+                ``draft`` either), has no task templates, has templates whose
+                dependencies form a cycle or are missing, is not ``modified``
                 while ``design_source`` asks for the live design, or is not a
                 draft run while ``tool_mock_ids`` asks for mocks.
             ForeignKeyViolationError: If a requested mock does not exist.
@@ -975,6 +975,15 @@ class WorkflowService:
         )
         if not templates:
             raise WorkflowNotRunnableError(workflow_id, "it has no task templates")
+        # Approvals reach a task along its dependencies, so a run missing one
+        # could call tools nobody approved. Refused before anything is written.
+        ordered_templates = _topo_order(templates)
+        if len(ordered_templates) < len(templates):
+            raise WorkflowNotRunnableError(
+                workflow_id,
+                "its task templates depend on each other in a cycle, or on one "
+                "that is missing",
+            )
 
         user = caller.id or "user"
         session_id = str(uuid.uuid4())
@@ -1012,7 +1021,7 @@ class WorkflowService:
         # Copy the task templates in dependency order, remapping template ids to the
         # freshly created task ids so the edges land on the copies.
         template_to_task: dict[str, str] = {}
-        for template in _topo_order(templates):
+        for template in ordered_templates:
             task = await self._tasks.create(
                 WorkflowTaskCreate(
                     workflow_execution_id=execution_id,
@@ -1020,9 +1029,7 @@ class WorkflowService:
                     description=template.description,
                     status=WorkflowTaskStatus.pending,
                     depends_on_ids=[
-                        template_to_task[dep_id]
-                        for dep_id in template.depends_on_ids
-                        if dep_id in template_to_task
+                        template_to_task[dep_id] for dep_id in template.depends_on_ids
                     ],
                     tool_bindings=template.tool_bindings,
                     data_schema_id=template.data_schema_id,
