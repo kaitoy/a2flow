@@ -1296,8 +1296,7 @@ async def test_execute_refuses_a_cyclic_design(workflow_client: AsyncClient) -> 
         workflow_client, wf["id"], title="Ask", depends_on_ids=[launch["id"]]
     )
     await publish_workflow(workflow_client, wf["id"])
-    # The API refuses an edge that closes a cycle, but checks before it writes:
-    # two edits made at once can each pass. Write what they would leave behind.
+    # The API refuses an edge that closes a cycle, so write it directly.
     async with app_db_session() as db:
         db.add(
             WorkflowTaskTemplateDependency(

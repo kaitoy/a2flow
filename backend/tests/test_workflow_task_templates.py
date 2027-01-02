@@ -6,12 +6,33 @@ the workflow router (``GET /workflows/{id}/task-templates``); single-template
 operations live under ``/workflow-task-templates``.
 """
 
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from models.agent_skill import AgentSkill
 from models.workflow import Workflow, WorkflowStatus
+from models.workflow_published_version import WorkflowPublishedVersionTemplate
+from models.workflow_task_template import (
+    WorkflowTaskTemplate,
+    WorkflowTaskTemplateDependency,
+    WorkflowTaskTemplateUpdate,
+)
+from repositories.agent_skill import SqlAgentSkillRepository
+from repositories.exceptions import DependencyCycleError
+from repositories.mcp_server import SqlMCPServerRepository
+from repositories.workflow import SqlWorkflowRepository
+from repositories.workflow_task_template import SqlWorkflowTaskTemplateRepository
+from tests._engine import make_postgres_engine, make_sqlite_file_engine, pg_url
 from tests._envelope import assert_err, assert_ok
+from tests._seed import DEFAULT_TEST_TENANT_ID, seed_users
 from tests._workflow import (
     add_template,
     create_published_workflow,
@@ -320,3 +341,168 @@ async def test_draft_templates_are_hidden_from_callers_who_cannot_see_the_draft(
             f"/api/v1/workflows/{wf_id}/task-templates", headers=reviewer
         )
     )
+
+
+# ---------- edits made at once ----------
+
+
+class _Design:
+    """A workflow with the templates ``a`` and ``b``, edited over many sessions."""
+
+    workflow_id = "wf"
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def write(
+        self, edit: Callable[[SqlWorkflowTaskTemplateRepository], Awaitable[Any]]
+    ) -> None:
+        """Run one edit on a database session of its own, as a request would."""
+        scope: dict[str, Any] = {"tenant_id": DEFAULT_TEST_TENANT_ID}
+        async with AsyncSession(self._engine) as db:
+            workflows = SqlWorkflowRepository(
+                db, SqlAgentSkillRepository(db, **scope), **scope
+            )
+            await edit(
+                SqlWorkflowTaskTemplateRepository(
+                    db, workflows, SqlMCPServerRepository(db, **scope), **scope
+                )
+            )
+
+    async def depend(self, template_id: str, *on: str) -> None:
+        """Replace what a template depends on."""
+        await self.write(
+            lambda repo: repo.update(
+                template_id,
+                WorkflowTaskTemplateUpdate(depends_on_ids=list(on)),
+                user_id="alice",
+            )
+        )
+
+    async def restore(
+        self, templates: Sequence[WorkflowPublishedVersionTemplate]
+    ) -> None:
+        """Write a published design back over the live one."""
+        await self.write(
+            lambda repo: repo.replace_all_for_workflow(
+                self.workflow_id, templates, user_id="alice"
+            )
+        )
+
+    async def edges(self) -> set[tuple[str, str]]:
+        """Return the stored edges as ``(template, dependency)``."""
+        async with AsyncSession(self._engine) as db:
+            rows = (await db.exec(select(WorkflowTaskTemplateDependency))).all()
+            return {(row.template_id, row.depends_on_id) for row in rows}
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+async def design(
+    request: pytest.FixtureRequest, tmp_path: Path
+) -> AsyncIterator[_Design]:
+    """Yield a two-template design on a database with a connection per session."""
+    if request.param == "postgresql":
+        if pg_url() is None:
+            pytest.skip("no PostgreSQL test database is configured")
+        engine = await make_postgres_engine()
+    else:
+        engine = await make_sqlite_file_engine(tmp_path / "race.db")
+    try:
+        await seed_users(engine, ("alice",))
+        audit: dict[str, Any] = {
+            "tenant_id": DEFAULT_TEST_TENANT_ID,
+            "created_by": "alice",
+            "updated_by": "alice",
+        }
+        async with AsyncSession(engine) as db:
+            db.add(AgentSkill(id="skill", name="s", repo_url="u", **audit))
+            await db.flush()
+            db.add(
+                Workflow(
+                    id=_Design.workflow_id,
+                    name="w",
+                    agent_skill_id="skill",
+                    session_id="design",
+                    agent_skill_commit_sha="a" * 40,
+                    status=WorkflowStatus.draft,
+                    **audit,
+                )
+            )
+            await db.flush()
+            for template_id in ("a", "b"):
+                db.add(
+                    WorkflowTaskTemplate(
+                        id=template_id,
+                        workflow_id=_Design.workflow_id,
+                        title=template_id,
+                        **audit,
+                    )
+                )
+            await db.commit()
+        yield _Design(engine)
+    finally:
+        await engine.dispose()
+
+
+async def _run_between_check_and_write(
+    monkeypatch: pytest.MonkeyPatch,
+    edit: Coroutine[Any, Any, None],
+    rival: Coroutine[Any, Any, None],
+) -> list[BaseException | None]:
+    """Run ``rival`` once ``edit`` has checked its edges but not yet written them.
+
+    Returns:
+        What each of the two raised, ``None`` for the one that succeeded.
+    """
+    checked, resume = asyncio.Event(), asyncio.Event()
+    read_edges = SqlWorkflowTaskTemplateRepository._workflow_adjacency
+
+    async def read_then_hold(
+        self: SqlWorkflowTaskTemplateRepository, workflow_id: str
+    ) -> dict[str, set[str]]:
+        edges = await read_edges(self, workflow_id)
+        if not checked.is_set():
+            checked.set()
+            await resume.wait()
+        return edges
+
+    monkeypatch.setattr(
+        SqlWorkflowTaskTemplateRepository, "_workflow_adjacency", read_then_hold
+    )
+    async with asyncio.timeout(20):
+        first = asyncio.create_task(edit)
+        await checked.wait()
+        second = asyncio.create_task(rival)
+        # Times out when the rival is made to wait, as it should be.
+        await asyncio.wait({second}, timeout=0.5)
+        resume.set()
+        return list(await asyncio.gather(first, second, return_exceptions=True))
+
+
+async def test_edits_made_at_once_cannot_close_a_cycle(
+    design: _Design, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each edge is fine alone, so the later writer has to see the earlier one's."""
+    first, second = await _run_between_check_and_write(
+        monkeypatch, design.depend("a", "b"), design.depend("b", "a")
+    )
+
+    assert first is None
+    assert isinstance(second, DependencyCycleError)
+    assert await design.edges() == {("a", "b")}
+
+
+async def test_a_restore_during_an_edit_cannot_close_a_cycle(
+    design: _Design, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Restored edges are not checked, so they must not slip in under an edit's check."""
+    published = [
+        WorkflowPublishedVersionTemplate(id="a", title="a"),
+        WorkflowPublishedVersionTemplate(id="b", title="b", depends_on_ids=["a"]),
+    ]
+
+    await _run_between_check_and_write(
+        monkeypatch, design.depend("a", "b"), design.restore(published)
+    )
+
+    assert await design.edges() == {("b", "a")}

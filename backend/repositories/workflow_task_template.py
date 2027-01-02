@@ -6,7 +6,8 @@ the ``workflow_task_template_dependencies`` join table and exposed on
 :class:`WorkflowTaskTemplateRead` as ``depends_on_ids``. The repository enforces
 the same invariants as the session-task repository whenever edges are written:
 every dependency target must exist and belong to the same workflow, a template
-may not depend on itself, and the resulting edge set must remain acyclic.
+may not depend on itself, and the resulting edge set must remain acyclic. Writes
+that could close a cycle hold a per-workflow lock from that check to the commit.
 
 Templates may additionally bind MCP tools (a registered server plus a tool
 name). Bindings are persisted in the ``workflow_task_template_tool_bindings``
@@ -23,6 +24,7 @@ from sqlalchemy import ColumnElement
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from infrastructure.locks import advisory_lock, workflow_edges_key
 from models.tag import WorkflowTag
 from models.workflow_published_version import WorkflowPublishedVersionTemplate
 from models.workflow_task import ToolBinding
@@ -257,6 +259,23 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         template = await self._get_scoped(template_id)
         if template is None:
             raise NotFoundError("WorkflowTaskTemplate", template_id)
+        if not data.depends_on_ids:
+            return await self._apply_update(template, data, user_id=user_id)
+        # Taken before anything is written: on SQLite a pending write would hold
+        # the database against whoever has the lock. ``create`` needs no lock, as
+        # nothing can depend on a template that does not exist yet.
+        async with advisory_lock(workflow_edges_key(template.workflow_id)):
+            return await self._apply_update(template, data, user_id=user_id)
+
+    async def _apply_update(
+        self,
+        template: WorkflowTaskTemplate,
+        data: WorkflowTaskTemplateUpdate,
+        *,
+        user_id: str,
+    ) -> WorkflowTaskTemplateRead:
+        """Write a partial update and commit it. See :meth:`update`."""
+        template_id = template.id
         template.sqlmodel_update(
             data.model_dump(
                 exclude_unset=True, exclude={"depends_on_ids", "tool_bindings"}
@@ -317,7 +336,8 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
         ``depends_on_ids`` stay valid without remapping.
 
         Dependency edges are not re-validated: the snapshot was a valid DAG of
-        this workflow when it was captured, and it is written back whole.
+        this workflow when it was captured, and it is written back whole, under
+        the lock that keeps a concurrent :meth:`update` from adding to it.
         Tool bindings *are* re-validated, since a bound MCP server may have
         been deleted in the meantime -- for existence only: the snapshot is a
         design already published, so a server hidden from the caller by an
@@ -349,48 +369,49 @@ class SqlWorkflowTaskTemplateRepository(TenantScopedRepository[WorkflowTaskTempl
                     template.data_schema_id, template.data_field_keys
                 )
 
-        existing = await self._db.exec(
-            select(WorkflowTaskTemplate).where(
-                WorkflowTaskTemplate.tenant_id == tenant_id,
-                WorkflowTaskTemplate.workflow_id == workflow_id,
+        async with advisory_lock(workflow_edges_key(workflow_id)):
+            existing = await self._db.exec(
+                select(WorkflowTaskTemplate).where(
+                    WorkflowTaskTemplate.tenant_id == tenant_id,
+                    WorkflowTaskTemplate.workflow_id == workflow_id,
+                )
             )
-        )
-        for row in existing.all():
-            await self._db.delete(row)
-        # Flush the deletions before re-inserting: the restored rows reuse the
-        # snapshot's primary keys, which would collide with the rows still
-        # pending removal in the session.
-        await self._db.flush()
+            for row in existing.all():
+                await self._db.delete(row)
+            # Flush the deletions before re-inserting: the restored rows reuse the
+            # snapshot's primary keys, which would collide with the rows still
+            # pending removal in the session.
+            await self._db.flush()
 
-        for snapshot in templates:
-            self._db.add(
-                WorkflowTaskTemplate(
-                    id=snapshot.id,
-                    workflow_id=workflow_id,
-                    title=snapshot.title,
-                    description=snapshot.description,
-                    data_schema_id=snapshot.data_schema_id,
-                    data_field_keys=list(snapshot.data_field_keys),
-                    tenant_id=tenant_id,
-                    created_by=user_id,
-                    updated_by=user_id,
-                )
-            )
-        await self._db.flush()
-        for snapshot in templates:
-            for dep_id in _dedupe(snapshot.depends_on_ids):
+            for snapshot in templates:
                 self._db.add(
-                    WorkflowTaskTemplateDependency(
-                        template_id=snapshot.id, depends_on_id=dep_id
+                    WorkflowTaskTemplate(
+                        id=snapshot.id,
+                        workflow_id=workflow_id,
+                        title=snapshot.title,
+                        description=snapshot.description,
+                        data_schema_id=snapshot.data_schema_id,
+                        data_field_keys=list(snapshot.data_field_keys),
+                        tenant_id=tenant_id,
+                        created_by=user_id,
+                        updated_by=user_id,
                     )
                 )
-            for binding in bindings_by_template[snapshot.id]:
-                self._db.add(
-                    WorkflowTaskTemplateToolBinding(
-                        template_id=snapshot.id, **binding.model_dump()
+            await self._db.flush()
+            for snapshot in templates:
+                for dep_id in _dedupe(snapshot.depends_on_ids):
+                    self._db.add(
+                        WorkflowTaskTemplateDependency(
+                            template_id=snapshot.id, depends_on_id=dep_id
+                        )
                     )
-                )
-        await commit_or_translate_user_fk(self._db, user_id=user_id)
+                for binding in bindings_by_template[snapshot.id]:
+                    self._db.add(
+                        WorkflowTaskTemplateToolBinding(
+                            template_id=snapshot.id, **binding.model_dump()
+                        )
+                    )
+            await commit_or_translate_user_fk(self._db, user_id=user_id)
 
     # -- data-schema helpers -------------------------------------------------
 

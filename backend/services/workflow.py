@@ -116,9 +116,8 @@ def _topo_order(
     Kahn's algorithm seeded in the given input order for stability. A template
     that cannot be placed is left out, never placed with a dependency missing:
     one on a cycle, one depending on a template that is not in ``templates``,
-    and everything downstream of either. The repository refuses an edge that
-    closes a cycle, but checks before it writes, so concurrent edits can still
-    leave one behind.
+    and everything downstream of either. The repository keeps stored edges
+    acyclic; this is what a run relies on should they ever not be.
 
     Args:
         templates: The workflow's task templates.

@@ -124,6 +124,21 @@ def knowledge_base_key(kb_id: str) -> str:
     return f"knowledge-base:{kb_id}"
 
 
+def workflow_edges_key(workflow_id: str) -> str:
+    """Build the lock key serializing dependency-edge writes of one Workflow's design.
+
+    A new edge is checked against the edges already stored, so two writers that
+    each check before the other commits could together store a cycle.
+
+    Args:
+        workflow_id: Id of the Workflow whose task templates are being linked.
+
+    Returns:
+        The key to pass to :func:`advisory_lock`.
+    """
+    return f"workflow-edges:{workflow_id}"
+
+
 def demo_data_key(tenant_id: str) -> str:
     """Build the lock key serializing loads and clears of one tenant's demo data.
 
