@@ -65,8 +65,11 @@ Unit tests are implemented with [Vitest](https://vitest.dev/), [Testing Library]
 | @testing-library/react | Rendering and assertions for components and hooks |
 | @testing-library/user-event | User interaction simulation |
 | MSW (Mock Service Worker) | Backend API mocking |
+| fast-check | Property-based tests, the first choice for logic |
 
 Test files live next to the source files they cover, named `*.test.ts(x)`.
+
+Test the logic in `src/lib/` and `src/store/` with properties first (see root `CLAUDE.md` "Property-based tests first"; how-to in [frontend/README.md](../../frontend/README.md#property-based-tests)). When a component holds logic worth a property, move it into a pure function there rather than rendering the component a hundred times.
 
 New UI components must ship with a co-located `*.test.tsx` in the same change — not just when modifying existing markup (see root `CLAUDE.md` "Keeping tests in sync" for the modification-time rule).
 

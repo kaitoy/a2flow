@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ColumnDef } from "@/components/ui/data-table";
 import type { MessageKey } from "@/i18n/messages/en";
@@ -18,6 +19,25 @@ const COLUMNS: ColumnDef<Row>[] = [
   { header: "Reference" as MessageKey, visibility: "optional", cell },
   { header: "Actions" as MessageKey, visibility: "always", cell },
 ];
+
+/** A table of distinct columns of any visibility, and some of those the picker offers. */
+const columnsWithSelection = fc
+  .uniqueArray(
+    fc.record({
+      header: fc.stringMatching(/^[a-z]{1,6}$/),
+      visibility: fc.constantFrom("always" as const, "default" as const, "optional" as const),
+    }),
+    { selector: (column) => column.header, maxLength: 8 }
+  )
+  .chain((drawn) => {
+    const columns = drawn.map((c) => ({ ...c, header: c.header as MessageKey, cell }));
+    return fc.record({
+      columns: fc.constant<ColumnDef<Row>[]>(columns),
+      selection: fc.shuffledSubarray(
+        columns.filter((c) => c.visibility !== "always").map((c): string => c.header)
+      ),
+    });
+  });
 
 /** Headers of the columns the hook says to render. */
 function headers(columns: ColumnDef<Row>[]): string[] {
@@ -47,42 +67,40 @@ describe("useColumnVisibility", () => {
     ]);
   });
 
-  it("shows an optional column once it is selected", () => {
-    const { result } = renderHook(() => useColumnVisibility("secrets", COLUMNS));
-    act(() => result.current.setSelected(["Type", "Reference"]));
-    expect(headers(result.current.visibleColumns)).toEqual([
-      "",
-      "Name",
-      "Type",
-      "Reference",
-      "Actions",
-    ]);
-    expect(result.current.customized).toBe(true);
-  });
+  it("shows the selection, in the table's order, now and on the next visit", () =>
+    fc.assert(
+      fc.property(columnsWithSelection, ({ columns, selection }) => {
+        window.localStorage.clear();
+        const first = renderHook(() => useColumnVisibility("secrets", columns));
+        act(() => first.result.current.setSelected(selection));
+        const second = renderHook(() => useColumnVisibility("secrets", columns));
 
-  it("hides a default column once it is deselected", () => {
-    const { result } = renderHook(() => useColumnVisibility("secrets", COLUMNS));
-    act(() => result.current.setSelected([]));
-    expect(headers(result.current.visibleColumns)).toEqual(["", "Name", "Actions"]);
-  });
+        const offered = columns
+          .filter((c) => c.visibility !== "always")
+          .map((c): string => c.header);
+        const defaults = offered.filter(
+          (header) => columns.find((c) => c.header === header)?.visibility !== "optional"
+        );
+        const selected = offered.filter((header) => selection.includes(header));
+        for (const { result } of [first, second]) {
+          expect(result.current.selected).toEqual(selected);
+          expect(headers(result.current.visibleColumns)).toEqual(
+            headers(columns).filter((h) => !offered.includes(h) || selected.includes(h))
+          );
+          expect(result.current.customized).toBe(selected.join() !== defaults.join());
+        }
+        // Nothing is stored while the selection matches the defaults.
+        expect(stored("secrets") === null).toBe(selected.join() === defaults.join());
+
+        first.unmount();
+        second.unmount();
+      })
+    ));
 
   it("stores only the departures from the declared defaults", () => {
     const { result } = renderHook(() => useColumnVisibility("secrets", COLUMNS));
     act(() => result.current.setSelected(["Reference"]));
     expect(JSON.parse(stored("secrets") as string)).toEqual({ Type: false, Reference: true });
-  });
-
-  it("stores nothing while the selection matches the defaults", () => {
-    const { result } = renderHook(() => useColumnVisibility("secrets", COLUMNS));
-    act(() => result.current.setSelected(["Type"]));
-    expect(stored("secrets")).toBeNull();
-  });
-
-  it("restores the stored selection on mount", () => {
-    window.localStorage.setItem("a2flow.columns.secrets", JSON.stringify({ Reference: true }));
-    const { result } = renderHook(() => useColumnVisibility("secrets", COLUMNS));
-    expect(result.current.selected).toEqual(["Type", "Reference"]);
-    expect(result.current.customized).toBe(true);
   });
 
   it("scopes the stored selection to its own key", () => {

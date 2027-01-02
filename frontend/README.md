@@ -161,6 +161,38 @@ pnpm test:watch
 pnpm test:coverage
 ```
 
+### Property-based tests
+
+Logic is tested with [fast-check](https://fast-check.dev/) where a rule covers every
+input; [CLAUDE.md](../CLAUDE.md#property-based-tests-first) says when to write a property
+and when an example. Properties sit next to the examples of the same module:
+
+```ts
+import * as fc from "fast-check";
+
+it("round-trips a binding through its composite value", () =>
+  fc.assert(
+    fc.property(tool, (binding) => {
+      expect(valueToBinding(bindingToValue(binding))).toEqual(binding);
+    }),
+    { examples: [[{ mcpServerId: "mcp-1", toolName: "aws::s3::list" }]] }
+  ));
+```
+
+- **Return or await `fc.assert`.** It is always asynchronous, so a test that does neither
+  ends before the property has run.
+- **Draw from a few values** (`fc.constantFrom`) where repeats or matches matter: random
+  strings almost never collide.
+- **For JSON from the wire**, parse `fc.json()`. `fc.jsonValue()` also gives `-0`, which
+  JSON cannot write.
+- **For a hook**, call `renderHook` inside the property, and `unmount` and reset shared
+  state such as `localStorage` in every run.
+
+Each run uses a new random seed. A failure prints the smallest input found
+(`Counterexample: [...]`) and a `{ seed, path }` object: pass that as the second argument
+of `fc.assert` to replay it. Once the bug is fixed, drop it and keep the input in
+`examples`.
+
 ### Test ids
 
 The end-to-end suite in [e2e/](../e2e/) finds every element by its `data-testid`, so

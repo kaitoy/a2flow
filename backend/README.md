@@ -158,16 +158,11 @@ README for the isolation model and the CI wiring.
 
 ### Property-based tests
 
-Some tests use [Hypothesis](https://hypothesis.readthedocs.io/): `@given` generates
-the inputs, and the test states what must hold for all of them. They sit next to the
-example-based tests of the same module.
-
-- **Use one** for a pure function with a rule that covers every input: a round trip
-  (`parse(build(x)) == x`), idempotence, a bound, or agreement with a simpler
-  implementation.
-- **Keep examples** for published test vectors, regressions, error messages, and
-  anything that goes through the database, HTTP, or an agent. Pin a notable input of a
-  property with `@example(...)`.
+Logic is tested with [Hypothesis](https://hypothesis.readthedocs.io/) where a rule covers
+every input: `@given` generates the inputs, and the test states what must hold for all of
+them. [CLAUDE.md](../CLAUDE.md#property-based-tests-first) says when to write a property
+and when an example. Properties sit next to the example-based tests of the same module;
+pin a notable input of one with `@example(...)`.
 
 A failure prints the smallest input found (`Falsifying example: ...`). Locally it is also
 saved in `backend/.hypothesis/` (git-ignored), so running the test again replays it. CI

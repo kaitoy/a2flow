@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { type ColumnDef, DataTable } from "@/components/ui/data-table";
 import { useColumnVisibility } from "@/hooks/useColumnVisibility";
@@ -39,6 +40,21 @@ describe("matchLocale", () => {
 });
 
 describe("parseAcceptLanguage", () => {
+  it("resolves any header to a supported language", () =>
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.string(),
+          fc
+            .array(fc.constantFrom("ja", "zh-Hant", "de", "*", ";q=", "0.5", "x", ",", ";", "-"))
+            .map((parts) => parts.join(""))
+        ),
+        (header) => {
+          expect(LOCALES).toContain(matchLocale(parseAcceptLanguage(header)));
+        }
+      )
+    ));
+
   it("orders by quality and drops wildcards and refusals", () => {
     expect(parseAcceptLanguage("fr;q=0.5, ja, de;q=0, *;q=0.1, ko;q=0.8")).toEqual([
       "ja",

@@ -134,8 +134,10 @@ Both suites also run from the pre-commit hook, gated so a backend-only or fronte
 commit skips the other side. See [backend/README.md](backend/README.md#testing) and
 [frontend/README.md](frontend/README.md#testing) for the options each takes.
 
-For a pure backend function, consider a property-based test: see
-[Property-based tests](backend/README.md#property-based-tests).
+Prefer a property-based test to an example-based one wherever a rule covers every input:
+[CLAUDE.md](CLAUDE.md#property-based-tests-first) has the policy, and
+[backend/README.md](backend/README.md#property-based-tests) (Hypothesis) and
+[frontend/README.md](frontend/README.md#property-based-tests) (fast-check) the how-to.
 
 `backend/infrastructure/client_contract.json` — the client tools and A2UI context the
 backend attaches to the turns it runs itself — is generated from the frontend, and

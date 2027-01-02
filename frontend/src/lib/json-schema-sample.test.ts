@@ -1,83 +1,105 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { sampleFromJsonSchema, sampleObjectTextFromJsonSchema } from "./json-schema-sample";
 
+/** A schema together with the skeleton it should give. */
+interface Case {
+  schema: Record<string, unknown>;
+  sample: unknown;
+}
+
+/** A schema with no children. */
+const leaf: fc.Arbitrary<Case> = fc.oneof(
+  fc.constantFrom<Case[]>(
+    { schema: { type: "string" }, sample: "" },
+    { schema: { type: "integer" }, sample: 0 },
+    { schema: { type: "number" }, sample: 0 },
+    { schema: { type: "boolean" }, sample: false },
+    { schema: { type: "null" }, sample: null },
+    { schema: { type: ["string", "null"] }, sample: "" },
+    { schema: { type: ["null", "integer"] }, sample: 0 },
+    { schema: { type: "array" }, sample: [] },
+    { schema: {}, sample: null }
+  ),
+  fc.jsonValue().map((value) => ({ schema: { const: value }, sample: value })),
+  // An author's default beats the type's placeholder.
+  fc.jsonValue().map((value) => ({ schema: { type: "string", default: value }, sample: value })),
+  fc
+    .array(fc.jsonValue(), { minLength: 1 })
+    .map((values) => ({ schema: { enum: values }, sample: values[0] }))
+);
+
+/** Any schema this module models, shallow enough to be walked in full. */
+const { schemaCase } = fc.letrec<{ schemaCase: Case }>((tie) => ({
+  schemaCase: fc.oneof(
+    { maxDepth: 3 },
+    leaf,
+    // Every property, required or not, and with or without `type: object`.
+    fc
+      .tuple(
+        fc.dictionary(fc.string(), tie("schemaCase"), { maxKeys: 4, noNullPrototype: true }),
+        fc.boolean()
+      )
+      .map(([cases, typed]) => ({
+        schema: {
+          ...(typed ? { type: "object" } : {}),
+          required: Object.keys(cases).slice(0, 1),
+          properties: mapValues(cases, (c) => c.schema),
+        },
+        sample: mapValues(cases, (c) => c.sample),
+      })),
+    // One element, so the item shape is visible.
+    tie("schemaCase").map((item) => ({
+      schema: { type: "array", items: item.schema },
+      sample: [item.sample],
+    })),
+    fc
+      .tuple(
+        fc.constantFrom("allOf", "anyOf", "oneOf"),
+        fc.array(tie("schemaCase"), { minLength: 1, maxLength: 3 })
+      )
+      .map(([combinator, branches]) => ({
+        schema: { [combinator]: branches.map((b) => b.schema) },
+        sample: branches[0].sample,
+      }))
+  ),
+}));
+
+/** Map an object's values, keeping even a `__proto__` key as a plain one. */
+function mapValues<T, U>(object: Record<string, T>, fn: (value: T) => U): Record<string, U> {
+  return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, fn(value)]));
+}
+
+/** Write a name as one segment of a `$ref`'s JSON Pointer. */
+function pointerSegment(name: string): string {
+  return encodeURIComponent(name.replaceAll("~", "~0").replaceAll("/", "~1"));
+}
+
 describe("sampleFromJsonSchema", () => {
-  it("fills every declared property, required or not", () => {
-    expect(
-      sampleFromJsonSchema({
-        type: "object",
-        required: ["id"],
-        properties: {
-          id: { type: "string" },
-          count: { type: "integer" },
-          ok: { type: "boolean" },
-        },
+  it("fills in every part of a schema it models", () =>
+    fc.assert(
+      fc.property(schemaCase, ({ schema, sample }) => {
+        expect(sampleFromJsonSchema(schema)).toEqual(sample);
       })
-    ).toEqual({ id: "", count: 0, ok: false });
-  });
+    ));
 
-  it("gives an array one element so the item shape is visible", () => {
-    expect(
-      sampleFromJsonSchema({
-        type: "object",
-        properties: {
-          issues: {
-            type: "array",
-            items: { type: "object", properties: { key: { type: "string" } } },
-          },
-        },
-      })
-    ).toEqual({ issues: [{ key: "" }] });
-  });
-
-  it("leaves an array with no item schema empty", () => {
-    expect(sampleFromJsonSchema({ type: "array" })).toEqual([]);
-  });
-
-  it("prefers a default over the type's placeholder", () => {
-    expect(
-      sampleFromJsonSchema({
-        type: "object",
-        properties: { status: { type: "string", default: "approved" } },
-      })
-    ).toEqual({ status: "approved" });
-  });
-
-  it("uses a const, and the first enum value", () => {
-    expect(sampleFromJsonSchema({ const: 42 })).toBe(42);
-    expect(sampleFromJsonSchema({ enum: ["pending", "approved"] })).toBe("pending");
-  });
-
-  it("takes the non-null half of a nullable type union", () => {
-    expect(sampleFromJsonSchema({ type: ["string", "null"] })).toBe("");
-  });
-
-  it("takes the first branch of a combinator", () => {
-    expect(
-      sampleFromJsonSchema({
-        oneOf: [{ type: "object", properties: { ok: { type: "boolean" } } }, { type: "string" }],
-      })
-    ).toEqual({ ok: false });
-  });
-
-  it("treats a bare properties bag as an object", () => {
-    expect(sampleFromJsonSchema({ properties: { a: { type: "string" } } })).toEqual({ a: "" });
-  });
-
-  it("follows a $ref into the same document", () => {
-    expect(
-      sampleFromJsonSchema({
-        type: "object",
-        $defs: {
-          Issue: { type: "object", properties: { key: { type: "string" } } },
-        },
-        properties: {
-          issues: { type: "array", items: { $ref: "#/$defs/Issue" } },
-          total: { type: "integer" },
-        },
-      })
-    ).toEqual({ issues: [{ key: "" }], total: 0 });
-  });
+  it("follows a $ref into the same document, whatever the definition is called", () =>
+    fc.assert(
+      fc.property(fc.string({ unit: "grapheme" }), schemaCase, (name, { schema, sample }) => {
+        const document = {
+          $defs: Object.fromEntries([[name, schema]]),
+          type: "array",
+          items: { $ref: `#/$defs/${pointerSegment(name)}` },
+        };
+        expect(sampleFromJsonSchema(document)).toEqual([sample]);
+      }),
+      {
+        examples: [
+          ["a/b~c%d", { schema: { type: "string" }, sample: "" }],
+          ["~1", { schema: { type: "string" }, sample: "" }],
+        ],
+      }
+    ));
 
   it("yields null for a $ref it cannot resolve, and for a non-schema", () => {
     expect(sampleFromJsonSchema({ $ref: "#/$defs/Node" })).toBeNull();
@@ -97,8 +119,8 @@ describe("sampleFromJsonSchema", () => {
 
   it("stops rather than hanging on a schema that nests without end", () => {
     type Nested = { type: string; properties: { child: Nested | { type: string } } };
-    const leaf = { type: "string" };
-    let schema: Nested = { type: "object", properties: { child: leaf } };
+    const leafSchema = { type: "string" };
+    let schema: Nested = { type: "object", properties: { child: leafSchema } };
     for (let i = 0; i < 50; i += 1) {
       schema = { type: "object", properties: { child: schema } };
     }
@@ -114,6 +136,53 @@ describe("sampleFromJsonSchema", () => {
 });
 
 describe("sampleObjectTextFromJsonSchema", () => {
+  /** JSON made of schema keywords in the wrong places: what a careless server may advertise. */
+  const { anySchema } = fc.letrec<{ anySchema: unknown }>((tie) => ({
+    anySchema: fc.oneof(
+      { maxDepth: 4 },
+      fc.jsonValue({ maxDepth: 1 }),
+      fc.record(
+        {
+          $ref: fc.oneof(
+            fc.string(),
+            fc.string().map((path) => `#/${path}`)
+          ),
+          type: fc.oneof(
+            fc.constantFrom("object", "array", "string", "null", "tuple"),
+            tie("anySchema")
+          ),
+          properties: fc.oneof(
+            fc.dictionary(fc.string(), tie("anySchema"), { maxKeys: 3 }),
+            tie("anySchema")
+          ),
+          items: tie("anySchema"),
+          enum: tie("anySchema"),
+          oneOf: fc.oneof(fc.array(tie("anySchema"), { maxLength: 3 }), tie("anySchema")),
+        },
+        { requiredKeys: [] }
+      )
+    ),
+  }));
+
+  it("gives a JSON object for any schema, however malformed", () =>
+    fc.assert(
+      fc.property(anySchema, (schema) => {
+        const sample: unknown = JSON.parse(sampleObjectTextFromJsonSchema(schema));
+        expect(sample).toBeTypeOf("object");
+        expect(sample).not.toBeNull();
+        expect(Array.isArray(sample)).toBe(false);
+      }),
+      // The last two made the walk throw, and lose the property.
+      {
+        examples: [
+          [undefined],
+          [{ type: "string" }],
+          [{ $ref: "#/%" }],
+          [JSON.parse('{"properties":{"__proto__":{"type":"string"}}}')],
+        ],
+      }
+    ));
+
   it("returns pretty-printed JSON", () => {
     expect(
       sampleObjectTextFromJsonSchema({
@@ -121,10 +190,5 @@ describe("sampleObjectTextFromJsonSchema", () => {
         properties: { total: { type: "integer" } },
       })
     ).toBe('{\n  "total": 0\n}');
-  });
-
-  it("falls back to an empty object when the schema is not object-shaped", () => {
-    expect(sampleObjectTextFromJsonSchema({ type: "string" })).toBe("{}");
-    expect(sampleObjectTextFromJsonSchema(undefined)).toBe("{}");
   });
 });

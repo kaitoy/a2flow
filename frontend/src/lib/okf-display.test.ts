@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { okfToDisplayMarkdown } from "./okf-display";
 
@@ -16,7 +17,15 @@ describe("okfToDisplayMarkdown", () => {
     ).toBe("See VPN (`/procedures/vpn.md`) and [docs](https://example.com).");
   });
 
-  it("leaves a document without frontmatter alone apart from footnotes", () => {
-    expect(okfToDisplayMarkdown("Plain text.")).toBe("Plain text.");
-  });
+  it("leaves a document without frontmatter, links and footnotes alone", () =>
+    fc.assert(
+      fc.property(
+        fc
+          .string({ unit: "grapheme" })
+          .filter((text) => !text.startsWith("---") && !text.includes("[")),
+        (text) => {
+          expect(okfToDisplayMarkdown(text)).toBe(text);
+        }
+      )
+    ));
 });

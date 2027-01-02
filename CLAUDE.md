@@ -83,6 +83,27 @@ All tests must pass. A change is not complete while tests are failing.
 
 Skip this manual run if you're about to commit immediately afterward — lefthook's pre-commit hook (see [git-workflow.md](.claude/rules/git-workflow.md)) already runs the full backend and frontend suites, so running them again first just duplicates that work. Run it manually when you want feedback mid-task, before the commit step.
 
+## Property-based tests first
+
+Write a property-based test before an example-based one, in the backend
+([Hypothesis](backend/README.md#property-based-tests)) and the frontend
+([fast-check](frontend/README.md#property-based-tests)) alike: state what must hold for
+every input and let the library generate the inputs. When a change touches existing
+examples that one property covers, replace them with it.
+
+| Write | For |
+|---|---|
+| A property | Logic with a rule that covers every input: parsers, formatters, encoders, validators, permission rules, graph and layout code, reducers. Typical rules are a round trip, idempotence, a bound, an invariant after any sequence of actions, and agreement with a simpler implementation |
+| An example | A fixed wording or output format, a published test vector, a regression no property covers, a small domain that can be listed in full, and anything that needs the database, HTTP, an agent, or a rendered component |
+
+- **Delete an example only when a property implies it.** Otherwise keep both. Pin a
+  boundary or a past failure on the property itself (`@example(...)`, `examples: [...]`).
+- **Do not copy the implementation into the test.** If the only rule you can state is the
+  code under test again, write examples.
+- **A counterexample is a bug until shown otherwise.** Fix the code and pin the input.
+  Narrow the generator only for an input that can never reach the code, and say why in a
+  comment.
+
 ## The manual site
 
 [website/](website/) holds the user and operator manual, built with Docusaurus and
