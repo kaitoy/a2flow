@@ -75,6 +75,36 @@ def test_provisioning_uri_carries_secret_and_issuer() -> None:
     assert parse_qs(parts.query) == {"secret": ["ABC"], "issuer": ["A2Flow"]}
 
 
+def test_normalize_secret_accepts_canonical_and_formatted_base32() -> None:
+    generated = totp.generate_secret()
+    assert totp.normalize_secret(generated) == generated
+    formatted = f"  {generated[:8].lower()} - {generated[8:16]} {generated[16:]}==== \n"
+    assert totp.normalize_secret(formatted) == generated
+    assert totp.normalize_secret(_RFC_SECRET) == _RFC_SECRET
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "   ",
+        "not-base32!@#",
+        "GEZDGNBVGY3TQOJQ",  # 10 bytes (< 16-byte minimum)
+        "GEZDGNBV=GY3TQOJQGEZDGNBVGY3TQOJQ",  # embedded '='
+        "GEZDGNBVGY3TQOJQGEZDGNBVGY3",  # invalid Base32 length (len % 8 == 3)
+        "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ1",  # invalid char '1' and length % 8 == 1
+        "あいうえおかきくけこさしすせそたちつてとなにぬねの",  # non-ASCII
+    ],
+)
+def test_normalize_secret_rejects_invalid_or_short_values_without_echoing(
+    bad: str,
+) -> None:
+    with pytest.raises(ValueError) as exc_info:
+        totp.normalize_secret(bad)
+    if bad.strip():
+        assert bad not in str(exc_info.value)
+
+
 # ---------- sign-in ----------
 
 

@@ -6,6 +6,7 @@ are used: HMAC-SHA1, six digits, a 30-second step.
 """
 
 import base64
+import binascii
 import hashlib
 import hmac
 import secrets
@@ -21,11 +22,56 @@ DIGITS = 6
 DRIFT_STEPS = 1
 #: The service name authenticator apps show above the account.
 ISSUER = "A2Flow"
+#: Minimum decoded length (128 bits, RFC 4226 section 4) accepted for an
+#: operator-supplied TOTP secret. :func:`generate_secret` generates 20 bytes
+#: (160 bits).
+MIN_SECRET_BYTES = 16
 
 
 def generate_secret() -> str:
     """Return a new random 160-bit secret, base32-encoded without padding."""
     return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def normalize_secret(raw: str) -> str:
+    """Validate and canonicalize an operator-supplied Base32 TOTP secret.
+
+    Strips ASCII whitespace, hyphens, and trailing ``=`` padding, uppercases,
+    verifies canonical Base32 encoding, and enforces at least
+    :data:`MIN_SECRET_BYTES` bytes of key material (RFC 4226 section 4).
+    Validation errors never echo ``raw``.
+
+    Args:
+        raw: The raw Base32 secret string (for example, from an environment
+            variable or copied from an authenticator app).
+
+    Returns:
+        The canonical unpadded uppercase Base32 secret.
+
+    Raises:
+        ValueError: If ``raw`` is not valid canonical Base32 or decodes to
+            fewer than :data:`MIN_SECRET_BYTES` bytes.
+    """
+    error = (
+        f"TOTP secret must be a valid Base32 value encoding at least "
+        f"{MIN_SECRET_BYTES} bytes"
+    )
+    if not raw.isascii():
+        raise ValueError(error)
+    cleaned = "".join(ch for ch in raw if ch not in " \t\r\n-").upper().rstrip("=")
+    if not cleaned or "=" in cleaned:
+        raise ValueError(error)
+    padded = cleaned + "=" * (-len(cleaned) % 8)
+    try:
+        decoded = base64.b32decode(padded, casefold=False)
+    except (ValueError, binascii.Error):
+        raise ValueError(error) from None
+    if len(decoded) < MIN_SECRET_BYTES:
+        raise ValueError(error)
+    canonical = base64.b32encode(decoded).decode().rstrip("=")
+    if canonical != cleaned:
+        raise ValueError(error)
+    return canonical
 
 
 def provisioning_uri(secret: str, account: str) -> str:

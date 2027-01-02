@@ -15,6 +15,7 @@ def test_defaults_with_no_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
         "DEFAULT_TENANT_LLM_MODE",
         "MAX_TENANTS",
         "ROLE_DESCRIPTION",
+        "ROOT_TOTP_SECRET",
         "SESSION_COOKIE_SECURE",
         "SESSION_IDLE_TIMEOUT_SECONDS",
         "MCP_REGISTRY_URL",
@@ -29,6 +30,7 @@ def test_defaults_with_no_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.system_default_llm_api_key is None
     assert settings.default_tenant_llm_mode is None
     assert settings.max_tenants is None
+    assert settings.root_totp_secret is None
     assert settings.session_cookie_secure is False
     assert settings.session_idle_timeout_seconds == 28800
     assert settings.mcp_registry_url == "https://registry.modelcontextprotocol.io"
@@ -265,3 +267,35 @@ def test_tenant_from_host_reads_the_leading_label(
     settings = _settings_with(monkeypatch, APP_BASE_URL="https://a2.example.com")
 
     assert settings.tenant_from_host(host) == expected
+
+
+@pytest.mark.parametrize("raw", ["", "   ", "\t\n"])
+def test_blank_root_totp_secret_is_treated_as_unset(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("ROOT_TOTP_SECRET", raw)
+    assert Settings(_env_file=None).root_totp_secret is None  # type: ignore[call-arg]
+
+
+def test_root_totp_secret_is_normalized(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(
+        "ROOT_TOTP_SECRET", "  gezd gnbv-gy3t qojq gezd gnbv gy3t qojq==== "
+    )
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.root_totp_secret == "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "NOT_VALID_BASE32_SECRET_VALUE!!!",
+        "GEZDGNBVGY3TQOJQ",  # 10 bytes, below 16-byte minimum
+    ],
+)
+def test_invalid_root_totp_secret_stops_startup_without_leaking_value(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("ROOT_TOTP_SECRET", raw)
+    with pytest.raises(ValueError, match="ROOT_TOTP_SECRET") as exc_info:
+        Settings(_env_file=None)  # type: ignore[call-arg]
+    assert raw not in str(exc_info.value)
