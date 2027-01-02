@@ -1,5 +1,6 @@
 import { EditorState, Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import * as fc from "fast-check";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { envelope } from "@/test/msw/envelope";
@@ -67,6 +68,36 @@ describe("javaScriptDiagnostics", () => {
     expect(diagnostics[0]).toMatchObject({ severity: "info" });
     expect(diagnostics[0].message).toMatch(/^'outer' has no inputSchema/);
   });
+});
+
+/** A script pieced together from what an author might be half-way through typing. */
+const draftScript = fc
+  .array(
+    fc.oneof(
+      fc.constantFrom(
+        ...["export ", "default ", "async ", "function ", "const ", "f", "_g", "() => 1", "{ f }"],
+        ...["f.description = ", '"x"', "`", "(", ")", "{", "}", "=", ";", "\n", " as ", "* "]
+      ),
+      fc.string({ unit: "grapheme" })
+    )
+  )
+  .map((parts) => parts.join(""));
+
+describe("javaScriptDiagnostics on any draft", () => {
+  it("marks only places inside the document, and nothing else beside a syntax error", () =>
+    fc.assert(
+      fc.property(draftScript, (source) => {
+        const diagnostics = lintJs(source);
+        for (const { from, to } of diagnostics) {
+          expect(from).toBeGreaterThanOrEqual(0);
+          expect(to).toBeGreaterThanOrEqual(from);
+          expect(to).toBeLessThanOrEqual(source.length);
+        }
+        if (diagnostics.some((d) => d.severity === "error")) expect(diagnostics).toHaveLength(1);
+      }),
+      // A syntax error at the very end, where there is no character to mark.
+      { examples: [["export "]] }
+    ));
 });
 
 describe("lintPython", () => {

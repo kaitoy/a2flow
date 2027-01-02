@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   CALL_MCP_TOOL_NAME,
@@ -55,9 +56,12 @@ describe("getToolCallArguments", () => {
 });
 
 describe("parseToolResult", () => {
-  it("parses a JSON payload", () => {
-    expect(parseToolResult('{"ok":true}')).toEqual({ ok: true });
-  });
+  it("parses a JSON payload", () =>
+    fc.assert(
+      fc.property(fc.json(), (raw) => {
+        expect(parseToolResult(raw)).toEqual(JSON.parse(raw));
+      })
+    ));
 
   it("returns non-JSON text as-is rather than dropping it", () => {
     expect(parseToolResult("plain answer")).toBe("plain answer");
@@ -65,13 +69,14 @@ describe("parseToolResult", () => {
 });
 
 describe("isMockedResult", () => {
-  it("recognizes the backend's mocked marker", () => {
-    expect(isMockedResult({ result: {}, mocked: true })).toBe(true);
-  });
-
-  it("treats a real result as not mocked", () => {
-    expect(isMockedResult({ result: {} })).toBe(false);
-  });
+  it("recognizes only the backend's own marker, whatever else the result holds", () =>
+    fc.assert(
+      fc.property(fc.dictionary(fc.string(), fc.jsonValue()), fc.jsonValue(), (result, mocked) => {
+        expect(isMockedResult({ ...result, mocked: true })).toBe(true);
+        expect(isMockedResult({ ...result, mocked })).toBe(mocked === true);
+        expect(isMockedResult({ ...result, mocked: undefined })).toBe(false);
+      })
+    ));
 
   it("treats a non-object result as not mocked", () => {
     expect(isMockedResult("plain answer")).toBe(false);

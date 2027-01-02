@@ -1,5 +1,6 @@
 import type { ReactCatalogComponent } from "@a2ui/react";
 import { MessageProcessor, type SurfaceModel } from "@a2ui/web_core";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { buildSurfaceOperations } from "@/lib/a2uiAction";
 import { tailwindCatalog } from "../a2uiCatalog";
@@ -22,16 +23,28 @@ function surfaceOf(
 }
 
 describe("expandedNodeCount", () => {
-  it("counts each component once in an ordinary surface", () => {
-    const surface = surfaceOf([
-      { id: "root", component: "Column", children: ["a", "b"] },
-      { id: "a", component: "Text", text: "a" },
-      { id: "b", component: "Text", text: "b" },
-    ]);
-    expect(expandedNodeCount(surface)).toBe(3);
-  });
+  it("counts what the surface expands into, shared children once per reference", () =>
+    fc.assert(
+      // Component i lists some of the later ones, any of them repeatedly.
+      fc.property(
+        fc.array(fc.array(fc.nat(6), { maxLength: 3 }), { minLength: 1, maxLength: 7 }),
+        (offsets) => {
+          const children = offsets.map((row, i) =>
+            row.map((offset) => i + 1 + offset).filter((child) => child < offsets.length)
+          );
+          const id = (i: number) => (i === 0 ? "root" : `c${i}`);
+          const expand = (i: number): number =>
+            children[i].reduce((total, child) => total + expand(child), 1);
 
-  it("counts shared children once per reference, without expanding them itself", () => {
+          const surface = surfaceOf(
+            children.map((row, i) => ({ id: id(i), component: "Column", children: row.map(id) }))
+          );
+          expect(expandedNodeCount(surface)).toBe(expand(0));
+        }
+      )
+    ));
+
+  it("counts an exponential surface without expanding it itself", () => {
     // c0..c29, each listing the next twice: about 2 KB that renders 2^31 nodes.
     const components: Record<string, unknown>[] = [];
     for (let i = 0; i < 30; i++) {

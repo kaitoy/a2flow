@@ -3,6 +3,7 @@ import {
   A2UIActivityType,
   RENDER_A2UI_TOOL_NAME,
 } from "@ag-ui/a2ui-middleware";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { A2UI_CATALOG_ID } from "@/lib/a2uiCatalogId";
 import {
@@ -865,18 +866,21 @@ describe("chatSlice", () => {
   });
 
   describe("streaming sequence", () => {
-    it("accumulates content through start → appendDelta → end", () => {
-      let state = chatReducer(emptyState, startAssistantMessage("a1"));
-      expect(state.messages[0].content).toBe("");
-      expect(state.isStreaming).toBe(true);
-
-      state = chatReducer(state, appendDelta({ messageId: "a1", delta: "Hello" }));
-      state = chatReducer(state, appendDelta({ messageId: "a1", delta: " world" }));
-      expect(state.messages[0].content).toBe("Hello world");
-
-      state = chatReducer(state, endAssistantMessage());
-      expect(state.isStreaming).toBe(false);
-    });
+    it("accumulates content through start → appendDelta → end", () =>
+      fc.assert(
+        fc.property(fc.array(fc.string({ unit: "grapheme" })), (deltas) => {
+          let state = chatReducer(emptyState, startAssistantMessage("a1"));
+          expect(state.isStreaming).toBe(true);
+          for (const [i, delta] of deltas.entries()) {
+            expect(state.messages[0].content).toBe(deltas.slice(0, i).join(""));
+            state = chatReducer(state, appendDelta({ messageId: "a1", delta }));
+          }
+          state = chatReducer(state, endAssistantMessage());
+          expect(state.messages).toHaveLength(1);
+          expect(state.messages[0].content).toBe(deltas.join(""));
+          expect(state.isStreaming).toBe(false);
+        })
+      ));
 
     it("appendDelta with unknown messageId is a no-op", () => {
       const state = chatReducer(emptyState, appendDelta({ messageId: "unknown", delta: "x" }));

@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   bindingLabel,
@@ -7,16 +8,37 @@ import {
   valueToBinding,
 } from "./mcp-tool-options";
 
-describe("bindingToValue / valueToBinding", () => {
-  it("round-trips a binding through its composite value", () => {
-    const binding = { mcpServerId: "mcp-1", toolName: "search" };
-    expect(valueToBinding(bindingToValue(binding))).toEqual(binding);
-  });
+/** A bound tool. Its name may contain the separator the composite value uses. */
+const tool = fc.record({
+  mcpServerId: fc.uuid(),
+  toolName: fc.oneof(fc.string(), fc.constantFrom("aws::s3::list", "::", ":")),
+});
 
-  it("splits on the first separator so a tool name may contain one", () => {
-    const binding = { mcpServerId: "mcp-1", toolName: "aws::s3::list" };
-    expect(valueToBinding(bindingToValue(binding))).toEqual(binding);
-  });
+/** The bindings of one record as the API returns them: each tool once, with every flag. */
+const loadedBindings = fc.uniqueArray(
+  fc
+    .tuple(
+      tool,
+      fc.record({
+        requiresInputApproval: fc.boolean(),
+        elicits: fc.boolean(),
+        callableFromForms: fc.boolean(),
+      })
+    )
+    .map(([binding, flags]) => ({ ...binding, ...flags })),
+  { selector: bindingToValue }
+);
+
+/** Composite values of distinct tools. */
+const toolValues = fc.uniqueArray(tool.map(bindingToValue));
+
+describe("bindingToValue / valueToBinding", () => {
+  it("round-trips a binding through its composite value", () =>
+    fc.assert(
+      fc.property(tool, (binding) => {
+        expect(valueToBinding(bindingToValue(binding))).toEqual(binding);
+      })
+    ));
 });
 
 describe("bindingLabel", () => {
@@ -37,49 +59,31 @@ describe("bindingLabel", () => {
 });
 
 describe("toBindings / exemptValues", () => {
-  it("bounds a tool's input unless it was checked as exempt", () => {
-    expect(toBindings(["mcp-1::search", "mcp-1::launch"], ["mcp-1::search"])).toEqual([
-      {
-        mcpServerId: "mcp-1",
-        toolName: "search",
-        requiresInputApproval: false,
-      },
-      {
-        mcpServerId: "mcp-1",
-        toolName: "launch",
-        requiresInputApproval: true,
-      },
-    ]);
-  });
+  it("changes nothing when a form is saved as it was loaded", () =>
+    // The flags the form does not edit included.
+    fc.assert(
+      fc.property(loadedBindings, (loaded) => {
+        expect(toBindings(loaded.map(bindingToValue), exemptValues(loaded), loaded)).toEqual(
+          loaded
+        );
+      })
+    ));
 
-  it("bounds everything when nothing is checked", () => {
-    expect(toBindings(["mcp-1::search"], [])).toEqual([
-      {
-        mcpServerId: "mcp-1",
-        toolName: "search",
-        requiresInputApproval: true,
-      },
-    ]);
-  });
-
-  it("ignores an exemption for a tool that is no longer bound", () => {
-    expect(toBindings(["mcp-1::search"], ["mcp-1::gone"])).toEqual([
-      {
-        mcpServerId: "mcp-1",
-        toolName: "search",
-        requiresInputApproval: true,
-      },
-    ]);
-  });
-
-  it("reads the checked subset back out of what the API returned", () => {
-    expect(
-      exemptValues([
-        { mcpServerId: "mcp-1", toolName: "search", requiresInputApproval: false },
-        { mcpServerId: "mcp-1", toolName: "launch", requiresInputApproval: true },
-      ])
-    ).toEqual(["mcp-1::search"]);
-  });
+  it("bounds every bound tool's input unless it was checked as exempt", () =>
+    fc.assert(
+      // `exempt` may also hold tools that are no longer bound: those are ignored.
+      fc.property(
+        toolValues.chain((all) => fc.tuple(fc.subarray(all), fc.subarray(all))),
+        ([values, exempt]) => {
+          expect(toBindings(values, exempt)).toEqual(
+            values.map((value) => ({
+              ...valueToBinding(value),
+              requiresInputApproval: !exempt.includes(value),
+            }))
+          );
+        }
+      )
+    ));
 
   it("treats a binding with no flag at all as bounded", () => {
     // What an older record looks like: absence is not an exemption.

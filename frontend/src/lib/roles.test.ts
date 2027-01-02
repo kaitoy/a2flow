@@ -1,34 +1,53 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { User } from "@/lib/api";
 import { ALL_ROLES, effectiveRoles, hasRole, Role, roleLabel } from "@/lib/roles";
 
+/** Any set of roles. */
+const roles = fc.subarray(ALL_ROLES);
+/** Any set of roles without `super_admin`, which passes every check. */
+const ordinaryRoles = fc.subarray<Role>(ALL_ROLES.filter((role) => role !== Role.SUPER_ADMIN));
+/** What a user's groups grant; absent on a user from an API that does not send it. */
+const groupRoles = fc.option(ordinaryRoles, { nil: undefined });
+
 /** Build a minimal signed-in user holding the given roles. */
-function user(roles: Role[], groupRoles: Role[] = []): User {
-  return { id: "u1", roles, groupRoles } as User;
+function user(direct: Role[], inherited?: Role[]): User {
+  return { id: "u1", roles: direct, groupRoles: inherited } as User;
 }
 
 describe("hasRole", () => {
-  it("returns true when the user holds one of the requested roles", () => {
-    expect(hasRole(user([Role.DEVELOPER, Role.APPROVER]), Role.DEVELOPER)).toBe(true);
-  });
+  it("passes exactly when one of the asked roles is held, directly or through a group", () =>
+    fc.assert(
+      fc.property(ordinaryRoles, groupRoles, roles, (direct, inherited, asked) => {
+        const held = new Set([...direct, ...(inherited ?? [])]);
+        expect(hasRole(user(direct, inherited), ...asked)).toBe(asked.some((r) => held.has(r)));
+      })
+    ));
 
-  it("returns false when the user holds none of them", () => {
-    expect(hasRole(user([Role.APPROVER]), Role.ADMIN, Role.DEVELOPER)).toBe(false);
-  });
+  it("lets a super admin pass any role check", () =>
+    fc.assert(
+      fc.property(roles, groupRoles, roles, (direct, inherited, asked) => {
+        expect(hasRole(user([...direct, Role.SUPER_ADMIN], inherited), ...asked)).toBe(true);
+      })
+    ));
 
-  it("lets a super admin pass any role check", () => {
-    expect(hasRole(user([Role.SUPER_ADMIN]), Role.ADMIN)).toBe(true);
-    expect(hasRole(user([Role.SUPER_ADMIN]), Role.REQUESTER)).toBe(true);
-  });
+  it("returns false when no user is signed in", () =>
+    fc.assert(
+      fc.property(fc.constantFrom(null, undefined), roles, (nobody, asked) => {
+        expect(hasRole(nobody, ...asked)).toBe(false);
+      })
+    ));
+});
 
-  it("returns false for a role-less user", () => {
-    expect(hasRole(user([]), Role.REQUESTER)).toBe(false);
-  });
-
-  it("returns false when no user is signed in", () => {
-    expect(hasRole(null, Role.ADMIN)).toBe(false);
-    expect(hasRole(undefined, Role.ADMIN)).toBe(false);
-  });
+describe("effectiveRoles", () => {
+  it("unions the direct grants with the inherited ones", () =>
+    fc.assert(
+      fc.property(roles, groupRoles, (direct, inherited) => {
+        expect(new Set(effectiveRoles(user(direct, inherited)))).toEqual(
+          new Set([...direct, ...(inherited ?? [])])
+        );
+      })
+    ));
 });
 
 describe("role metadata", () => {
@@ -36,31 +55,5 @@ describe("role metadata", () => {
     for (const role of ALL_ROLES) {
       expect(roleLabel(role)).toBeTruthy();
     }
-  });
-});
-
-describe("roles inherited from user groups", () => {
-  it("unions the direct grants with the inherited ones", () => {
-    expect(effectiveRoles(user([Role.ADMIN], [Role.DEVELOPER]))).toEqual([
-      Role.ADMIN,
-      Role.DEVELOPER,
-    ]);
-  });
-
-  it("passes a role held only through a group", () => {
-    expect(hasRole(user([], [Role.DEVELOPER]), Role.DEVELOPER)).toBe(true);
-  });
-
-  it("still refuses a role held neither way", () => {
-    expect(hasRole(user([Role.REQUESTER], [Role.DEVELOPER]), Role.ADMIN)).toBe(false);
-  });
-
-  it("keeps the super_admin bypass on the direct grants", () => {
-    // A user group can never grant super_admin, matching the backend.
-    expect(hasRole(user([Role.SUPER_ADMIN], []), Role.REQUESTER)).toBe(true);
-  });
-
-  it("tolerates a user with no groupRoles field", () => {
-    expect(effectiveRoles({ id: "u1", roles: [Role.ADMIN] } as User)).toEqual([Role.ADMIN]);
   });
 });

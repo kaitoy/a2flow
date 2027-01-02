@@ -711,6 +711,7 @@ async def test_existing_user_names_not_overwritten(ctx: Ctx) -> None:
         ("/api/v1/auth/sso/start?tenant=evil-x", "/"),
         ("/api", "/"),
         ("/openapi.json", "/"),
+        ("/openapi.json ", "/"),
         ("/./api/v1/auth/sso/start", "/"),
         ("/%2e/api/v1/x", "/"),
         ("/%61pi/v1/x", "/"),

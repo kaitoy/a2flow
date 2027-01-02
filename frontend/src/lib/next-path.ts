@@ -10,14 +10,16 @@
  * open a backend endpoint such as SSO start from this page's own script, which
  * that endpoint takes as a same-site request. Dot segments are refused too, as
  * is any percent-encoding of them, since browsers resolve `/./api/…` and
- * `/%2e/api/…` to `/api/…` before sending. The backend applies the same rule
- * to the `next` it is handed for SSO.
+ * `/%2e/api/…` to `/api/…` before sending, and a trailing space, which they drop
+ * (`/openapi.json `). The backend applies the same rule to the `next` it is
+ * handed for SSO.
  */
 export function safeNextPath(value: string | null | undefined): string {
   if (
     !value?.startsWith("/") ||
     value.startsWith("//") ||
     value.includes("\\") ||
+    value.endsWith(" ") ||
     // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting them is the point
     /[\u0000-\u001f\u007f]/.test(value)
   ) {

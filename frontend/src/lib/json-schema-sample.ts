@@ -100,9 +100,15 @@ function resolveRef(ref: string, root: SchemaLike): unknown {
   let node: unknown = root;
   for (const rawSegment of ref.slice(2).split("/")) {
     if (!isSchemaLike(node)) return undefined;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rawSegment);
+    } catch {
+      // A stray `%`: the schema is a server's own, so the reference may be malformed.
+      return undefined;
+    }
     // ~1 and ~0 are the pointer escapes for "/" and "~".
-    const segment = decodeURIComponent(rawSegment).replace(/~1/g, "/").replace(/~0/g, "~");
-    node = node[segment];
+    node = node[decoded.replace(/~1/g, "/").replace(/~0/g, "~")];
   }
   return node;
 }
@@ -136,7 +142,8 @@ function walk(schema: unknown, depth: number, budget: Budget, root: SchemaLike):
 
   if (type === "object" || (type === undefined && isSchemaLike(schema.properties))) {
     const properties = isSchemaLike(schema.properties) ? schema.properties : {};
-    const sample: Record<string, unknown> = {};
+    // No prototype, so that a property named `__proto__` is kept like any other.
+    const sample: Record<string, unknown> = Object.create(null);
     // Every declared property, not just the required ones: an optional field is
     // exactly the one an operator is most likely to forget the name of.
     for (const [key, child] of Object.entries(properties)) {

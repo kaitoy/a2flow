@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import * as fc from "fast-check";
 import type { RefObject } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { type UseAnchoredPanelOptions, useAnchoredPanel } from "./useAnchoredPanel";
@@ -131,18 +132,38 @@ describe("useAnchoredPanel", () => {
     expect(result.current?.left).toBe(816);
   });
 
-  it("clamps the panel inside the viewport's horizontal edges", () => {
-    setViewport(320, 800);
-    const { result } = setup({
-      width: 400,
-      anchorRef: anchorAt({ top: 100, left: 250, width: 36, height: 36 }),
-    });
+  it("keeps the panel inside the viewport, whatever the trigger and the sizes", () =>
+    fc.assert(
+      fc.property(
+        fc.record({ width: fc.integer({ min: 320, max: 2560 }), height: fc.nat(1440) }),
+        fc.record({
+          top: fc.integer({ min: -500, max: 2000 }),
+          left: fc.integer({ min: -500, max: 3000 }),
+          width: fc.nat(600),
+          height: fc.nat(100),
+        }),
+        fc.integer({ min: 1, max: 1000 }),
+        fc.constantFrom("start" as const, "end" as const),
+        (viewport, anchor, width, align) => {
+          setViewport(viewport.width, viewport.height);
+          const { result, unmount } = setup({ width, align, anchorRef: anchorAt(anchor) });
+          const panel = result.current;
+          unmount();
+          if (!panel) return expect.fail("the panel has no position");
 
-    // Too narrow for the requested 400: the panel shrinks to 320 - 8 * 2, and
-    // its left edge lands on the padding rather than on the trigger.
-    expect(result.current?.width).toBe(304);
-    expect(result.current?.left).toBe(8);
-  });
+          // 8px of padding on both sides, which shrinks a panel too wide for that.
+          expect(panel.width).toBe(Math.min(width, viewport.width - 16));
+          expect(panel.left).toBeGreaterThanOrEqual(8);
+          expect(panel.left + panel.width).toBeLessThanOrEqual(viewport.width - 8);
+
+          // Above the 120px floor, the height too fits between the trigger and the edge.
+          if (panel.maxHeight > 120) {
+            const start = panel.top ?? panel.bottom ?? Number.NaN;
+            expect(start + panel.maxHeight).toBeLessThanOrEqual(viewport.height - 8);
+          }
+        }
+      )
+    ));
 
   it("matches the trigger's own width, with a floor, when asked", () => {
     setViewport(1280, 800);

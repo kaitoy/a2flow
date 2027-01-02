@@ -86,8 +86,9 @@ def safe_next_path(value: str | None) -> str:
     endpoint such as SSO start from the app's own script, which that endpoint
     takes as a same-site request. Dot segments are refused too, as is any
     percent-encoding of them, since browsers resolve ``/./api/…`` and
-    ``/%2e/api/…`` to ``/api/…`` before sending. The frontend's
-    ``safeNextPath`` applies the same rule.
+    ``/%2e/api/…`` to ``/api/…`` before sending, and a trailing space, which
+    they drop (``/openapi.json ``). The frontend's ``safeNextPath`` applies the
+    same rule.
 
     Args:
         value: The path the sign-in was asked to return to.
@@ -97,6 +98,7 @@ def safe_next_path(value: str | None) -> str:
         or not value.startswith("/")
         or value.startswith("//")
         or "\\" in value
+        or value.endswith(" ")
         or any(ord(c) < 0x20 or ord(c) == 0x7F for c in value)
     ):
         return "/"

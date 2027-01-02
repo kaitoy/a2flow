@@ -1,11 +1,13 @@
-import { A2UI_OPERATIONS_KEY, A2UIActivityType } from "@ag-ui/a2ui-middleware";
+import { A2UI_OPERATIONS_KEY, A2UIActivityType, type A2UIUserAction } from "@ag-ui/a2ui-middleware";
 import { contentToText, type Message, type ToolMessage } from "@ag-ui/core";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   buildRenderAckMessages,
   buildToolCallCarrierMessage,
   formatActionContent,
   mergeRecoveredValuesIntoPayload,
+  type PendingRenderCall,
   parseActionContent,
   RENDER_ACK_CONTENT,
   supersededFormIds,
@@ -19,41 +21,36 @@ function adkWrapped(content: string): string {
   return JSON.stringify({ success: true, result: content, status: "completed" });
 }
 
-describe("formatActionContent", () => {
-  it("emits valid JSON so ag-ui-adk stores it verbatim instead of wrapping it", () => {
-    const content = formatActionContent(
-      { name: "confirm", surfaceId: "result", sourceComponentId: "btn", context: {} },
-      { email: "a@b.c" }
-    );
-    expect(() => JSON.parse(content) as unknown).not.toThrow();
-    expect(JSON.parse(content)).toMatchObject({ status: "action", values: { email: "a@b.c" } });
-  });
+/** Any JSON object: an action's context, or a surface's data model. */
+const jsonObject = fc.dictionary(
+  fc.string(),
+  // Parsed rather than `fc.jsonValue()`, which also gives the -0 that JSON cannot write.
+  fc.json().map((text): unknown => JSON.parse(text)),
+  { noNullPrototype: true }
+);
 
-  it("never collides with the no-op acknowledgement's status", () => {
-    const content = formatActionContent({ name: "confirm", surfaceId: "result" }, {});
-    expect(content).not.toEqual(RENDER_ACK_CONTENT);
-    expect((JSON.parse(content) as { status: string }).status).toBe("action");
-  });
-});
+/** An action on some surface, from a component that may not be known. */
+const userAction = fc.record(
+  {
+    name: fc.string(),
+    surfaceId: fc.string(),
+    sourceComponentId: fc.string({ minLength: 1 }),
+    context: jsonObject,
+  },
+  { requiredKeys: ["name", "surfaceId", "context"] }
+);
 
-describe("parseActionContent", () => {
-  it("round-trips formatActionContent's output, including the submitted values", () => {
-    const action = {
-      name: "confirm",
-      surfaceId: "result",
-      sourceComponentId: "btn",
-      context: { userName: "Alice" },
-    };
-    const values = { userName: "Alice", plan: ["pro"], nested: { note: "hi" } };
-    const parsed = parseActionContent(formatActionContent(action, values));
-    expect(parsed).toEqual({ action, values });
-  });
-
-  it("recovers a missing sourceComponentId as undefined", () => {
-    const action = { name: "confirm", surfaceId: "result", context: {} };
-    const parsed = parseActionContent(formatActionContent(action, {}));
-    expect(parsed?.action.sourceComponentId).toBeUndefined();
-  });
+describe("formatActionContent / parseActionContent", () => {
+  it("round-trips an action and the submitted values as JSON", () =>
+    // JSON, so ag-ui-adk stores it verbatim instead of wrapping it; and, unlike the
+    // no-op acknowledgement, never parsed back as null.
+    fc.assert(
+      fc.property(userAction, jsonObject, (action, values) => {
+        const content = formatActionContent(action, values);
+        expect(JSON.parse(content)).toMatchObject({ status: "action" });
+        expect(parseActionContent(content)).toEqual({ action, values });
+      })
+    ));
 
   it("defaults values to an empty object when the stored result has none", () => {
     const content = JSON.stringify({ status: "action", name: "go", surfaceId: "s1" });
@@ -105,20 +102,22 @@ describe("parseActionContent", () => {
 });
 
 describe("buildToolCallCarrierMessage", () => {
-  it("re-declares every answered call so ag-ui-adk can resolve its function name", () => {
-    expect(
-      buildToolCallCarrierMessage([
-        { toolCallId: "call-a", name: "render_a2ui" },
-        { toolCallId: "call-b", name: "render_approval" },
-      ])
-    ).toMatchObject({
-      role: "assistant",
-      toolCalls: [
-        { id: "call-a", type: "function", function: { name: "render_a2ui", arguments: "{}" } },
-        { id: "call-b", type: "function", function: { name: "render_approval", arguments: "{}" } },
-      ],
-    });
-  });
+  it("re-declares every answered call so ag-ui-adk can resolve its function name", () =>
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ toolCallId: fc.string(), name: fc.string() })),
+        (answered) => {
+          expect(buildToolCallCarrierMessage(answered)).toMatchObject({
+            role: "assistant",
+            toolCalls: answered.map(({ toolCallId, name }) => ({
+              id: toolCallId,
+              type: "function",
+              function: { name, arguments: "{}" },
+            })),
+          });
+        }
+      )
+    ));
 });
 
 describe("supersededFormIds", () => {
@@ -143,46 +142,52 @@ describe("supersededFormIds", () => {
 });
 
 describe("buildRenderAckMessages", () => {
-  const pending = [
-    { toolCallId: "call-a", surfaceId: "other" },
-    { toolCallId: "call-b", surfaceId: "result" },
-  ];
+  /** Pending calls on a few surfaces, so several may share the acted-on one or none has it. */
+  const pendingCalls = fc.uniqueArray(
+    fc.record({
+      toolCallId: fc.uuid(),
+      surfaceId: fc.constantFrom("result", "other", null),
+    }),
+    { selector: (call) => call.toolCallId, minLength: 1 }
+  );
 
-  /** The tool results, dropping the leading tool-call carrier message. */
-  function toolResults(messages: ReturnType<typeof buildRenderAckMessages>) {
-    return messages.slice(1) as ToolMessage[];
+  /** Check the carrier, and return the content answering each pending call in turn. */
+  function contentsFor(
+    pending: PendingRenderCall[],
+    ...action: [] | [A2UIUserAction, Record<string, unknown>]
+  ): string[] {
+    const [carrier, ...results] = buildRenderAckMessages(pending, ...action);
+    expect(carrier).toMatchObject({
+      role: "assistant",
+      toolCalls: pending.map(({ toolCallId }) => ({
+        id: toolCallId,
+        function: { name: "render_a2ui" },
+      })),
+    });
+    const answers = results as ToolMessage[];
+    expect(answers.map((m) => m.toolCallId)).toEqual(pending.map((call) => call.toolCallId));
+    return answers.map((m) => contentToText(m.content));
   }
 
-  it("leads with a carrier declaring every pending call as a render_a2ui call", () => {
-    const messages = buildRenderAckMessages(pending);
-    expect(messages[0]).toMatchObject({
-      role: "assistant",
-      toolCalls: [
-        { id: "call-a", function: { name: "render_a2ui" } },
-        { id: "call-b", function: { name: "render_a2ui" } },
-      ],
-    });
-  });
+  it("acknowledges every pending call with the no-op ack when there is no action", () =>
+    fc.assert(
+      fc.property(pendingCalls, (pending) => {
+        expect(contentsFor(pending)).toEqual(pending.map(() => RENDER_ACK_CONTENT));
+      })
+    ));
 
-  it("puts the action and its values on the call that rendered the acted-on surface", () => {
-    const results = toolResults(
-      buildRenderAckMessages(pending, { name: "confirm", surfaceId: "result" }, { email: "a@b.c" })
-    );
-    expect(results[0]).toMatchObject({ toolCallId: "call-a", content: RENDER_ACK_CONTENT });
-    expect(results[1].toolCallId).toBe("call-b");
-    expect(JSON.parse(contentToText(results[1].content))).toMatchObject({
-      status: "action",
-      surfaceId: "result",
-      values: { email: "a@b.c" },
-    });
-  });
+  it("puts the action on the last call that rendered its surface, else on the last call", () =>
+    fc.assert(
+      fc.property(pendingCalls, jsonObject, (pending, values) => {
+        const action = { name: "confirm", surfaceId: "result", context: {} };
+        const contents = contentsFor(pending, action, values);
 
-  it("acknowledges every pending call with the no-op ack when there is no action", () => {
-    expect(toolResults(buildRenderAckMessages(pending)).map((m) => m.content)).toEqual([
-      RENDER_ACK_CONTENT,
-      RENDER_ACK_CONTENT,
-    ]);
-  });
+        const matching = pending.findLastIndex((call) => call.surfaceId === "result");
+        const [carried] = contents.splice(matching < 0 ? pending.length - 1 : matching, 1);
+        expect(parseActionContent(carried)).toEqual({ action, values });
+        expect(contents.every((content) => content === RENDER_ACK_CONTENT)).toBe(true);
+      })
+    ));
 
   it("returns nothing when no render call is pending", () => {
     expect(buildRenderAckMessages([])).toEqual([]);
@@ -190,43 +195,32 @@ describe("buildRenderAckMessages", () => {
 });
 
 describe("mergeRecoveredValuesIntoPayload", () => {
-  it("merges values into an existing updateDataModel op for the surface", () => {
-    const payload = [
-      { version: "1.0", createSurface: { surfaceId: "s1" } },
-      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { existing: "kept" } } },
-    ];
-    const result = mergeRecoveredValuesIntoPayload(payload, { userName: "Alice" });
-    expect(result).toEqual([
-      payload[0],
-      {
-        version: "1.0",
-        updateDataModel: { surfaceId: "s1", value: { existing: "kept", userName: "Alice" } },
-      },
-    ]);
-  });
+  it("lays the values over the surface's data model and leaves the rest alone", () =>
+    fc.assert(
+      fc.property(
+        fc.option(jsonObject, { nil: undefined }),
+        jsonObject.filter((values) => Object.keys(values).length > 0),
+        (existing, values) => {
+          const payload = [
+            { version: "1.0", createSurface: { surfaceId: "s1" } },
+            ...(existing
+              ? [{ version: "1.0", updateDataModel: { surfaceId: "s1", value: existing } }]
+              : []),
+            { version: "1.0", updateDataModel: { surfaceId: "other", value: { kept: true } } },
+          ];
+          const before = structuredClone(payload);
 
-  it("overwrites a key already present in the data model", () => {
-    const payload = [
-      { version: "1.0", createSurface: { surfaceId: "s1" } },
-      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { userName: "old" } } },
-    ];
-    const result = mergeRecoveredValuesIntoPayload(payload, { userName: "new" }) as Array<{
-      updateDataModel?: { value: unknown };
-    }>;
-    expect(result[1].updateDataModel?.value).toEqual({ userName: "new" });
-  });
-
-  it("appends an updateDataModel op when the surface has none yet", () => {
-    const payload = [
-      { version: "1.0", createSurface: { surfaceId: "s1" } },
-      { version: "1.0", updateComponents: { surfaceId: "s1", components: [] } },
-    ];
-    const result = mergeRecoveredValuesIntoPayload(payload, { userName: "Alice" });
-    expect(result).toEqual([
-      ...payload,
-      { version: "1.0", updateDataModel: { surfaceId: "s1", value: { userName: "Alice" } } },
-    ]);
-  });
+          const merged = {
+            version: "1.0",
+            updateDataModel: { surfaceId: "s1", value: { ...existing, ...values } },
+          };
+          expect(mergeRecoveredValuesIntoPayload(payload, values)).toEqual(
+            existing ? [payload[0], merged, payload[2]] : [...payload, merged]
+          );
+          expect(payload).toEqual(before);
+        }
+      )
+    ));
 
   it("returns the same reference when values is empty", () => {
     const payload = [{ version: "1.0", createSurface: { surfaceId: "s1" } }];
@@ -244,15 +238,5 @@ describe("mergeRecoveredValuesIntoPayload", () => {
   it("returns the same reference when there is no createSurface op", () => {
     const payload = [{ version: "1.0", updateComponents: { surfaceId: "s1", components: [] } }];
     expect(mergeRecoveredValuesIntoPayload(payload, { a: 1 })).toBe(payload);
-  });
-
-  it("never mutates the input payload", () => {
-    const dataOp = { version: "1.0", updateDataModel: { surfaceId: "s1", value: { a: 1 } } };
-    const payload = [{ version: "1.0", createSurface: { surfaceId: "s1" } }, dataOp];
-    mergeRecoveredValuesIntoPayload(payload, { b: 2 });
-    expect(dataOp).toEqual({
-      version: "1.0",
-      updateDataModel: { surfaceId: "s1", value: { a: 1 } },
-    });
   });
 });
