@@ -358,7 +358,10 @@ async def seed_root_user(session: AsyncSession) -> None:
     The password is read from ``config.Settings.root_password`` (the
     ``ROOT_PASSWORD`` environment variable); if unset (or empty), a random
     password is generated and logged once at ``WARNING`` level, since it
-    cannot be recovered afterwards. The user is created with ``created_by`` /
+    cannot be recovered afterwards. When ``config.Settings.root_totp_secret``
+    (``ROOT_TOTP_SECRET``) is set, two-factor authentication is enabled on the
+    seeded user and the normalized Base32 secret is stored encrypted with the
+    deployment's master key. The user is created with ``created_by`` /
     ``updated_by`` pointing at the seeded system user (:data:`SYSTEM_USER_ID`);
     its own ``id`` is an auto-generated UUID7.
 
@@ -368,8 +371,14 @@ async def seed_root_user(session: AsyncSession) -> None:
     stmt = select(User).where(col(User.id) != SYSTEM_USER_ID).limit(1)
     if (await session.exec(stmt)).first() is not None:
         return
+    settings = get_settings()
     password = resolve_seed_password(
-        get_settings().root_password, subject="'root' user", env_var="ROOT_PASSWORD"
+        settings.root_password, subject="'root' user", env_var="ROOT_PASSWORD"
+    )
+    totp_secret = (
+        get_secret_cipher().encrypt(settings.root_totp_secret)
+        if settings.root_totp_secret is not None
+        else None
     )
     root = User(
         username="root",
@@ -379,6 +388,8 @@ async def seed_root_user(session: AsyncSession) -> None:
         email="root@example.com",
         enabled=True,
         email_verified=False,
+        totp_enabled=totp_secret is not None,
+        totp_secret=totp_secret,
         roles=[Role.super_admin.value],
         created_by=SYSTEM_USER_ID,
         updated_by=SYSTEM_USER_ID,

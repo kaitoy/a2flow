@@ -16,6 +16,7 @@ validation failure, the whole row) untouched.
 """
 
 import logging
+import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import get_args
 
@@ -27,6 +28,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import get_settings
+from infrastructure import totp
 from infrastructure.bootstrap import (
     apply_system_settings_env_overrides,
     rotate_master_key,
@@ -41,7 +43,12 @@ from models.constraints import Password
 from models.system_settings import SYSTEM_SETTINGS_ID, SystemSettings
 from models.tenant import Tenant
 from models.user import SYSTEM_USER_ID, Role, User
-from repositories.exceptions import NotFoundError
+from repositories.auth_session import SqlAuthSessionRepository
+from repositories.exceptions import InvalidTotpCodeError, NotFoundError
+from repositories.login_failure import SqlLoginFailureRepository
+from repositories.tenant import SqlTenantRepository
+from repositories.user import SqlUserRepository
+from services.auth import AuthService, TotpChallenge
 from tests._engine import make_sqlite_engine, make_test_engine
 
 _PASSWORD_CONSTRAINTS = get_args(Password)[1]
@@ -239,6 +246,93 @@ async def test_seed_root_user_skips_when_real_user_exists(
         users = await _real_users(session)
     assert len(users) == 1
     assert users[0].username == "alice"
+
+
+async def test_seed_root_user_leaves_totp_disabled_when_secret_unset(
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ROOT_TOTP_SECRET", raising=False)
+    monkeypatch.setenv("ROOT_PASSWORD", "super-secret-pw")
+    async with AsyncSession(engine) as session:
+        await seed_root_user(session)
+    async with AsyncSession(engine) as session:
+        root = (await _real_users(session))[0]
+    assert root.totp_enabled is False
+    assert root.totp_secret is None
+    assert root.totp_last_step is None
+
+
+async def test_seed_root_user_enables_and_encrypts_totp_when_secret_set(
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    raw_secret = "gezd gnbv-gy3t qojq gezd gnbv gy3t qojq"
+    canonical = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    monkeypatch.setenv("ROOT_PASSWORD", "super-secret-pw")
+    monkeypatch.setenv("ROOT_TOTP_SECRET", raw_secret)
+    with caplog.at_level(logging.DEBUG, logger=_BOOTSTRAP_LOGGER):
+        async with AsyncSession(engine) as session:
+            await seed_root_user(session)
+    async with AsyncSession(engine) as session:
+        root = (await _real_users(session))[0]
+    assert root.totp_enabled is True
+    assert root.totp_secret is not None
+    assert root.totp_secret != canonical
+    assert get_secret_cipher().decrypt(root.totp_secret) == canonical
+    assert root.totp_last_step is None
+    assert all(
+        canonical not in record.getMessage() and raw_secret not in record.getMessage()
+        for record in caplog.records
+    )
+
+
+async def test_seed_root_user_does_not_overwrite_existing_root_totp(
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ROOT_PASSWORD", "super-secret-pw")
+    monkeypatch.delenv("ROOT_TOTP_SECRET", raising=False)
+    async with AsyncSession(engine) as session:
+        await seed_root_user(session)
+
+    monkeypatch.setenv("ROOT_TOTP_SECRET", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+    get_settings.cache_clear()
+    async with AsyncSession(engine) as session:
+        await seed_root_user(session)
+    async with AsyncSession(engine) as session:
+        root = (await _real_users(session))[0]
+    assert root.totp_enabled is False
+    assert root.totp_secret is None
+
+
+async def test_seeded_root_with_totp_secret_signs_in_with_verify_challenge(
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    monkeypatch.setenv("ROOT_PASSWORD", "super-secret-pw")
+    monkeypatch.setenv("ROOT_TOTP_SECRET", secret)
+    async with AsyncSession(engine) as session:
+        await seed_root_user(session)
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        auth = AuthService(
+            SqlUserRepository(session),
+            SqlAuthSessionRepository(session),
+            SqlTenantRepository(session),
+            SqlLoginFailureRepository(session),
+        )
+        challenge = await auth.login("root", "super-secret-pw")
+        assert isinstance(challenge, TotpChallenge)
+        assert challenge.secret is None
+        assert challenge.otpauth_uri is None
+        code = totp.code_at(secret, int(time.time()) // totp.STEP_SECONDS)
+        wrong_code = "000001" if code == "000000" else "000000"
+        with pytest.raises(InvalidTotpCodeError):
+            await auth.complete_totp_login(challenge.cookie, wrong_code)
+        result = await auth.complete_totp_login(challenge.cookie, code)
+        assert result.user.username == "root"
 
 
 # ---------- seed_default_tenant_and_admin_user ----------
